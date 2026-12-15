@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: academy
+          POSTGRES_PASSWORD: academy
+          POSTGRES_DB: academy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U academy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://academy:academy@localhost:5432/academy_test
+      APP_URL: http://localhost:3000
+      MAIL_TRANSPORT: console
+      MAIL_FROM: Academy <no-reply@example.com>
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The Prisma schema arrives in a later task; skip until it exists.
+      - name: Apply database migrations
+        if: hashFiles('prisma/schema.prisma') != ''
+        run: npx prisma migrate deploy
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
