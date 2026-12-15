@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRateLimiter } from "@/lib/rate-limit";
+import { createRateLimiter, SWEEP_EVERY_CALLS } from "@/lib/rate-limit";
 
 function setup(max = 2, windowMs = 1000) {
   let t = 10_000;
@@ -73,5 +73,29 @@ describe("createRateLimiter", () => {
     limiter.reset("a");
     expect(limiter.peek("a").allowed).toBe(true);
     expect(limiter.peek("b").allowed).toBe(false);
+  });
+
+  it("evicts keys whose attempts have all expired, even if never touched again", () => {
+    const { limiter, advance } = setup(2, 1000);
+    for (let i = 0; i < SWEEP_EVERY_CALLS; i++) limiter.hit(`spray-${i}`);
+    expect(limiter.size()).toBe(SWEEP_EVERY_CALLS);
+    advance(1001);
+    // Unrelated traffic eventually triggers the opportunistic sweep.
+    for (let i = 0; i < SWEEP_EVERY_CALLS; i++) limiter.peek("other");
+    expect(limiter.size()).toBe(0);
+  });
+
+  it("keeps unexpired keys through a sweep and they still count toward the limit", () => {
+    const { limiter, advance } = setup(2, 1000);
+    for (let i = 0; i < SWEEP_EVERY_CALLS; i++) limiter.hit(`spray-${i}`);
+    advance(600);
+    limiter.hit("live"); // fresh, inside window when the sweep runs
+    advance(500); // spray keys are 1100ms old (expired); "live" is 500ms old
+    for (let i = 0; i < SWEEP_EVERY_CALLS; i++) limiter.peek("other");
+    expect(limiter.size()).toBe(1);
+    expect(limiter.hit("live").allowed).toBe(true); // 2nd of 2
+    const blocked = limiter.hit("live");
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterMs).toBe(500);
   });
 });
