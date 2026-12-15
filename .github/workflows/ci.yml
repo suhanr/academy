@@ -33,9 +33,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # The Prisma schema arrives in a later task; skip until it exists.
       - name: Apply database migrations
-        if: hashFiles('prisma/schema.prisma') != ''
         run: npx prisma migrate deploy
       - run: npm run lint
       - run: npm run typecheck
