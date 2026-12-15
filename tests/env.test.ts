@@ -1,0 +1,50 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const VALID = {
+  DATABASE_URL: "postgresql://u:p@localhost:5432/academy_test",
+  APP_URL: "http://localhost:3000",
+  MAIL_FROM: "Academy <no-reply@example.com>",
+  MAIL_TRANSPORT: "console",
+  SMTP_URL: "",
+};
+
+async function loadEnv(over: Record<string, string> = {}) {
+  vi.resetModules();
+  for (const [k, v] of Object.entries({ ...VALID, ...over })) vi.stubEnv(k, v);
+  return (await import("@/lib/env")).env;
+}
+
+describe("env", () => {
+  beforeEach(() => vi.unstubAllEnvs());
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("parses a valid environment", async () => {
+    const env = await loadEnv();
+    expect(env.DATABASE_URL).toBe(VALID.DATABASE_URL);
+    expect(env.APP_URL).toBe(VALID.APP_URL);
+    expect(env.MAIL_FROM).toBe(VALID.MAIL_FROM);
+  });
+
+  it("defaults MAIL_TRANSPORT to console", async () => {
+    const env = await loadEnv({ MAIL_TRANSPORT: "" });
+    expect(env.MAIL_TRANSPORT).toBe("console");
+  });
+
+  it("throws when MAIL_TRANSPORT=smtp without SMTP_URL", async () => {
+    await expect(loadEnv({ MAIL_TRANSPORT: "smtp", SMTP_URL: "" })).rejects.toThrow(/SMTP_URL/);
+  });
+
+  it("accepts MAIL_TRANSPORT=smtp with SMTP_URL", async () => {
+    const env = await loadEnv({ MAIL_TRANSPORT: "smtp", SMTP_URL: "smtp://localhost:25" });
+    expect(env.SMTP_URL).toBe("smtp://localhost:25");
+  });
+
+  it("throws on an invalid APP_URL", async () => {
+    await expect(loadEnv({ APP_URL: "not a url" })).rejects.toThrow();
+  });
+
+  it("treats an empty SMTP_URL as unset", async () => {
+    const env = await loadEnv({ SMTP_URL: "" });
+    expect(env.SMTP_URL).toBeUndefined();
+  });
+});

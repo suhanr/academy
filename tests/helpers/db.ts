@@ -1,5 +1,6 @@
 import type { Course, User } from "@prisma/client";
 import { db } from "@/lib/db";
+import { hashPassword } from "@/lib/password";
 
 /**
  * Throws unless the database named in `url` ends with `_test`. Guards every
@@ -31,9 +32,6 @@ export async function resetDb(): Promise<void> {
   await db.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
 }
 
-// Placeholder hash (not a real bcrypt digest); replaced by hashPassword() in Task 3.
-const PLACEHOLDER_PASSWORD_HASH = "$2a$10$placeholderplaceholderplaceholderplaceholderplaceholde";
-
 let userSeq = 0;
 let courseSeq = 0;
 
@@ -51,7 +49,7 @@ export async function makeUser(
     data: {
       email: (over.email ?? `user${n}@example.com`).trim().toLowerCase(),
       name: over.name ?? `User ${n}`,
-      passwordHash: PLACEHOLDER_PASSWORD_HASH, // over.password is honoured once Task 3 adds hashPassword
+      passwordHash: await hashPassword(over.password ?? "password123"),
       role: over.role ?? "STUDENT",
       emailVerifiedAt: over.verified === false ? null : new Date(),
     },
