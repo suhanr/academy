@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sha256 } from "@/lib/tokens";
 import { AuthError } from "@/server/auth/errors";
 import { normalizeEmail, registerUser, verifyEmail, type AuthDeps } from "@/server/auth/service";
+import type { Mailer } from "@/server/mail/mailer";
 import { resetDb } from "../helpers/db";
 import { InMemoryMailer } from "../helpers/mailer";
 
@@ -118,6 +119,43 @@ describe("registerUser", () => {
     expect(await db.user.count()).toBe(1);
     expect(await db.emailToken.count()).toBe(1);
     expect(mailer.sent).toHaveLength(1);
+  });
+});
+
+describe("registerUser when the verification mail fails", () => {
+  const boom = new Error("smtp down");
+  const failing: Mailer = {
+    send: async () => {
+      throw boom;
+    },
+  };
+
+  it("rejects with the mailer error, leaves no user or token, and allows a retry", async () => {
+    await expect(registerUser(valid, { mailer: failing, now: () => clock })).rejects.toBe(boom);
+    expect(await db.user.count({ where: { email: valid.email } })).toBe(0);
+    expect(await db.emailToken.count()).toBe(0);
+
+    await expect(registerUser(valid, deps)).resolves.toHaveProperty("userId");
+    expect(mailer.sent).toHaveLength(1);
+    expect(await db.user.count()).toBe(1);
+  });
+
+  it("still rethrows the mailer error when the cleanup itself fails", async () => {
+    const spy = vi.spyOn(db.user, "deleteMany").mockRejectedValueOnce(new Error("db gone"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(registerUser(valid, { mailer: failing, now: () => clock })).rejects.toBe(boom);
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      logged.mockRestore();
+    }
+  });
+
+  it("still reports EMAIL_TAKEN for an existing account", async () => {
+    await registerUser(valid, deps);
+    await expectAuthError(registerUser(valid, { mailer: failing, now: () => clock }), "EMAIL_TAKEN");
+    expect(await db.user.count()).toBe(1);
   });
 });
 

@@ -85,14 +85,25 @@ export async function registerUser(
     throw e;
   }
 
-  await deps.mailer.send({
-    to: email,
-    subject: "Verify your email / আপনার ইমেইল যাচাই করুন",
-    text:
-      `Hello ${name},\n\nVerify your email address: ${env.APP_URL}/verify-email?token=${rawToken}\n\n` +
-      `This link expires in 24 hours.\n\n` +
-      `ইমেইল যাচাই করতে লিংকটি খুলুন (২৪ ঘণ্টার মধ্যে): ${env.APP_URL}/verify-email?token=${rawToken}\n`,
-  });
+  try {
+    await deps.mailer.send({
+      to: email,
+      subject: "Verify your email / আপনার ইমেইল যাচাই করুন",
+      text:
+        `Hello ${name},\n\nVerify your email address: ${env.APP_URL}/verify-email?token=${rawToken}\n\n` +
+        `This link expires in 24 hours.\n\n` +
+        `ইমেইল যাচাই করতে লিংকটি খুলুন (২৪ ঘণ্টার মধ্যে): ${env.APP_URL}/verify-email?token=${rawToken}\n`,
+    });
+  } catch (mailError) {
+    // Roll back so the person can simply retry; never let cleanup mask the mailer error.
+    // Deleting the user cascades to its EmailToken rows.
+    try {
+      await db.user.deleteMany({ where: { id: userId } });
+    } catch (cleanupError) {
+      console.error("registerUser: failed to roll back after mail failure", cleanupError);
+    }
+    throw mailError;
+  }
 
   return { userId };
 }
