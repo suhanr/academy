@@ -2,10 +2,12 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { createRateLimiter } from "@/lib/rate-limit";
 import { randomToken, sha256 } from "@/lib/tokens";
 import { getMailer, type Mailer } from "@/server/mail/mailer";
 import { AuthError } from "./errors";
+import { createSession, type SessionUser } from "./session";
 
 export { AuthError } from "./errors";
 
@@ -123,4 +125,49 @@ export async function verifyEmail(token: string, deps: AuthDeps = defaultAuthDep
     const row = await tx.emailToken.findUniqueOrThrow({ where: { tokenHash }, select: { userId: true } });
     await tx.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: now } });
   });
+}
+
+// 5 failed attempts per email+ip per 15 minutes. In-memory: see src/lib/rate-limit.ts.
+function newLoginLimiter() {
+  return createRateLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+}
+let loginLimiter = newLoginLimiter();
+
+/** Forgets all login attempt history. Intended for tests. */
+export function resetAuthRateLimits(): void {
+  loginLimiter = newLoginLimiter();
+}
+
+// A real bcrypt hash at the configured cost, compared against when the email is unknown so
+// that response time does not reveal whether an account exists. Created once, lazily.
+let dummyHash: Promise<string> | undefined;
+function getDummyHash(): Promise<string> {
+  dummyHash ??= hashPassword(randomToken());
+  return dummyHash;
+}
+
+export async function login(
+  input: { email: string; password: string; ip: string; userAgent?: string },
+  deps: AuthDeps = defaultAuthDeps(),
+): Promise<{ sessionToken: string; user: SessionUser }> {
+  if (typeof input?.email !== "string" || typeof input.password !== "string") {
+    throw new AuthError("INVALID_CREDENTIALS");
+  }
+  const email = normalizeEmail(input.email);
+  const key = `${email}|${input.ip}`;
+
+  if (!loginLimiter.peek(key).allowed) throw new AuthError("RATE_LIMITED");
+
+  const user = await db.user.findUnique({ where: { email } });
+  const passwordOk = await verifyPassword(input.password, user?.passwordHash ?? (await getDummyHash()));
+  if (!user || !passwordOk) {
+    loginLimiter.hit(key);
+    throw new AuthError("INVALID_CREDENTIALS");
+  }
+  // Only someone who proved they know the password learns the account is unverified.
+  if (!user.emailVerifiedAt) throw new AuthError("EMAIL_NOT_VERIFIED");
+
+  loginLimiter.reset(key);
+  const sessionToken = await createSession(user.id, { ip: input.ip, userAgent: input.userAgent }, deps.now());
+  return { sessionToken, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
 }

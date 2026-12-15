@@ -17,4 +17,10 @@ describe("password", () => {
   it("salts: hashing the same password twice gives different hashes", async () => {
     expect(await hashPassword("same")).not.toBe(await hashPassword("same"));
   });
+
+  it("returns false (does not throw) for a malformed hash", async () => {
+    expect(await verifyPassword("anything", "$9z$04$" + "a".repeat(53))).toBe(false);
+    expect(await verifyPassword("anything", "not-a-hash")).toBe(false);
+    expect(await verifyPassword("anything", "")).toBe(false);
+  });
 });
