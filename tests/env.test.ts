@@ -47,4 +47,42 @@ describe("env", () => {
     const env = await loadEnv({ SMTP_URL: "" });
     expect(env.SMTP_URL).toBeUndefined();
   });
+
+  describe("console mail transport in production", () => {
+    it("is refused without the opt-in", async () => {
+      await expect(loadEnv({ NODE_ENV: "production", MAIL_TRANSPORT: "console" })).rejects.toThrow(
+        /MAIL_TRANSPORT must be smtp in production/,
+      );
+    });
+
+    it("is allowed with ALLOW_CONSOLE_MAIL=1", async () => {
+      const env = await loadEnv({
+        NODE_ENV: "production",
+        MAIL_TRANSPORT: "console",
+        ALLOW_CONSOLE_MAIL: "1",
+      });
+      expect(env.ALLOW_CONSOLE_MAIL).toBe(true);
+    });
+
+    it("is still refused when ALLOW_CONSOLE_MAIL is not exactly 1", async () => {
+      await expect(
+        loadEnv({ NODE_ENV: "production", MAIL_TRANSPORT: "console", ALLOW_CONSOLE_MAIL: "true" }),
+      ).rejects.toThrow(/smtp/);
+    });
+
+    it("accepts smtp with SMTP_URL", async () => {
+      const env = await loadEnv({
+        NODE_ENV: "production",
+        MAIL_TRANSPORT: "smtp",
+        SMTP_URL: "smtp://localhost:25",
+      });
+      expect(env.MAIL_TRANSPORT).toBe("smtp");
+      expect(env.ALLOW_CONSOLE_MAIL).toBe(false);
+    });
+
+    it.each(["test", "development"])("is allowed without opt-in in %s", async (nodeEnv) => {
+      const env = await loadEnv({ NODE_ENV: nodeEnv, MAIL_TRANSPORT: "console" });
+      expect(env.MAIL_TRANSPORT).toBe("console");
+    });
+  });
 });

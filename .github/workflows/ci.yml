@@ -25,6 +25,7 @@ jobs:
       DATABASE_URL: postgresql://academy:academy@localhost:5432/academy_test
       APP_URL: http://localhost:3000
       MAIL_TRANSPORT: console
+      ALLOW_CONSOLE_MAIL: "1"
       MAIL_FROM: Academy <no-reply@example.com>
     steps:
       - uses: actions/checkout@v4
