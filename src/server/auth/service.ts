@@ -1,0 +1,115 @@
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { hashPassword } from "@/lib/password";
+import { randomToken, sha256 } from "@/lib/tokens";
+import { getMailer, type Mailer } from "@/server/mail/mailer";
+import { AuthError } from "./errors";
+
+export { AuthError } from "./errors";
+
+export type AuthDeps = { mailer: Mailer; now: () => Date };
+
+export function defaultAuthDeps(): AuthDeps {
+  return { mailer: getMailer(), now: () => new Date() };
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const PASSWORD_MIN_CHARS = 8;
+// bcrypt silently ignores everything past 72 BYTES (Bangla characters are 3 bytes each).
+const PASSWORD_MAX_BYTES = 72;
+
+const registerSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().transform(normalizeEmail).pipe(z.string().email().max(254)),
+});
+
+/** Throws WEAK_PASSWORD unless the password is >= 8 characters and <= 72 UTF-8 bytes. */
+export function assertPasswordStrength(password: unknown): asserts password is string {
+  if (
+    typeof password !== "string" ||
+    [...password].length < PASSWORD_MIN_CHARS ||
+    Buffer.byteLength(password, "utf8") > PASSWORD_MAX_BYTES
+  ) {
+    throw new AuthError("WEAK_PASSWORD");
+  }
+}
+
+function isUniqueViolation(e: unknown): boolean {
+  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+}
+
+export async function registerUser(
+  input: { name: string; email: string; password: string },
+  deps: AuthDeps = defaultAuthDeps(),
+): Promise<{ userId: string }> {
+  const parsed = registerSchema.safeParse({ name: input?.name, email: input?.email });
+  if (!parsed.success) throw new AuthError("INVALID_INPUT");
+  assertPasswordStrength(input.password);
+  const { name, email } = parsed.data;
+
+  if (await db.user.findUnique({ where: { email }, select: { id: true } })) {
+    throw new AuthError("EMAIL_TAKEN");
+  }
+
+  const passwordHash = await hashPassword(input.password);
+  const rawToken = randomToken();
+  const now = deps.now();
+
+  let userId: string;
+  try {
+    const user = await db.user.create({
+      data: {
+        email,
+        name,
+        passwordHash,
+        emailTokens: {
+          create: {
+            type: "VERIFY",
+            tokenHash: sha256(rawToken),
+            expiresAt: new Date(now.getTime() + VERIFY_TTL_MS),
+          },
+        },
+      },
+      select: { id: true },
+    });
+    userId = user.id;
+  } catch (e) {
+    // Lost a race with a concurrent registration of the same address.
+    if (isUniqueViolation(e)) throw new AuthError("EMAIL_TAKEN");
+    throw e;
+  }
+
+  await deps.mailer.send({
+    to: email,
+    subject: "Verify your email / আপনার ইমেইল যাচাই করুন",
+    text:
+      `Hello ${name},\n\nVerify your email address: ${env.APP_URL}/verify-email?token=${rawToken}\n\n` +
+      `This link expires in 24 hours.\n\n` +
+      `ইমেইল যাচাই করতে লিংকটি খুলুন (২৪ ঘণ্টার মধ্যে): ${env.APP_URL}/verify-email?token=${rawToken}\n`,
+  });
+
+  return { userId };
+}
+
+export async function verifyEmail(token: string, deps: AuthDeps = defaultAuthDeps()): Promise<void> {
+  if (typeof token !== "string" || token.length === 0) throw new AuthError("INVALID_TOKEN");
+  const now = deps.now();
+  const tokenHash = sha256(token);
+
+  await db.$transaction(async (tx) => {
+    // Conditional update: only one of several concurrent callers can flip usedAt.
+    const claimed = await tx.emailToken.updateMany({
+      where: { tokenHash, type: "VERIFY", usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    });
+    if (claimed.count !== 1) throw new AuthError("INVALID_TOKEN");
+    const row = await tx.emailToken.findUniqueOrThrow({ where: { tokenHash }, select: { userId: true } });
+    await tx.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: now } });
+  });
+}
