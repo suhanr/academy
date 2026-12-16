@@ -7,3 +7,9 @@ description = "deploy/test-bootstrap.sh greps and sed-ranges for the PEM BEGIN/E
 condition = "AND"
 paths = ['''^deploy/test-bootstrap\.sh$''']
 regexes = ['''-----BEGIN OPENSSH PRIVATE KEY-----''']
+
+[[allowlists]]
+description = "tests/video/stream.test.ts uses a fixed fake AES key to check the key endpoint; it protects nothing"
+condition = "AND"
+paths = ['''^tests/video/stream\.test\.ts$''']
+regexes = ['''00112233445566778899aabbccddeeff''']

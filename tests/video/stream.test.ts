@@ -31,7 +31,7 @@ let adminToken: string;
 let studentToken: string;
 let outsiderToken: string;
 
-const KEY = "00112233445566778899aabbccddeeff";
+const KEY = "00112233445566778899aabbccddeeff"; // fake test key
 
 function call(file: string, id = videoId) {
   return GET(new Request(`http://localhost/api/stream/${id}/${file}`), { params: Promise.resolve({ videoId: id, file }) });
