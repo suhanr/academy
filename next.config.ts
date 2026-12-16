@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 // No Content-Security-Policy yet: Next.js inline scripts need a per-request nonce design (follow-up).
 const nextConfig: NextConfig = {
+  // Self-contained server for the production image (see Dockerfile).
+  output: "standalone",
   poweredByHeader: false,
   async headers() {
     const headers = [

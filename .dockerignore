@@ -1,0 +1,19 @@
+# Keep the build context to what the image needs; never send secrets or local state.
+.git
+.github
+.next
+node_modules
+.env*
+tests
+test-results
+playwright-report
+coverage
+docs
+deploy
+.superpowers
+*.tsbuildinfo
+next-env.d.ts
+Dockerfile
+.dockerignore
+npm-debug.log*
+.DS_Store
