@@ -86,6 +86,7 @@ const codeToKey: Record<AuthErrorCode, string> = {
   INVALID_CREDENTIALS: "auth.invalidCredentials",
   EMAIL_NOT_VERIFIED: "auth.emailNotVerified",
   RATE_LIMITED: "auth.tooManyAttempts",
+  MAIL_UNAVAILABLE: "auth.mailUnavailable",
 };
 
 describe("authErrorKey", () => {

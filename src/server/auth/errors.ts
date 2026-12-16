@@ -5,7 +5,8 @@ export type AuthErrorCode =
   | "INVALID_TOKEN"
   | "INVALID_CREDENTIALS"
   | "EMAIL_NOT_VERIFIED"
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  | "MAIL_UNAVAILABLE";
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode;

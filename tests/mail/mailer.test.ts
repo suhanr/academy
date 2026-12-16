@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ConsoleMailer, SmtpMailer, getMailer } from "@/server/mail/mailer";
+import { ConsoleMailer, DisabledMailer, MailDisabledError, SmtpMailer, getMailer } from "@/server/mail/mailer";
 import { InMemoryMailer } from "../helpers/mailer";
 
 describe("getMailer", () => {
@@ -23,6 +23,37 @@ describe("getMailer", () => {
     }));
     const mod = await import("@/server/mail/mailer");
     expect(mod.getMailer()).toBeInstanceOf(mod.SmtpMailer);
+  });
+});
+
+describe("DisabledMailer", () => {
+  it("returns a DisabledMailer when MAIL_TRANSPORT is disabled", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/env", () => ({ env: { MAIL_TRANSPORT: "disabled", MAIL_FROM: "x" } }));
+    const mod = await import("@/server/mail/mailer");
+    expect(mod.getMailer()).toBeInstanceOf(mod.DisabledMailer);
+    vi.doUnmock("@/lib/env");
+    vi.resetModules();
+  });
+
+  it("throws MailDisabledError and logs no recipient, link or body", async () => {
+    const out = [
+      vi.spyOn(console, "log").mockImplementation(() => {}),
+      vi.spyOn(console, "warn").mockImplementation(() => {}),
+      vi.spyOn(console, "error").mockImplementation(() => {}),
+      vi.spyOn(console, "info").mockImplementation(() => {}),
+    ];
+    await expect(
+      new DisabledMailer().send({
+        to: "secret@example.com",
+        subject: "Hello",
+        text: "https://x/verify-email?token=SECRETTOKEN",
+      }),
+    ).rejects.toBeInstanceOf(MailDisabledError);
+    const logged = out.flatMap((s) => s.mock.calls.flat()).join("\n");
+    expect(logged).not.toContain("secret@example.com");
+    expect(logged).not.toContain("SECRETTOKEN");
+    out.forEach((s) => s.mockRestore());
   });
 });
 

@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { randomToken, sha256 } from "@/lib/tokens";
 import { logUnexpected } from "@/server/log";
-import { getMailer, type Mailer } from "@/server/mail/mailer";
+import { getMailer, MailDisabledError, type Mailer } from "@/server/mail/mailer";
 import { AuthError } from "./errors";
 import { createSession, type SessionUser } from "./session";
 
@@ -109,6 +109,8 @@ export async function registerUser(
     } catch (cleanupError) {
       logUnexpected("registerUser rollback", cleanupError);
     }
+    // Mail switched off: a clear, expected error instead of a 500.
+    if (mailError instanceof MailDisabledError) throw new AuthError("MAIL_UNAVAILABLE");
     throw mailError;
   }
 
@@ -243,7 +245,8 @@ export async function requestPasswordReset(
     });
   } catch (mailError) {
     // Log only the message: never the link, token or mail body. Drop the unusable token.
-    logUnexpected("requestPasswordReset mail", mailError);
+    // Mail being switched off is expected (and already noted by the mailer): same generic answer.
+    if (!(mailError instanceof MailDisabledError)) logUnexpected("requestPasswordReset mail", mailError);
     try {
       await db.emailToken.deleteMany({ where: { id: row.id } });
     } catch (cleanupError) {

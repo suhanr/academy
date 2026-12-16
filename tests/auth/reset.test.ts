@@ -12,7 +12,7 @@ import {
   type AuthDeps,
 } from "@/server/auth/service";
 import { createSession, getSessionUser } from "@/server/auth/session";
-import type { Mailer } from "@/server/mail/mailer";
+import { DisabledMailer, type Mailer } from "@/server/mail/mailer";
 import { makeUser, resetDb } from "../helpers/db";
 import { InMemoryMailer } from "../helpers/mailer";
 
@@ -117,6 +117,23 @@ describe("requestPasswordReset", () => {
     await requestPasswordReset("carol@example.com", deps);
     const [aliceToken] = mailer.sent.map(tokenFromMail);
     await expect(resetPassword(aliceToken, "new-password-1", deps)).resolves.toBeUndefined();
+  });
+
+  it("stays generic and leaves no token when mail is disabled", async () => {
+    await makeUser({ email: "alice@example.com" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(
+        requestPasswordReset("alice@example.com", { ...deps, mailer: new DisabledMailer() }),
+      ).resolves.toBeUndefined();
+      expect(await db.emailToken.count()).toBe(0);
+      expect(err).not.toHaveBeenCalled();
+      expect([...warn.mock.calls].flat().join(" ")).not.toContain("alice@example.com");
+    } finally {
+      warn.mockRestore();
+      err.mockRestore();
+    }
   });
 
   describe("when the mailer fails", () => {
