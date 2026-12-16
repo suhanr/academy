@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "../next.config";
+import { buildCsp } from "@/lib/csp";
 
 type Header = { key: string; value: string };
 
@@ -44,5 +45,33 @@ describe("security headers (next.config)", () => {
       vi.stubEnv("NODE_ENV", env);
       expect(valueOf(await headersFor("/(.*)"), "Strict-Transport-Security")).toBeUndefined();
     }
+  });
+
+  it("does not set the CSP in next.config (the proxy sets it, with a per-request nonce)", async () => {
+    expect(valueOf(await headersFor("/(.*)"), "Content-Security-Policy")).toBeUndefined();
+  });
+});
+
+describe("buildCsp", () => {
+  const scriptSrc = (csp: string) => csp.split("; ").find((d) => d.startsWith("script-src "))!;
+
+  it("puts the nonce in script-src and never allows inline or wildcard scripts", () => {
+    const csp = buildCsp("abc123", false);
+    expect(scriptSrc(csp)).toBe("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
+    expect(scriptSrc(csp)).not.toContain("'unsafe-inline'");
+    expect(scriptSrc(csp)).not.toContain("'unsafe-eval'");
+    expect(csp).not.toMatch(/(^|[ ;])\*/);
+  });
+
+  it("locks framing, plugins, base and forms", () => {
+    const csp = buildCsp("n", false);
+    for (const d of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "upgrade-insecure-requests"]) {
+      expect(csp).toContain(d);
+    }
+  });
+
+  it("allows unsafe-eval only in development", () => {
+    expect(scriptSrc(buildCsp("n", true))).toContain("'unsafe-eval'");
+    expect(scriptSrc(buildCsp("n", false))).not.toContain("'unsafe-eval'");
   });
 });

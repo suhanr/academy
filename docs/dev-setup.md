@@ -21,7 +21,8 @@ cp .env.example .env          # development settings
 ```
 
 For tests create `.env.test` (gitignored) with the same keys, but
-`DATABASE_URL=postgresql://academy:academy@localhost:5432/academy_test`.
+`DATABASE_URL=postgresql://academy:academy@localhost:5432/academy_test`. Leave `NODE_ENV` out of
+`.env.test`: Vitest sets it to `test`, and the Playwright web server sets it to `production` itself.
 
 `next build` / `next start` run with `NODE_ENV=production`, which refuses the console mail
 transport. For a local production build set `ALLOW_CONSOLE_MAIL=1` (never in real production).
@@ -32,8 +33,11 @@ transport. For a local production build set `ALLOW_CONSOLE_MAIL=1` (never in rea
 npm install
 npm run db:migrate            # apply migrations to DATABASE_URL
 npm run dev                   # http://localhost:3000
-npm run create-admin -- "Name" you@example.com "password"   # trainer account
+ADMIN_PASSWORD='your-password' npm run create-admin -- "Name" you@example.com   # trainer account
 ```
+
+The admin password is read from `ADMIN_PASSWORD`, never from an argument, so it stays out of shell
+history and `ps`. A password passed as a third argument is rejected.
 
 With the console mail transport, verification and reset links appear in the server log.
 ## 4. Tests

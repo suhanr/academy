@@ -1,0 +1,113 @@
+# Production stack for the LMS on the shared VPS. Runs under rootless Docker as the `academy` user.
+#
+# Contract with the caller (deploy scripts / workflows):
+#   APP_IMAGE    required, set in the caller's environment: ghcr.io/suhanr/academy:<git sha>
+#   TOOLS_IMAGE  optional, defaults to ${APP_IMAGE}-tools (the Dockerfile `tools` target)
+#   .env         server-side file next to this one (mode 600); see env.production.example
+#
+# Rules: nothing here is privileged, uses host networking, mounts the Docker socket or bind-mounts
+# a host path. Only `app` publishes a port, and only on the loopback interface (nginx proxies to it).
+name: academy
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    # postgres:16 initialises its data directory as the `postgres` user (uid 999 in the official
+    # image); running as that user from the start lets every capability be dropped.
+    user: "999:999"
+    environment:
+      POSTGRES_USER: academy
+      POSTGRES_DB: academy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,uid=999,gid=999,mode=1777
+      - /var/run/postgresql:rw,noexec,nosuid,size=8m,uid=999,gid=999,mode=0755
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 768m
+    # TCP, not the socket: the image's first-boot init server listens on the socket only.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U academy -d academy"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *logging
+    networks: [backend]
+
+  # One-off job: `docker compose --profile tools run --rm migrate`. Never started by `up`.
+  migrate:
+    profiles: ["tools"]
+    image: ${TOOLS_IMAGE:-${APP_IMAGE:?APP_IMAGE must be set by the caller}-tools}
+    command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    user: "1000:1000"
+    env_file: .env
+    environment:
+      # npx/npm need a writable HOME and cache; the root filesystem is read-only.
+      HOME: /tmp
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 512m
+    logging: *logging
+    networks: [backend]
+
+  app:
+    image: ${APP_IMAGE:?APP_IMAGE must be set by the caller}
+    restart: unless-stopped
+    user: "1000:1000"
+    env_file: .env
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,uid=1000,gid=1000,mode=0700
+      - /app/.next/cache:rw,noexec,nosuid,size=128m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 768m
+    # The runner image has no curl and no HEALTHCHECK; exit 0 only on HTTP 200.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.status===200?0:1),()=>process.exit(1))"
+      interval: 15s
+      timeout: 6s
+      retries: 3
+      start_period: 40s
+    logging: *logging
+    # backend: reach the database. egress: outbound SMTP (the only reason app needs the internet).
+    networks: [backend, egress]
+
+networks:
+  # No route out: the database can only talk to containers on this network.
+  backend:
+    internal: true
+  egress: {}
+
+volumes:
+  pgdata: {}
