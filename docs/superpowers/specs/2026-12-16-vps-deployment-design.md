@@ -127,3 +127,29 @@ inputs safely, runbook content, and rehearsing the restore.
 OS is Ubuntu 22.04 or 24.04; the owner has root access through the host's browser
 terminal; ports 80 and 443 are open at the host's network layer; the DNS for
 `suhanurrahman.com` can be edited by the owner.
+
+## Calls made after the builder check (marked: controller's calls unless noted)
+
+- **Repository is private** (checked). The server cannot fetch raw files from GitHub
+  without a token, so the owner pastes `bootstrap.sh` (kept short; it can also be fetched
+  with a read-only token). The image is private on GHCR; the server logs in with a
+  read-only (`read:packages`) token. Default branch is still the dev branch; the owner
+  switches it to `main` in GitHub settings.
+- **Bootstrap is non-destructive-first:** it starts with a read-only preflight that prints
+  what already runs on the box (listening ports, web servers, containers, control panel,
+  OS version, disk and RAM). The owner pastes that output back before the real bootstrap
+  runs. Bootstrap refuses to continue if ports 80/443 are in use unless told how to
+  proceed. (The owner's answer about whether the box is empty decides the plan: see below.)
+- **No lockout:** bootstrap creates the `deploy` user, installs the key, then verifies a
+  key login works from a second session before it disables root and password SSH. The
+  host's browser terminal is the recovery console and does not depend on sshd.
+- **SSH reachability:** GitHub-hosted runners use changing IPs, so port 22 stays open to
+  the world, protected by key-only login plus fail2ban. If the host's network firewall
+  blocks it, fall back to a different SSH port; the preflight tests this.
+- **"Done" is two phases:** (1) repo artifacts, verified without the server: the image
+  builds and runs in CI against a scratch Postgres, migrations apply, the health check and
+  rollback logic pass, and a dump-and-restore is rehearsed in CI. (2) Owner-gated live
+  rollout: preflight, bootstrap, secrets, first deploy, restore rehearsal on the real box,
+  first admin. Phase 2 steps are written for the owner in Bangla and each ends with a
+  check he can see (a URL that loads, a green workflow).
+- **No existing data** to migrate (nothing is live yet); the first deploy starts empty.
