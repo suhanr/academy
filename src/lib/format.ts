@@ -20,3 +20,16 @@ export function formatDateTime(date: Date, lang: Lang): string {
     timeZone: "Asia/Dhaka",
   }).format(date);
 }
+
+/** Lesson length as m:ss ("5:03" / "৫:০৩"); minutes are not capped, so 75 minutes reads "75:00". */
+export function formatDuration(totalSec: number, lang: Lang): string {
+  const sec = Math.max(0, Math.round(totalSec));
+  const minutes = new Intl.NumberFormat(LOCALES[lang]).format(Math.floor(sec / 60));
+  const seconds = new Intl.NumberFormat(LOCALES[lang], { minimumIntegerDigits: 2 }).format(sec % 60);
+  return `${minutes}:${seconds}`;
+}
+
+/** Calendar date in Bangladesh time, e.g. "Mar 2, 2026". */
+export function formatDate(date: Date, lang: Lang): string {
+  return new Intl.DateTimeFormat(LOCALES[lang], { dateStyle: "medium", timeZone: "Asia/Dhaka" }).format(date);
+}

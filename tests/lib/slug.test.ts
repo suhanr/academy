@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { slugify } from "@/lib/slug";
+import { safeDecodeSlug, slugify } from "@/lib/slug";
 
 describe("slugify", () => {
   it("lowercases and collapses punctuation runs into single dashes", () => {
@@ -44,5 +44,31 @@ describe("slugify", () => {
     expect(slugify("Don't Panic")).toBe("dont-panic");
     expect(slugify("Don\u2019t Panic")).toBe("dont-panic");
     expect(slugify("'quoted'")).toBe("quoted");
+  });
+});
+
+describe("safeDecodeSlug", () => {
+  it("decodes a percent-encoded Bangla slug", () => {
+    expect(safeDecodeSlug(encodeURIComponent("এআই-কোর্স"))).toBe("এআই-কোর্স");
+  });
+
+  it("round-trips a slug with ZWJ conjuncts", () => {
+    const slug = slugify("র‍্যাগ কোর্স");
+    expect(slug).toContain("‍");
+    expect(safeDecodeSlug(encodeURIComponent(slug))).toBe(slug);
+  });
+
+  it("leaves a plain ASCII slug unchanged", () => {
+    expect(safeDecodeSlug("intro-to-ai")).toBe("intro-to-ai");
+  });
+
+  it("returns null for malformed percent sequences instead of throwing", () => {
+    expect(safeDecodeSlug("%E0%A4%A")).toBeNull();
+    expect(safeDecodeSlug("%")).toBeNull();
+    expect(safeDecodeSlug("%ZZ")).toBeNull();
+  });
+
+  it("returns null for an empty slug", () => {
+    expect(safeDecodeSlug("")).toBeNull();
   });
 });

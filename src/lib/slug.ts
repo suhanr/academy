@@ -21,3 +21,17 @@ export function slugify(title: string): string {
     .replace(/-{2,}/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+/**
+ * Decodes a URL path segment (`params.slug`) back to the stored slug. Returns
+ * null for malformed percent-escapes (which make `decodeURIComponent` throw)
+ * and for an empty result, so callers can answer 404 instead of crashing.
+ */
+export function safeDecodeSlug(raw: string): string | null {
+  try {
+    const decoded = decodeURIComponent(raw);
+    return decoded === "" ? null : decoded;
+  } catch {
+    return null;
+  }
+}
