@@ -6,7 +6,7 @@ name: Ops
 # a script: they reach the steps as environment variables. Secrets and the admin's details go to
 # the server on stdin, never on a command line.
 #
-#   provision     sync deploy/ then provision.sh with secrets GHCR_USER, GHCR_TOKEN, SMTP_URL, MAIL_FROM
+#   provision     sync deploy/ then provision.sh with secrets GHCR_USER, GHCR_TOKEN (+ optional SMTP_URL, MAIL_FROM)
 #   status        containers, current/previous image, local health
 #   logs          last `lines` app log lines (1-1000)
 #   rollback      redeploy the release `tag` (a commit SHA that was built) with the usual health check
@@ -186,8 +186,9 @@ jobs:
             provision)
               one_line "secret GHCR_USER" "$GHCR_USER"
               one_line "secret GHCR_TOKEN" "$GHCR_TOKEN"
-              one_line "secret SMTP_URL" "$SMTP_URL"
-              one_line "secret MAIL_FROM" "$MAIL_FROM"
+              # SMTP_URL and MAIL_FROM are optional: unset secrets leave email disabled.
+              [[ -z $SMTP_URL ]] || one_line "secret SMTP_URL" "$SMTP_URL"
+              [[ -z $MAIL_FROM ]] || one_line "secret MAIL_FROM" "$MAIL_FROM"
               ;;
             create-admin)
               one_line "environment secret ADMIN_PASSWORD (set it in Settings > Environments > production)" "$ADMIN_PASSWORD"
@@ -196,8 +197,9 @@ jobs:
           stdin_lines() {
             case "$ACTION" in
               provision)
-                printf 'GHCR_USER=%s\nGHCR_TOKEN=%s\nSMTP_URL=%s\nMAIL_FROM=%s\n' \
-                  "$GHCR_USER" "$GHCR_TOKEN" "$SMTP_URL" "$MAIL_FROM"
+                printf 'GHCR_USER=%s\nGHCR_TOKEN=%s\n' "$GHCR_USER" "$GHCR_TOKEN"
+                [[ -z $SMTP_URL ]] || printf 'SMTP_URL=%s\n' "$SMTP_URL"
+                [[ -z $MAIL_FROM ]] || printf 'MAIL_FROM=%s\n' "$MAIL_FROM"
                 ;;
               create-admin)
                 printf 'ADMIN_NAME=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\n' "$ADMIN_NAME" "$ADMIN_EMAIL" "$ADMIN_PASSWORD"

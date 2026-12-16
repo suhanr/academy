@@ -180,14 +180,20 @@ byte_length() {
 
 # Reads at most 16 KiB of `KEY=value` lines from stdin into the associative array INPUT.
 # Usage: read_input KEY1 KEY2 ... (the allow-list; every listed key is required exactly once).
+# (Quote ?KEY, it is a shell glob otherwise.)
+# A key written ?KEY is optional: it may be absent or empty (then INPUT[KEY] stays unset); if
+# given it must still be unique and free of control characters.
 # Rejects (exit 64, nothing done): unknown or duplicate keys, missing keys, lines that are not
 # KEY=value, empty values, control characters (CR, tab, escape...) and oversized input.
 # Values are never printed.
 declare -A INPUT=()
 read_input() {
-  local -A allowed=()
+  local -A allowed=() optional=() seen=()
   local key raw line value
-  for key in "$@"; do allowed[$key]=1; done
+  for key in "$@"; do
+    allowed[${key#\?}]=1
+    [[ $key != \?* ]] || optional[${key#\?}]=1
+  done
   # NUL bytes become \001, a control character, so they are refused like any other.
   raw="$(timeout 60 head -c 16385 | tr '\000' '\001')" ||
     die "$EX_USAGE" "could not read the input lines from stdin"
@@ -201,13 +207,14 @@ read_input() {
     key="${BASH_REMATCH[1]}"
     value="${BASH_REMATCH[2]}"
     [[ -n ${allowed[$key]:-} ]] || die "$EX_USAGE" "input key $key is not allowed"
-    [[ -z ${INPUT[$key]+x} ]] || die "$EX_USAGE" "input key $key given twice"
-    [[ -n $value ]] || die "$EX_USAGE" "input key $key is empty"
+    [[ -z ${seen[$key]+x} ]] || die "$EX_USAGE" "input key $key given twice"
+    [[ -n $value || -n ${optional[$key]:-} ]] || die "$EX_USAGE" "input key $key is empty"
     [[ $value != *[[:cntrl:]]* ]] || die "$EX_USAGE" "input key $key contains control characters"
     ((${#value} <= 2048)) || die "$EX_USAGE" "input key $key is too long"
-    INPUT[$key]="$value"
+    seen[$key]=1
+    [[ -z $value ]] || INPUT[$key]="$value"
   done < <(printf '%s\n' "$raw") # a pipe: a here-string may be spooled to a temp file
   for key in "$@"; do
-    [[ -n ${INPUT[$key]+x} ]] || die "$EX_USAGE" "input key $key is missing"
+    [[ $key == \?* || -n ${INPUT[$key]+x} ]] || die "$EX_USAGE" "input key $key is missing"
   done
 }
