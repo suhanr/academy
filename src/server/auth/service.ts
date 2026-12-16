@@ -127,7 +127,9 @@ export async function verifyEmail(token: string, deps: AuthDeps = defaultAuthDep
   });
 }
 
-// 5 failed attempts per email+ip per 15 minutes. In-memory: see src/lib/rate-limit.ts.
+// At most 5 password checks per email+ip per 15 minutes. A slot is reserved BEFORE the
+// (slow, async) check, so concurrent requests cannot all slip past a check-then-record gap.
+// In-memory: see src/lib/rate-limit.ts.
 function newLoginLimiter() {
   return createRateLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
 }
@@ -156,18 +158,20 @@ export async function login(
   const email = normalizeEmail(input.email);
   const key = `${email}|${input.ip}`;
 
-  if (!loginLimiter.peek(key).allowed) throw new AuthError("RATE_LIMITED");
+  // Reserve an attempt synchronously (no await before this line). Wrong passwords and unknown
+  // emails simply leave the reservation counted; a correct password gives the slots back.
+  if (!loginLimiter.hit(key).allowed) throw new AuthError("RATE_LIMITED");
 
   const user = await db.user.findUnique({ where: { email } });
   const passwordOk = await verifyPassword(input.password, user?.passwordHash ?? (await getDummyHash()));
-  if (!user || !passwordOk) {
-    loginLimiter.hit(key);
-    throw new AuthError("INVALID_CREDENTIALS");
-  }
+  if (!user || !passwordOk) throw new AuthError("INVALID_CREDENTIALS");
+
+  // The password was correct: clear the counter, including for the unverified case so that
+  // repeated correct-password attempts never accumulate toward a block.
+  loginLimiter.reset(key);
   // Only someone who proved they know the password learns the account is unverified.
   if (!user.emailVerifiedAt) throw new AuthError("EMAIL_NOT_VERIFIED");
 
-  loginLimiter.reset(key);
   const sessionToken = await createSession(user.id, { ip: input.ip, userAgent: input.userAgent }, deps.now());
   return { sessionToken, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
 }

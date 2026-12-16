@@ -99,4 +99,35 @@ describe("login", () => {
       await expectAuthError(login({ email: "alice@example.com", password: "wrong-wrong", ip }, deps), "INVALID_CREDENTIALS");
     }
   });
+
+  it("allows at most 5 password checks for 10 concurrent wrong-password logins", async () => {
+    await makeUser({ email: "alice@example.com", password: "password123" });
+    const results = await Promise.allSettled(
+      Array.from({ length: 10 }, () => login({ email: "alice@example.com", password: "wrong-wrong", ip }, deps)),
+    );
+    const codes = results.map((r) => (r.status === "rejected" ? (r.reason as AuthError).code : "OK"));
+    expect(codes.filter((c) => c === "INVALID_CREDENTIALS")).toHaveLength(5);
+    expect(codes.filter((c) => c === "RATE_LIMITED")).toHaveLength(5);
+  });
+
+  it("does not let concurrent guesses race past the limit to a correct password", async () => {
+    await makeUser({ email: "alice@example.com", password: "password123" });
+    const wrong = Array.from({ length: 5 }, () => login({ email: "alice@example.com", password: "wrong-wrong", ip }, deps));
+    const right = login({ email: "alice@example.com", password: "password123", ip }, deps);
+    await Promise.allSettled(wrong);
+    await expectAuthError(right, "RATE_LIMITED");
+    expect(await db.session.count()).toBe(0);
+  });
+
+  it("clears the counter on a successful login even when the slot was reserved first", async () => {
+    await makeUser({ email: "alice@example.com", password: "password123" });
+    for (let i = 0; i < 4; i++) {
+      await expectAuthError(login({ email: "alice@example.com", password: "wrong-wrong", ip }, deps), "INVALID_CREDENTIALS");
+    }
+    await login({ email: "alice@example.com", password: "password123", ip }, deps);
+    const results = await Promise.allSettled(
+      Array.from({ length: 5 }, () => login({ email: "alice@example.com", password: "wrong-wrong", ip }, deps)),
+    );
+    expect(results.every((r) => r.status === "rejected" && (r.reason as AuthError).code === "INVALID_CREDENTIALS")).toBe(true);
+  });
 });
