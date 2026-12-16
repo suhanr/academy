@@ -19,6 +19,8 @@ export function AdminForm({
   successMessage,
   resetOnSuccess = false,
   redirectBase,
+  sticky = false,
+  className = "space-y-4",
   children,
 }: {
   action: (form: FormData) => Promise<Result>;
@@ -30,6 +32,9 @@ export function AdminForm({
   resetOnSuccess?: boolean;
   /** With a create action: navigate to `${redirectBase}/${newId}` on success. */
   redirectBase?: string;
+  /** Keeps the save button in a floating bar at the bottom of the screen (for long forms). */
+  sticky?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -55,26 +60,40 @@ export function AdminForm({
     });
   }
 
-  return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      {children}
+  const messages = (
+    <>
       {state && !state.ok ? (
-        <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
           {errors[state.error] ?? errors["error.generic"]}
         </p>
       ) : null}
       {state?.ok && successMessage ? (
-        <p role="status" className="rounded border border-green-300 bg-green-50 p-3 text-sm text-green-800">
+        <p role="status" className="rounded-lg border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">
           {successMessage}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-lg bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700 disabled:opacity-60"
-      >
-        {pending ? pendingLabel : submitLabel}
-      </button>
+    </>
+  );
+  const button = (
+    <button type="submit" disabled={pending} className="btn-gloss !min-h-11 !px-5 disabled:opacity-60">
+      {pending ? pendingLabel : submitLabel}
+    </button>
+  );
+
+  return (
+    <form onSubmit={onSubmit} className={className}>
+      {children}
+      {sticky ? (
+        <div className="glass sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <div className="min-w-0 flex-1">{messages}</div>
+          {button}
+        </div>
+      ) : (
+        <>
+          {messages}
+          {button}
+        </>
+      )}
     </form>
   );
 }

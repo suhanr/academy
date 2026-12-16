@@ -112,6 +112,8 @@ model Course {
   instructorName  String        @default("")
   instructorTitle String        @default("")
   instructorBio   String        @default("")
+  // Site path of an image from the media library (/media/<id>?v=...), or "" for none.
+  instructorImage String        @default("")
   outcomes        String        @default("")
   requirements    String        @default("")
   coverTheme      Int           @default(0)
@@ -340,4 +342,22 @@ model SiteSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+// An image in the owner's media library. The bytes live in VIDEO_DIR/media/<id>; the row holds
+// what the owner can edit (title, alt text). Replacing the file keeps the id, so every place
+// that uses the image updates at once.
+model Media {
+  id         String   @id @default(cuid())
+  title      String
+  altText    String   @default("")
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  width      Int?
+  height     Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([createdAt])
 }

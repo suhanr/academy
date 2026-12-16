@@ -28,7 +28,7 @@ export function CourseCardView({
   return (
     <li className="settle sheet sheet-hover group relative flex flex-col overflow-hidden focus-within:ring-2 focus-within:ring-brand-600">
       <div className="sheen relative">
-        <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} />
+        <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} image={course.thumbnailUrl} />
         {course.isDemo ? (
           <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-semibold text-brand-700 shadow-sm">
             {t("course.demo")}
@@ -48,7 +48,7 @@ export function CourseCardView({
           </Link>
         </h3>
         {course.instructorName ? <p className="mt-1 text-sm text-slate-600">{course.instructorName}</p> : null}
-        <p className="mt-2 line-clamp-2 flex-1 text-sm text-slate-700">{course.summary}</p>
+        <p className="mt-2 line-clamp-3 flex-1 text-sm text-slate-700">{course.summary}</p>
         <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
           <li className="inline-flex items-center gap-1.5">
             <Icon name="layers" className="h-3.5 w-3.5" />

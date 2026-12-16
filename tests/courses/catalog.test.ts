@@ -163,6 +163,7 @@ describe("getPublishedCourseBySlug", () => {
       totalDurationSec: 120,
       instructorTitle: "",
       instructorBio: "",
+      instructorImage: "",
       outcomes: [],
       requirements: [],
       quizCount: 0,

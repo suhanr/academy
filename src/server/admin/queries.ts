@@ -67,6 +67,7 @@ export type CourseForEdit = {
   instructorName: string;
   instructorTitle: string;
   instructorBio: string;
+  instructorImage: string;
   outcomes: string;
   requirements: string;
   coverTheme: number;
@@ -108,6 +109,7 @@ export async function getCourseForEdit(id: string): Promise<CourseForEdit | null
       instructorName: true,
       instructorTitle: true,
       instructorBio: true,
+      instructorImage: true,
       outcomes: true,
       requirements: true,
       coverTheme: true,

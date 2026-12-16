@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { AdminField } from "@/components/admin/AdminField";
 import { AdminForm } from "@/components/admin/AdminForm";
+import { MediaPicker } from "@/components/admin/MediaPicker";
 import { ReorderButtons } from "@/components/admin/ReorderButtons";
 import { CATEGORIES, COVER_THEMES, LEVELS } from "@/lib/catalog-meta";
 import { formatNumber } from "@/lib/format";
@@ -20,6 +21,7 @@ import {
   updateCourseAction,
 } from "@/server/admin/actions";
 import { adminErrors } from "@/server/admin/form-messages";
+import { mediaLabels } from "@/server/admin/media-labels";
 import { requireAdminPage } from "@/server/admin/page-guard";
 import { getCourseForEdit } from "@/server/admin/queries";
 
@@ -34,6 +36,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
   const errors = adminErrors(t);
   const published = course.status === "PUBLISHED";
   const moduleIds = course.modules.map((m) => m.id);
+  const labels = mediaLabels(t);
 
   return (
     <main className="space-y-10">
@@ -42,7 +45,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
           {t("common.back")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">{course.title}</h1>
+          <h1 className="text-3xl">{course.title}</h1>
           <p className="text-sm">
             <span className="text-slate-600">{t("admin.course.statusLabel")}: </span>
             <strong>{published ? t("course.status.published") : t("course.status.draft")}</strong>
@@ -65,43 +68,57 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
         />
       </header>
 
-      <section aria-labelledby="details-heading" className="max-w-2xl space-y-4">
-        <h2 id="details-heading" className="text-xl font-semibold">
-          {t("admin.course.detailsTitle")}
-        </h2>
-        <AdminForm
-          action={updateCourseAction.bind(null, course.id)}
-          submitLabel={t("admin.course.saveSubmit")}
-          pendingLabel={t("admin.working")}
-          errors={errors}
-          successMessage={t("admin.saved")}
-        >
+      <nav aria-label={t("admin.course.detailsTitle")} className="glass sticky top-[4.5rem] z-30 -mx-1 flex gap-1 overflow-x-auto rounded-2xl p-1.5 text-sm font-medium">
+        {[
+          ["#basics", t("admin.course.sec.basics")],
+          ["#images", t("admin.course.sec.images")],
+          ["#instructor", t("admin.course.sec.instructor")],
+          ["#learning", t("admin.course.sec.learning")],
+          ["#modules-heading", t("admin.course.sec.curriculum")],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="whitespace-nowrap rounded-xl px-3.5 py-2 transition-colors hover:bg-white">
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <AdminForm
+        action={updateCourseAction.bind(null, course.id)}
+        submitLabel={t("admin.course.saveSubmit")}
+        pendingLabel={t("admin.working")}
+        errors={errors}
+        successMessage={t("admin.saved")}
+        sticky
+        className="max-w-3xl space-y-8"
+      >
+        <section id="basics" className="sheet space-y-4 p-6">
+          <div>
+            <h2 className="text-2xl">{t("admin.course.sec.basics")}</h2>
+            <p className="text-sm text-slate-600">{t("admin.course.sec.basicsHelp")}</p>
+          </div>
           <AdminField id="title" name="title" label={t("admin.field.title")} required maxLength={200} defaultValue={course.title} />
-          <AdminField id="summary" name="summary" label={t("admin.field.summary")} kind="textarea" required maxLength={500} defaultValue={course.summary} />
-          <AdminField id="description" name="description" label={t("admin.field.description")} kind="textarea" required maxLength={20000} defaultValue={course.description} />
-          <AdminField id="priceBdt" name="priceBdt" label={t("admin.field.priceBdt")} kind="number" required maxLength={8} defaultValue={course.priceBdt} hint={t("admin.field.priceHint")} />
-          <AdminField id="thumbnailUrl" name="thumbnailUrl" label={t("admin.field.thumbnailUrl")} kind="url" maxLength={2048} defaultValue={course.thumbnailUrl} hint={t("admin.field.thumbnailHint")} />
-          <AdminField
-            id="category"
-            name="category"
-            label={t("admin.field.category")}
-            kind="select"
-            defaultValue={course.category}
-            options={[{ value: "", label: t("admin.field.categoryNone") }, ...CATEGORIES.map((c) => ({ value: c, label: t(`category.${c}`) }))]}
-          />
-          <AdminField
-            id="level"
-            name="level"
-            label={t("admin.field.level")}
-            kind="select"
-            defaultValue={course.level}
-            options={LEVELS.map((l) => ({ value: l, label: t(`level.${l}`) }))}
-          />
-          <AdminField id="instructorName" name="instructorName" label={t("admin.field.instructorName")} maxLength={100} defaultValue={course.instructorName} />
-          <AdminField id="instructorTitle" name="instructorTitle" label={t("admin.field.instructorTitle")} maxLength={150} defaultValue={course.instructorTitle} />
-          <AdminField id="instructorBio" name="instructorBio" label={t("admin.field.instructorBio")} kind="textarea" rows={3} maxLength={1500} defaultValue={course.instructorBio} />
-          <AdminField id="outcomes" name="outcomes" label={t("admin.field.outcomes")} kind="textarea" rows={5} maxLength={3000} defaultValue={course.outcomes} />
-          <AdminField id="requirements" name="requirements" label={t("admin.field.requirements")} kind="textarea" rows={3} maxLength={2000} defaultValue={course.requirements} />
+          <AdminField id="summary" name="summary" label={t("admin.field.summary")} kind="textarea" rows={3} maxLength={500} defaultValue={course.summary} />
+          <AdminField id="description" name="description" label={t("admin.field.description")} kind="textarea" rows={8} maxLength={20000} defaultValue={course.description} />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <AdminField id="priceBdt" name="priceBdt" label={t("admin.field.priceBdt")} kind="number" required maxLength={8} defaultValue={course.priceBdt} hint={t("admin.field.priceHint")} />
+            <AdminField
+              id="category"
+              name="category"
+              label={t("admin.field.category")}
+              kind="select"
+              defaultValue={course.category}
+              options={[{ value: "", label: t("admin.field.categoryNone") }, ...CATEGORIES.map((c) => ({ value: c, label: t(`category.${c}`) }))]}
+            />
+            <AdminField id="level" name="level" label={t("admin.field.level")} kind="select" defaultValue={course.level} options={LEVELS.map((l) => ({ value: l, label: t(`level.${l}`) }))} />
+          </div>
+        </section>
+
+        <section id="images" className="sheet space-y-4 p-6">
+          <div>
+            <h2 className="text-2xl">{t("admin.course.sec.images")}</h2>
+            <p className="text-sm text-slate-600">{t("admin.course.sec.imagesHelp")}</p>
+          </div>
+          <MediaPicker name="thumbnailUrl" label={t("admin.field.coverImage")} hint={t("admin.field.coverImageHint")} labels={labels} defaultValue={course.thumbnailUrl ?? ""} />
           <AdminField
             id="coverTheme"
             name="coverTheme"
@@ -110,11 +127,30 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
             defaultValue={course.coverTheme}
             options={Array.from({ length: COVER_THEMES }, (_, i) => ({ value: String(i), label: `${t("admin.field.coverOption")} ${formatNumber(i + 1, lang)}` }))}
           />
-        </AdminForm>
-      </section>
+        </section>
+
+        <section id="instructor" className="sheet space-y-4 p-6">
+          <h2 className="text-2xl">{t("admin.course.sec.instructor")}</h2>
+          <MediaPicker name="instructorImage" label={t("admin.field.instructorImage")} labels={labels} defaultValue={course.instructorImage} shape="round" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AdminField id="instructorName" name="instructorName" label={t("admin.field.instructorName")} maxLength={100} defaultValue={course.instructorName} />
+            <AdminField id="instructorTitle" name="instructorTitle" label={t("admin.field.instructorTitle")} maxLength={150} defaultValue={course.instructorTitle} />
+          </div>
+          <AdminField id="instructorBio" name="instructorBio" label={t("admin.field.instructorBio")} kind="textarea" rows={3} maxLength={1500} defaultValue={course.instructorBio} />
+        </section>
+
+        <section id="learning" className="sheet space-y-4 p-6">
+          <div>
+            <h2 className="text-2xl">{t("admin.course.sec.learning")}</h2>
+            <p className="text-sm text-slate-600">{t("admin.course.sec.learningHelp")}</p>
+          </div>
+          <AdminField id="outcomes" name="outcomes" label={t("admin.field.outcomes")} kind="textarea" rows={5} maxLength={3000} defaultValue={course.outcomes} />
+          <AdminField id="requirements" name="requirements" label={t("admin.field.requirements")} kind="textarea" rows={3} maxLength={2000} defaultValue={course.requirements} />
+        </section>
+      </AdminForm>
 
       <section aria-labelledby="modules-heading" className="space-y-6">
-        <h2 id="modules-heading" className="text-xl font-semibold">
+        <h2 id="modules-heading" className="text-2xl">
           {t("admin.modules.title")}
         </h2>
         {course.modules.length === 0 ? <p className="text-slate-700">{t("admin.modules.empty")}</p> : null}
@@ -122,7 +158,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
           {course.modules.map((mod, mi) => {
             const lessonIds = mod.lessons.map((l) => l.id);
             return (
-              <li key={mod.id} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <li key={mod.id} className="space-y-4 sheet p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold">
                     {formatNumber(mi + 1, lang)}. {mod.title}

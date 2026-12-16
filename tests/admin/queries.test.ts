@@ -68,7 +68,7 @@ describe("getCourseForEdit", () => {
     expect(got).not.toBeNull();
     expect(keys(got!)).toEqual(
       [
-        "category", "coverTheme", "createdAt", "description", "id", "instructorBio", "instructorName", "instructorTitle", "level",
+        "category", "coverTheme", "createdAt", "description", "id", "instructorBio", "instructorImage", "instructorName", "instructorTitle", "level",
         "modules", "outcomes", "priceBdt", "requirements", "slug", "status", "summary", "thumbnailUrl", "title", "updatedAt",
       ].sort(),
     );

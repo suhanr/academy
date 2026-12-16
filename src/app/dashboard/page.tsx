@@ -80,7 +80,7 @@ export default async function DashboardPage() {
             {t("dash.continueTitle")}
           </h2>
           <div className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card md:grid-cols-[320px_1fr]">
-            <CourseCover theme={featured.course.coverTheme} icon={categoryIcon(featured.course.category)} className="md:h-full md:!aspect-auto" />
+            <CourseCover theme={featured.course.coverTheme} icon={categoryIcon(featured.course.category)} image={featured.course.thumbnailUrl} className="md:h-full md:!aspect-auto" />
             <div className="flex flex-col justify-center gap-3 p-6">
               <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">{t("dash.continueTitle")}</p>
               <p className="text-xl font-bold">{featured.course.title}</p>
@@ -121,7 +121,7 @@ export default async function DashboardPage() {
               const done = p.total > 0 && p.percent === 100;
               return (
                 <li key={course.id} className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-lift">
-                  <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} />
+                  <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} image={course.thumbnailUrl} />
                   <div className="flex flex-1 flex-col gap-3 p-5">
                     <h3 className="text-lg font-semibold leading-snug">
                       <Link href={`/learn/${encodeURIComponent(course.slug)}`} className="after:absolute after:inset-0 hover:text-brand-700 focus:outline-none">

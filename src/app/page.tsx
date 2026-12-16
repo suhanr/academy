@@ -89,7 +89,7 @@ export default async function HomePage() {
                         className="absolute w-[46%] overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/20"
                         style={{ transform: `translateX(${(i - 1) * 34}%) rotate(${(i - 1) * 7}deg) translateY(${i === 1 ? -4 : 6}%)`, zIndex: i === 1 ? 2 : 1 }}
                       >
-                        <CourseCover theme={c.coverTheme} icon={categoryIcon(c.category)} />
+                        <CourseCover theme={c.coverTheme} icon={categoryIcon(c.category)} image={c.thumbnailUrl} />
                       </div>
                     ))}
                   </div>

@@ -101,7 +101,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_340px]">
         <aside className="lg:order-2 lg:-mt-52">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lift lg:sticky lg:top-24">
-            <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} />
+            <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} image={course.thumbnailUrl} />
             <div className="space-y-4 p-5">
               <p className={`text-3xl font-extrabold ${course.priceBdt === 0 ? "text-emerald-700" : ""}`}>{priceLabel(course.priceBdt, lang, t)}</p>
 
@@ -240,9 +240,14 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                 {t("course.instructorTitle")}
               </h2>
               <div className="mt-4 flex items-start gap-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-800 text-xl font-bold text-white">
-                  {course.instructorName.trim().charAt(0).toUpperCase()}
-                </span>
+                {course.instructorImage.startsWith("/media/") ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={course.instructorImage} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white shadow-card" />
+                ) : (
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-800 text-xl text-white">
+                    {course.instructorName.trim().charAt(0).toUpperCase()}
+                  </span>
+                )}
                 <div>
                   <p className="font-semibold">{course.instructorName}</p>
                   {course.instructorTitle ? <p className="text-sm text-slate-600">{course.instructorTitle}</p> : null}

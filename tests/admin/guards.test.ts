@@ -57,6 +57,8 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
     reorderLessonsAction: [fx.moduleId, [...fx.lessonIds].reverse()],
     markOrderPaidAction: [fx.orderId],
     cancelOrderAction: [fx.orderId],
+    updateMediaAction: ["aaaaaaaaaaaaaaaaaaaaaaaaa", fd({ title: "x", altText: "" })],
+    deleteMediaAction: ["aaaaaaaaaaaaaaaaaaaaaaaaa"],
     saveHeroVideoAction: [fd({ videoUrl: "https://youtu.be/dQw4w9WgXcQ" })],
     enrollManuallyAction: [fd({ email: fx.targetEmail, courseId: fx.draftCourseId })],
     saveQuizAction: [fx.lessonIds[0], fd({ passPercent: "60", questions: "Q?\n* a\n- b" })],

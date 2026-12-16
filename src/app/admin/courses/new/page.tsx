@@ -12,28 +12,22 @@ export default async function NewCoursePage() {
 
   return (
     <main className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold">{t("admin.courses.createTitle")}</h1>
-      <AdminForm
-        action={createCourseAction}
-        submitLabel={t("admin.courses.createSubmit")}
-        pendingLabel={t("admin.working")}
-        errors={adminErrors(t)}
-        redirectBase="/admin/courses"
-      >
-        <AdminField id="title" name="title" label={t("admin.field.title")} required maxLength={200} />
-        <AdminField id="summary" name="summary" label={t("admin.field.summary")} kind="textarea" required maxLength={500} />
-        <AdminField id="description" name="description" label={t("admin.field.description")} kind="textarea" required maxLength={20000} />
-        <AdminField
-          id="priceBdt"
-          name="priceBdt"
-          label={t("admin.field.priceBdt")}
-          kind="number"
-          required
-          defaultValue={0}
-          hint={t("admin.field.priceHint")}
-          maxLength={8}
-        />
-      </AdminForm>
+      <div>
+        <h1 className="text-3xl">{t("admin.courses.createTitle")}</h1>
+        <p className="mt-2 text-slate-700">{t("admin.courses.createHelp")}</p>
+      </div>
+      <div className="sheet p-6">
+        <AdminForm
+          action={createCourseAction}
+          submitLabel={t("admin.courses.createSubmit")}
+          pendingLabel={t("admin.working")}
+          errors={adminErrors(t)}
+          redirectBase="/admin/courses"
+        >
+          <AdminField id="title" name="title" label={t("admin.field.title")} required maxLength={200} />
+          <AdminField id="priceBdt" name="priceBdt" label={t("admin.field.priceBdt")} kind="number" defaultValue={0} hint={t("admin.field.priceHint")} maxLength={8} />
+        </AdminForm>
+      </div>
       <Link href="/admin/courses" className="inline-block text-sm underline">
         {t("common.back")}
       </Link>

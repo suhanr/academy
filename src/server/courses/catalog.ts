@@ -27,6 +27,7 @@ export type CourseDetail = CourseCard & {
   description: string;
   instructorTitle: string;
   instructorBio: string;
+  instructorImage: string;
   outcomes: string[];
   requirements: string[];
   quizCount: number;
@@ -151,6 +152,7 @@ export async function getPublishedCourseBySlug(slug: string): Promise<CourseDeta
       description: true,
       instructorTitle: true,
       instructorBio: true,
+      instructorImage: true,
       outcomes: true,
       requirements: true,
       modules: {

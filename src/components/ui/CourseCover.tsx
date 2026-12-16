@@ -58,15 +58,27 @@ function Pattern({ kind, accent }: { kind: number; accent: string }) {
 export function CourseCover({
   theme,
   icon,
+  image,
   className = "",
 }: {
   theme: number;
   icon: IconName;
+  /** A library image (site path). When set it replaces the generated artwork. */
+  image?: string | null;
   className?: string;
 }) {
   const id = useId();
   const index = ((theme % COVER_THEMES) + COVER_THEMES) % COVER_THEMES;
   const colors = THEMES[index];
+  // Only our own media route is ever shown (the CSP would block anything else anyway).
+  if (image && image.startsWith("/media/")) {
+    return (
+      <div className={`relative aspect-video w-full overflow-hidden bg-slate-200 ${className}`} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={image} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+      </div>
+    );
+  }
   return (
     <div className={`relative aspect-video w-full overflow-hidden ${className}`} aria-hidden="true">
       <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">

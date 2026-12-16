@@ -126,13 +126,16 @@ test("admin creates a course with a module and a lesson, publishes it, and it ap
   await page.goto("/admin/courses/new");
   await ready(page);
   await page.getByLabel("Title").fill(CREATED_TITLE);
-  await page.getByLabel("Short summary").fill("A course made in the admin portal.");
-  await page.getByLabel("Description").fill("Created end to end by the smoke test.");
   await page.getByLabel("Price (BDT)").fill("0");
   await page.getByRole("button", { name: "Create course" }).click();
   await expect(page).toHaveURL(/\/admin\/courses\/[^/]+$/);
   await expect(page.getByRole("heading", { level: 1, name: CREATED_TITLE })).toBeVisible();
   await ready(page);
+  // The rest of the details are filled in on the edit page, where one floating button saves them.
+  await page.getByLabel("Short summary").fill("A course made in the admin portal.");
+  await page.getByLabel("Description", { exact: true }).fill("Created end to end by the smoke test.");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
 
   await page.getByLabel("Module title").fill("Module One");
   await page.getByRole("button", { name: "Add module" }).click();

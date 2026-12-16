@@ -45,6 +45,7 @@ const metaFields = {
   instructorName: z.string().trim().max(100),
   instructorTitle: z.string().trim().max(150),
   instructorBio: z.string().trim().max(1500),
+  instructorImage: z.string().max(300).refine((v) => v === "" || /^\/media\/[a-z0-9]{20,40}(\?v=\d{1,16})?$/.test(v)),
   outcomes: z.string().max(3000),
   requirements: z.string().max(2000),
   coverTheme: z.number().int().min(0).max(COVER_THEMES - 1),
@@ -144,6 +145,7 @@ export async function updateCourse(
     instructorName: string;
     instructorTitle: string;
     instructorBio: string;
+    instructorImage: string;
     outcomes: string;
     requirements: string;
     coverTheme: number;

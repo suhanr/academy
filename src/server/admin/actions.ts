@@ -31,6 +31,7 @@ import { parseQuizText } from "@/server/learning/quiz-text";
 import { deleteVideo, retryVideo } from "@/server/video/upload";
 import { parseYouTubeId } from "@/lib/youtube";
 import { setSetting } from "@/server/settings/service";
+import { deleteMedia, updateMedia } from "@/server/media/service";
 import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
 import type { AdminCreateResult, AdminResult } from "./result";
 import { runAdminAction } from "./run";
@@ -56,11 +57,12 @@ const wholeNumber = z
   .pipe(z.string().regex(/^\d{1,8}$/))
   .transform(Number);
 
+// Only the title is needed to start a course; the rest is filled in on the edit page.
 const createForm = z.object({
   title: shortText,
-  summary: shortText,
-  description: longText,
-  priceBdt: wholeNumber,
+  summary: shortText.default(""),
+  description: longText.default(""),
+  priceBdt: wholeNumber.default(0),
 });
 
 const updateForm = z.object({
@@ -74,6 +76,7 @@ const updateForm = z.object({
   instructorName: z.string().max(100).optional(),
   instructorTitle: z.string().max(150).optional(),
   instructorBio: z.string().max(1500).optional(),
+  instructorImage: z.string().max(300).optional(),
   outcomes: z.string().max(3000).optional(),
   requirements: z.string().max(2000).optional(),
   coverTheme: wholeNumber.pipe(z.number().int().min(0).max(COVER_THEMES - 1)).optional(),
@@ -125,7 +128,8 @@ function refreshAdmin(): void {
 export async function createCourseAction(form: FormData): Promise<AdminCreateResult> {
   const admin = await requireAdmin();
   const fields = pick(form, ["title", "summary", "description", "priceBdt"]);
-  const parsed = createForm.safeParse(fields);
+  if (!fields) return INVALID;
+  const parsed = createForm.safeParse(dropEmpty(fields, ["summary", "description", "priceBdt"]));
   if (!parsed.success) return INVALID;
   return runAdminAction("createCourseAction", async () => {
     const course = await createCourse(parsed.data, admin.id);
@@ -148,6 +152,7 @@ export async function updateCourseAction(courseId: string, form: FormData): Prom
     "instructorName",
     "instructorTitle",
     "instructorBio",
+    "instructorImage",
     "outcomes",
     "requirements",
     "coverTheme",
@@ -456,6 +461,33 @@ export async function saveHeroVideoAction(form: FormData): Promise<AdminResult> 
     await setSetting("hero.videoUrl", value);
     revalidatePath("/");
     refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+const mediaForm = z.object({ title: z.string().max(300), altText: z.string().max(600) });
+
+/** Renames an image and edits its description. The file itself is replaced through the media API. */
+export async function updateMediaAction(mediaId: string, form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(mediaId);
+  const parsed = mediaForm.safeParse({ title: form.get("title") ?? "", altText: form.get("altText") ?? "" });
+  if (!id.success || !parsed.success || parsed.data.title.trim() === "") return INVALID;
+  return runAdminAction("updateMediaAction", async () => {
+    await updateMedia(id.data, parsed.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+/** Deletes an image; courses that used it fall back to their generated cover. */
+export async function deleteMediaAction(mediaId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(mediaId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteMediaAction", async () => {
+    await deleteMedia(id.data, admin.id);
+    revalidatePath("/", "layout");
     return { ok: true as const };
   });
 }
