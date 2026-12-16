@@ -1,9 +1,8 @@
 import "dotenv/config";
 import { db } from "@/lib/db";
+import { parseCreateAdminInput } from "@/server/auth/admin-cli";
 import { createAdminUser } from "@/server/auth/admin-user";
 import { AuthError } from "@/server/auth/errors";
-
-const USAGE = 'Usage: npm run create-admin -- "<name>" <email> <password>';
 
 const MESSAGES: Record<AuthError["code"], string> = {
   INVALID_INPUT: "The name or email is not valid.",
@@ -16,13 +15,13 @@ const MESSAGES: Record<AuthError["code"], string> = {
 };
 
 async function main(): Promise<number> {
-  const [name, email, password, ...extra] = process.argv.slice(2);
-  if (!name || !email || !password || extra.length > 0) {
-    console.error(USAGE);
+  const input = parseCreateAdminInput(process.argv.slice(2), process.env);
+  if (!input.ok) {
+    console.error(input.message);
     return 2;
   }
   try {
-    const user = await createAdminUser({ name, email, password });
+    const user = await createAdminUser({ name: input.name, email: input.email, password: input.password });
     console.log(`Admin ready: ${user.email} (${user.name}). You can log in with the password you supplied.`);
     return 0;
   } catch (e) {
