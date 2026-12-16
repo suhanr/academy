@@ -62,6 +62,7 @@ export default defineConfig({
     stdout: "ignore",
     stderr: "pipe",
     env: {
+      NODE_ENV: "production",
       DATABASE_URL: process.env.DATABASE_URL ?? "",
       APP_URL: BASE_URL,
       MAIL_TRANSPORT: "console",

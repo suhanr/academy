@@ -21,7 +21,8 @@ cp .env.example .env          # development settings
 ```
 
 For tests create `.env.test` (gitignored) with the same keys, but
-`DATABASE_URL=postgresql://academy:academy@localhost:5432/academy_test`.
+`DATABASE_URL=postgresql://academy:academy@localhost:5432/academy_test`. Leave `NODE_ENV` out of
+`.env.test`: Vitest sets it to `test`, and the Playwright web server sets it to `production` itself.
 
 `next build` / `next start` run with `NODE_ENV=production`, which refuses the console mail
 transport. For a local production build set `ALLOW_CONSOLE_MAIL=1` (never in real production).
