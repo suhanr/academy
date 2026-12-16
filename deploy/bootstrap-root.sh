@@ -861,7 +861,8 @@ preflight() {
   # nginx must be healthy and running before we touch anything.
   local out pidfile pid
   out="$(nginx -t 2>&1)" || die "nginx -t already fails before any change; fix that first. nginx says:"$'\n'"$out"
-  pidfile="$(nginx -T 2>/dev/null | awk '$1 == "pid" { sub(/;$/, "", $2); print $2; exit }')"
+  # No early `exit` in awk: it would close the pipe on `nginx -T` (SIGPIPE, exit 141 under pipefail).
+  pidfile="$(nginx -T 2>/dev/null | awk '$1 == "pid" && !found { sub(/;$/, "", $2); print $2; found = 1 }')"
   pidfile="${pidfile:-/run/nginx.pid}"
   pid="$(cat -- "$pidfile" 2>/dev/null || true)"
   if ! [[ $pid =~ ^[0-9]+$ ]] || ! kill -0 "$pid" 2>/dev/null; then

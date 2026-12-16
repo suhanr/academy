@@ -57,6 +57,13 @@ step "static checks"
 command -v shellcheck >/dev/null || fail "shellcheck is not installed"
 shellcheck "$BOOT" "$ENTRY_SRC" deploy/test-bootstrap.sh || fail "shellcheck findings"
 
+# Regression: an awk that exits early on a pipe from `nginx -T` makes nginx die of SIGPIPE (exit 141 under pipefail),
+# which aborted the first real run on the live server. Nothing may read `nginx -T` through an early-exiting reader.
+if grep -nE 'nginx -T[^|]*\|[^|]*(exit|head|grep -[a-zA-Z]*q)' "$BOOT" | grep -v '^[0-9]*:[[:space:]]*#' >"$TMP/sigpipe.txt"; then
+  cat "$TMP/sigpipe.txt" >&2
+  fail "a reader that can exit early is attached to nginx -T (SIGPIPE risk)"
+fi
+
 check_block() {
   local name="$1" src="$2" n
   n="$(grep -cx "# BEGIN $name" "$BOOT" || true)"
