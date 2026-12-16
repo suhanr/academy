@@ -16,22 +16,32 @@ export default async function AdminDashboardPage() {
     { label: t("admin.stats.pendingOrders"), value: stats.pendingOrders, href: "/admin/orders?status=PENDING" },
   ];
 
+  const quick = [
+    { label: t("admin.courses.new"), href: "/admin/courses/new", primary: true },
+    { label: t("admin.nav.media"), href: "/admin/media", primary: false },
+    { label: t("admin.nav.settings"), href: "/admin/settings", primary: false },
+  ];
+
   return (
-    <main className="space-y-6">
-      <h1 className="text-2xl font-bold">{t("admin.dashboard.title")}</h1>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <main className="space-y-8">
+      <h1 className="text-3xl">{t("admin.dashboard.title")}</h1>
+      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((card) => (
           <li key={card.label}>
-            <Link
-              href={card.href}
-              className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-600 focus-visible:outline focus-visible:outline-2"
-            >
+            <Link href={card.href} className="sheet block p-5 focus-visible:outline focus-visible:outline-2">
               <span className="block text-sm text-slate-600">{card.label}</span>
-              <span className="block text-3xl font-bold">{formatNumber(card.value, lang)}</span>
+              <span className="mt-1 block font-display text-4xl">{formatNumber(card.value, lang)}</span>
             </Link>
           </li>
         ))}
       </ul>
+      <div className="flex flex-wrap gap-3">
+        {quick.map((q) => (
+          <Link key={q.href} href={q.href} className={q.primary ? "btn-gloss" : "inline-flex min-h-12 items-center rounded-[0.875rem] border border-slate-300 bg-white px-6 font-semibold transition-colors hover:bg-slate-50"}>
+            {q.label}
+          </Link>
+        ))}
+      </div>
     </main>
   );
 }

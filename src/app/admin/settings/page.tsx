@@ -12,8 +12,8 @@ export default async function AdminSettingsPage() {
   const videoUrl = await getSetting("hero.videoUrl");
   return (
     <main className="space-y-6">
-      <h1 className="text-2xl font-bold">{t("admin.settings.title")}</h1>
-      <section className="max-w-2xl space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+      <h1 className="text-3xl">{t("admin.settings.title")}</h1>
+      <section className="sheet max-w-2xl space-y-3 p-6">
         <h2 className="text-lg font-semibold">{t("admin.settings.hero.title")}</h2>
         <p className="text-sm text-slate-700">{t("admin.settings.hero.help")}</p>
         <AdminForm

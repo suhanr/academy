@@ -13,18 +13,18 @@ export default async function AdminCoursesPage() {
   return (
     <main className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t("admin.courses.title")}</h1>
-        <Link href="/admin/courses/new" className="rounded-lg bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700">
+        <h1 className="text-3xl">{t("admin.courses.title")}</h1>
+        <Link href="/admin/courses/new" className="btn-gloss !min-h-11">
           {t("admin.courses.new")}
         </Link>
       </div>
       {courses.length === 0 ? (
         <p className="text-slate-700">{t("admin.courses.empty")}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="sheet overflow-x-auto p-2">
           <table className="w-full min-w-[36rem] text-left text-sm">
             <caption className="sr-only">{t("admin.courses.title")}</caption>
-            <thead className="border-b border-slate-300">
+            <thead className="border-b border-slate-200 text-slate-600">
               <tr>
                 <th scope="col" className="p-2">{t("admin.courses.colTitle")}</th>
                 <th scope="col" className="p-2">{t("admin.courses.colStatus")}</th>
@@ -36,16 +36,18 @@ export default async function AdminCoursesPage() {
             </thead>
             <tbody>
               {courses.map((c) => (
-                <tr key={c.id} className="border-b border-slate-200">
+                <tr key={c.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-brand-50/50">
                   <td className="p-2 font-medium">{c.title}</td>
                   <td className="p-2">
-                    {c.status === "PUBLISHED" ? t("course.status.published") : t("course.status.draft")}
+                    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.status === "PUBLISHED" ? "bg-brand-100 text-brand-800" : "bg-slate-200 text-slate-700"}`}>
+                      {c.status === "PUBLISHED" ? t("course.status.published") : t("course.status.draft")}
+                    </span>
                   </td>
                   <td className="p-2">{formatBdt(c.priceBdt, lang)}</td>
                   <td className="p-2">{formatNumber(c.lessonCount, lang)}</td>
                   <td className="p-2">{formatNumber(c.enrollmentCount, lang)}</td>
                   <td className="p-2">
-                    <Link href={`/admin/courses/${encodeURIComponent(c.id)}`} className="underline" aria-label={`${t("admin.courses.manage")}: ${c.title}`}>
+                    <Link href={`/admin/courses/${encodeURIComponent(c.id)}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-50" aria-label={`${t("admin.courses.manage")}: ${c.title}`}>
                       {t("admin.courses.manage")}
                     </Link>
                   </td>
