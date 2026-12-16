@@ -1,0 +1,193 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { db } from "@/lib/db";
+import { randomToken, sha256 } from "@/lib/tokens";
+import { createAdminUser } from "@/server/auth/admin-user";
+import { makeCourse, makeUser, resetDb } from "../helpers/db";
+
+// One serial journey against `next start` on the *_test database (see playwright.config.ts).
+// UI text is English: the config sets the academy_lang=en cookie for every browser context.
+test.describe.configure({ mode: "serial" });
+
+const PASSWORD = "e2e-password-123";
+const STUDENT = { name: "Sara Student", email: "sara.student@example.com" };
+const ADMIN = { name: "Trainer Admin", email: "trainer.admin@example.com" };
+const FREE_TITLE = "Free Starter Course";
+const PAID_TITLE = "Paid Masterclass";
+const CREATED_TITLE = "Created In The Admin UI";
+
+/** Next hydrates after the HTML arrives; clicking before that would submit a plain GET form. */
+async function ready(page: Page): Promise<void> {
+  await page.waitForLoadState("networkidle");
+}
+
+async function logIn(page: Page, email: string, redirectsTo: RegExp): Promise<void> {
+  await page.goto("/login");
+  await ready(page);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(redirectsTo);
+}
+
+/** A fresh browser context (own cookies) so the student and the admin can be signed in at once. */
+async function newPage(browser: Browser): Promise<Page> {
+  const context = await browser.newContext(); // inherits baseURL and the language cookie from the config
+  return context.newPage();
+}
+
+test.beforeAll(async () => {
+  await resetDb();
+  await createAdminUser({ ...ADMIN, password: PASSWORD });
+  await makeCourse({ title: FREE_TITLE, priceBdt: 0, status: "PUBLISHED" });
+  await makeCourse({ title: PAID_TITLE, priceBdt: 1500, status: "PUBLISHED" });
+});
+
+test.afterAll(async () => {
+  await db.$disconnect();
+});
+
+test("student registers, is verified, logs in, enrolls in a free course and sees it in the dashboard", async ({
+  page,
+}) => {
+  await page.goto("/register");
+  await ready(page);
+  await page.getByLabel("Full name").fill(STUDENT.name);
+  await page.getByLabel("Email").fill(STUDENT.email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("status")).toContainText("verification link");
+
+  // The emailed link only exists in the server's console mail log, so mark the account verified directly.
+  const created = await db.user.findUniqueOrThrow({ where: { email: STUDENT.email } });
+  expect(created.emailVerifiedAt).toBeNull();
+  await db.user.update({ where: { id: created.id }, data: { emailVerifiedAt: new Date() } });
+
+  await logIn(page, STUDENT.email, /\/(dashboard)?$/);
+  await page.goto("/courses");
+  await page.getByRole("link", { name: new RegExp(FREE_TITLE) }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: FREE_TITLE })).toBeVisible();
+  await ready(page);
+  await page.getByRole("button", { name: "Enroll now" }).click();
+  await expect(page.getByRole("status")).toContainText("You are enrolled");
+
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 2, name: "My courses" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: FREE_TITLE })).toBeVisible();
+});
+
+test("the admin area is closed to anonymous visitors and to students", async ({ page, browser }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login/);
+
+  const student = await newPage(browser);
+  await logIn(student, STUDENT.email, /\/(dashboard)?$/);
+  const response = await student.goto("/admin");
+  expect(response?.status()).toBe(404);
+  await expect(student.getByRole("heading", { name: "Admin overview" })).toHaveCount(0);
+  await student.context().close();
+});
+
+test("admin creates a course with a module and a lesson, publishes it, and it appears in the catalog", async ({
+  page,
+}) => {
+  await logIn(page, ADMIN.email, /\/(admin)?$/);
+  await page.goto("/admin/courses/new");
+  await ready(page);
+  await page.getByLabel("Title").fill(CREATED_TITLE);
+  await page.getByLabel("Short summary").fill("A course made in the admin portal.");
+  await page.getByLabel("Description").fill("Created end to end by the smoke test.");
+  await page.getByLabel("Price (BDT)").fill("0");
+  await page.getByRole("button", { name: "Create course" }).click();
+  await expect(page).toHaveURL(/\/admin\/courses\/[^/]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: CREATED_TITLE })).toBeVisible();
+  await ready(page);
+
+  await page.getByLabel("Module title").fill("Module One");
+  await page.getByRole("button", { name: "Add module" }).click();
+  await expect(page.getByRole("heading", { level: 3, name: /Module One/ })).toBeVisible();
+
+  await page.getByText("Add a lesson: Module One").click();
+  await page.getByLabel("Lesson title").fill("Lesson One");
+  await page.getByRole("button", { name: "Add lesson" }).click();
+  await expect(page.getByText(/1\. Lesson One/)).toBeVisible();
+
+  // Publishing asks for confirmation first.
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, confirm" }).click();
+  await expect(page.getByRole("button", { name: "Unpublish", exact: true })).toBeVisible();
+  await expect(page.getByText("Published", { exact: true })).toBeVisible();
+
+  await page.goto("/courses");
+  await expect(page.getByRole("link", { name: new RegExp(CREATED_TITLE) }).first()).toBeVisible();
+});
+
+test("paid course: the order stays pending until the admin marks it paid, then the course is enrolled", async ({
+  page,
+  browser,
+}) => {
+  await logIn(page, STUDENT.email, /\/(dashboard)?$/);
+  await page.goto("/courses");
+  await page.getByRole("link", { name: new RegExp(PAID_TITLE) }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: PAID_TITLE })).toBeVisible();
+  await ready(page);
+  await page.getByRole("button", { name: "Enroll now" }).click();
+  // The page refreshes after the request and swaps the button for the pending notice.
+  await expect(page.getByRole("status")).toContainText("Payment confirmation pending");
+
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 2, name: "Awaiting confirmation" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: PAID_TITLE })).toBeVisible();
+
+  const admin = await newPage(browser);
+  await logIn(admin, ADMIN.email, /\/(admin)?$/);
+  await admin.goto("/admin/orders");
+  await ready(admin);
+  const row = admin.getByRole("row").filter({ hasText: PAID_TITLE });
+  await expect(row).toContainText("Pending");
+  await row.getByRole("button", { name: /^Mark paid/ }).click();
+  await row.getByRole("button", { name: "Yes, confirm" }).click();
+  await expect(row).toContainText("Paid");
+  await admin.context().close();
+
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 2, name: "Awaiting confirmation" })).toHaveCount(0);
+  const myCourses = page.getByRole("region", { name: "My courses" });
+  await expect(myCourses.getByRole("heading", { level: 3, name: PAID_TITLE })).toBeVisible();
+  await expect(myCourses.getByRole("heading", { level: 3, name: FREE_TITLE })).toBeVisible();
+});
+
+test("verify-email: opening the link changes nothing, the button confirms the address", async ({ page }) => {
+  const user = await makeUser({ email: "verify.me@example.com", verified: false, password: PASSWORD });
+  const raw = randomToken();
+  const tokenHash = sha256(raw);
+  await db.emailToken.create({
+    data: { userId: user.id, type: "VERIFY", tokenHash, expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+  });
+
+  await page.goto(`/verify-email?token=${encodeURIComponent(raw)}`);
+  await ready(page);
+  const confirm = page.getByRole("button", { name: "Confirm email" });
+  await expect(confirm).toBeVisible();
+  // A plain GET (what a mail scanner does) must not burn the single-use token.
+  expect((await db.emailToken.findUniqueOrThrow({ where: { tokenHash } })).usedAt).toBeNull();
+  expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerifiedAt).toBeNull();
+
+  await confirm.click();
+  await expect(page).toHaveURL(/\/login\?verified=1$/);
+  await expect(page.getByRole("status")).toContainText("Your email is verified");
+  expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerifiedAt).not.toBeNull();
+  expect((await db.emailToken.findUniqueOrThrow({ where: { tokenHash } })).usedAt).not.toBeNull();
+});
+
+test("responses carry the security headers", async ({ request }) => {
+  const response = await request.get("/");
+  const headers = response.headers();
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+  // `next start` runs in production, so HSTS is on and the framework banner is off.
+  expect(headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
+  expect(headers["x-powered-by"]).toBeUndefined();
+});
