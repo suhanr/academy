@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { db } from "@/lib/db";
 import { randomToken, sha256 } from "@/lib/tokens";
 import { createAdminUser } from "@/server/auth/admin-user";
@@ -14,6 +14,36 @@ const ADMIN = { name: "Trainer Admin", email: "trainer.admin@example.com" };
 const FREE_TITLE = "Free Starter Course";
 const PAID_TITLE = "Paid Masterclass";
 const CREATED_TITLE = "Created In The Admin UI";
+
+// Every browser context reports Content-Security-Policy violations here; afterEach fails the flow on any.
+const cspViolations: string[] = [];
+
+function watchCsp(context: BrowserContext): void {
+  void context.exposeBinding("__reportCsp", (_source, detail: string) => {
+    cspViolations.push(detail);
+  });
+  void context.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      void (window as unknown as { __reportCsp: (d: string) => Promise<void> }).__reportCsp(
+        `${event.violatedDirective} blocked ${event.blockedURI}`,
+      );
+    });
+  });
+  context.on("console", (message) => {
+    if (message.type() === "error" && /content security policy/i.test(message.text())) {
+      cspViolations.push(message.text());
+    }
+  });
+}
+
+test.beforeEach(({ context }) => {
+  cspViolations.length = 0;
+  watchCsp(context);
+});
+
+test.afterEach(() => {
+  expect(cspViolations, "Content-Security-Policy violations").toEqual([]);
+});
 
 /** Next hydrates after the HTML arrives; clicking before that would submit a plain GET form. */
 async function ready(page: Page): Promise<void> {
@@ -32,6 +62,7 @@ async function logIn(page: Page, email: string, redirectsTo: RegExp): Promise<vo
 /** A fresh browser context (own cookies) so the student and the admin can be signed in at once. */
 async function newPage(browser: Browser): Promise<Page> {
   const context = await browser.newContext(); // inherits baseURL and the language cookie from the config
+  watchCsp(context);
   return context.newPage();
 }
 
@@ -201,4 +232,25 @@ test("responses carry the security headers", async ({ request }) => {
   // `next start` runs in production, so HSTS is on and the framework banner is off.
   expect(headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
   expect(headers["x-powered-by"]).toBeUndefined();
+});
+
+test("every page response carries a fresh nonce CSP, and the nonce is stamped on Next's scripts", async ({ request }) => {
+  const first = await request.get("/");
+  const second = await request.get("/");
+  const csp = first.headers()["content-security-policy"];
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
+  const nonce = /'nonce-([^']+)'/.exec(csp)![1];
+  expect(second.headers()["content-security-policy"]).not.toContain(nonce);
+  expect(await first.text()).toContain(`nonce="${nonce}"`);
+});
+
+test("the malformed-escape 404 carries the CSP and the other security headers", async ({ request }) => {
+  const response = await request.get("/courses/%E0%A4%A");
+  expect(response.status()).toBe(404);
+  const headers = response.headers();
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
 });
