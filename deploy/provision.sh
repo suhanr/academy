@@ -14,7 +14,9 @@
 #
 # Steps:
 #   1. rootless Docker: `dockerd-rootless-setuptool.sh install` if the user's daemon is not up,
-#      then `systemctl --user enable --now docker`; warn if linger is off
+#      then `systemctl --user enable --now docker`. Before that it checks that linger is on and
+#      the user's systemd bus exists ($XDG_RUNTIME_DIR/bus), with a message saying what root
+#      has to do if not (nothing is changed then)
 #   2. warn loudly if the memory/pids cgroup controllers are not delegated to the user (then
 #      compose's mem_limit/pids_limit are silently ignored)
 #   3. write ~/app/.env (mode 600): POSTGRES_PASSWORD kept if present, generated otherwise;
@@ -57,7 +59,21 @@ env_escape() {
   printf '%s' "${1//\$/\$\$}"
 }
 
+# systemctl --user (and the setup tool) need the user's own systemd instance, which runs without
+# a login session only with linger on; its bus socket is $XDG_RUNTIME_DIR/bus.
+check_user_systemd() {
+  local user linger
+  user="$(id -un)"
+  linger="$(loginctl show-user "$user" --property=Linger --value 2>/dev/null || true)"
+  if [[ $linger != yes && ! -e $LINGER_FILE ]]; then
+    die 1 "linger is not enabled for $user, so its systemd (and Docker) stop without a login session. As root: 'loginctl enable-linger $user' (deploy/bootstrap-root.sh does this), then run provision again."
+  fi
+  [[ -S $USER_RUNTIME_DIR/bus ]] ||
+    die 1 "the systemd user bus $USER_RUNTIME_DIR/bus is missing, so 'systemctl --user' cannot work. Check as root: 'loginctl enable-linger $user' and 'systemctl status user@$(id -u).service' (re-run deploy/bootstrap-root.sh), then run provision again."
+}
+
 setup_rootless_docker() {
+  check_user_systemd
   if docker info >/dev/null 2>&1; then
     log "docker: the user's daemon is reachable"
   else
@@ -66,7 +82,7 @@ setup_rootless_docker() {
     log "docker: installing rootless Docker for $(id -un)"
     dockerd-rootless-setuptool.sh install
   fi
-  systemctl --user enable docker >/dev/null 2>&1 || die 1 "systemctl --user enable docker failed"
+  systemctl --user enable docker >/dev/null || die 1 "systemctl --user enable docker failed"
   systemctl --user is-active --quiet docker || systemctl --user start docker ||
     die 1 "systemctl --user start docker failed"
   local i
@@ -75,9 +91,6 @@ setup_rootless_docker() {
     ((i < 30)) || die 1 "the rootless Docker daemon did not come up"
     sleep 1
   done
-  local linger
-  linger="$(loginctl show-user "$(id -un)" --property=Linger --value 2>/dev/null || true)"
-  [[ $linger == yes ]] || warn "linger is not enabled for $(id -un): the stack stops when the last session ends (the root bootstrap runs 'loginctl enable-linger academy')"
 }
 
 check_cgroup_delegation() {
@@ -172,17 +185,18 @@ main() {
   validate_input
 
   local cmd
-  for cmd in docker systemctl loginctl curl flock od timeout; do
+  for cmd in docker systemctl loginctl curl flock od timeout tee; do
     command -v "$cmd" >/dev/null || die 1 "$cmd is not installed"
   done
   [[ ! -L $APP_DIR ]] || die 1 "$APP_DIR is a symlink"
   mkdir -p -- "$APP_DIR"
   chmod 700 -- "$APP_DIR"
   [[ -f $APP_DIR/docker-compose.yml ]] || die 1 "$APP_DIR/docker-compose.yml is missing (run sync first)"
+  start_log provision.log
 
   setup_rootless_docker
   check_cgroup_delegation
-  take_lock
+  take_lock || die 1 "a deploy or create-admin is still running; try again later"
   write_env
   registry_login
   self_check

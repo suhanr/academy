@@ -13,8 +13,9 @@
 #   - the compose project name comes from ACADEMY_TEST_PROJECT (must start with academy-test-),
 #   - $APP_DIR/docker-compose.test.yml is added as an override file (the test uses it to move the
 #     published port), and the health URL uses ACADEMY_TEST_PORT,
-#   - ACADEMY_TEST_HEALTH_TIMEOUT shortens the health poll and ACADEMY_TEST_CGROUP_FILE replaces
-#     the user slice's cgroup.controllers path.
+#   - ACADEMY_TEST_HEALTH_TIMEOUT shortens the health poll, ACADEMY_TEST_LOCK_WAIT the deploy lock
+#     wait, and ACADEMY_TEST_CGROUP_FILE, ACADEMY_TEST_RUNTIME_DIR and ACADEMY_TEST_LINGER_FILE
+#     replace the user slice's cgroup.controllers, /run/user/<uid> and the linger marker.
 # No production file is edited for the tests.
 set -euo pipefail
 umask 077
@@ -34,8 +35,11 @@ readonly PLACEHOLDER_IMAGE="$IMAGE_REPO:0000000"
 APP_DIR="$HOME/app"
 COMPOSE_FILE_ARGS=(-f "$APP_DIR/docker-compose.yml")
 HEALTH_TIMEOUT=90
+LOCK_WAIT=900
 ACADEMY_UID="$(id -u)"
 CGROUP_CONTROLLERS_FILE="/sys/fs/cgroup/user.slice/user-$ACADEMY_UID.slice/user@$ACADEMY_UID.service/cgroup.controllers"
+USER_RUNTIME_DIR="/run/user/$ACADEMY_UID"
+LINGER_FILE="/var/lib/systemd/linger/$(id -un)"
 
 if [[ ${ACADEMY_TEST_MODE:-0} == 1 ]]; then
   [[ ${ACADEMY_TEST_PROJECT:-} =~ ^academy-test-[a-z0-9-]{1,40}$ ]] ||
@@ -48,17 +52,22 @@ if [[ ${ACADEMY_TEST_MODE:-0} == 1 ]]; then
   if [[ ${ACADEMY_TEST_HEALTH_TIMEOUT:-} =~ ^[0-9]{1,3}$ ]]; then
     HEALTH_TIMEOUT="$ACADEMY_TEST_HEALTH_TIMEOUT"
   fi
+  if [[ ${ACADEMY_TEST_LOCK_WAIT:-} =~ ^[0-9]{1,3}$ ]]; then
+    LOCK_WAIT="$ACADEMY_TEST_LOCK_WAIT"
+  fi
   CGROUP_CONTROLLERS_FILE="${ACADEMY_TEST_CGROUP_FILE:-$CGROUP_CONTROLLERS_FILE}"
+  USER_RUNTIME_DIR="${ACADEMY_TEST_RUNTIME_DIR:-$USER_RUNTIME_DIR}"
+  LINGER_FILE="${ACADEMY_TEST_LINGER_FILE:-$LINGER_FILE}"
 else
   COMPOSE_PROJECT="academy"
   HEALTH_PORT=3100
   # Rootless Docker: the user's own daemon socket, and the user's systemd/dbus for systemctl --user.
-  export XDG_RUNTIME_DIR="/run/user/$ACADEMY_UID"
+  export XDG_RUNTIME_DIR="$USER_RUNTIME_DIR"
   export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
   export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
   unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES DOCKER_CONTEXT
 fi
-readonly APP_DIR COMPOSE_PROJECT HEALTH_PORT HEALTH_TIMEOUT CGROUP_CONTROLLERS_FILE
+readonly APP_DIR COMPOSE_PROJECT HEALTH_PORT HEALTH_TIMEOUT LOCK_WAIT CGROUP_CONTROLLERS_FILE USER_RUNTIME_DIR LINGER_FILE
 readonly HEALTH_URL="http://127.0.0.1:$HEALTH_PORT/api/health"
 export APP_DIR
 
@@ -107,13 +116,34 @@ write_state() {
   mv -f -T -- "$tmp" "$file"
 }
 
-# Serialises everything that changes the running stack (deploy, rollback, provision).
+# Serialises everything that changes the stack or its data (deploy, rollback, provision,
+# create-admin). Returns 1 if the lock is still held by someone else after LOCK_WAIT seconds.
 take_lock() {
   exec 9>"$APP_DIR/.deploy.lock"
   if ! flock -n 9; then
-    log "another deploy/provision is running; waiting up to 15 minutes"
-    flock -w 900 9 || die 1 "could not get the deploy lock"
+    log "another deploy/provision/create-admin is running; waiting up to $LOCK_WAIT s for it"
+    flock -w "$LOCK_WAIT" 9 || return 1
   fi
+}
+
+# From here on, all output also goes to $APP_DIR/<name> (append; rotated to <name>.1 past
+# 512 KiB, so at most about 1 MiB is kept), and the script survives its SSH client going away:
+# SIGHUP/SIGPIPE are ignored (inherited by every child), and `tee -p` keeps writing the log file
+# after the pipe to the client breaks, so no write of ours ever fails. Nothing secret is logged.
+start_log() {
+  local file="$APP_DIR/$1"
+  trap '' HUP PIPE
+  [[ ! -L $file ]] || die 1 "$file is a symlink"
+  if [[ -f $file ]] && (($(stat -c %s -- "$file") > 524288)); then
+    mv -f -T -- "$file" "$file.1"
+  fi
+  exec > >(tee -p -a -- "$file") 2>&1
+  printf '=== %s %s (pid %d)\n' "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "${0##*/}" "$$"
+}
+
+# Prints the full 40-hex tags of the releases present locally (runner images, not -tools).
+local_release_tags() {
+  docker image ls --format '{{.Tag}}' "$IMAGE_REPO" 2>/dev/null | grep -E '^[0-9a-f]{40}$' | sort -u || true
 }
 
 # Prints the HTTP status of the local health endpoint (000 if unreachable).
@@ -158,7 +188,9 @@ read_input() {
   local -A allowed=()
   local key raw line value
   for key in "$@"; do allowed[$key]=1; done
-  raw="$(timeout 60 head -c 16385)" || die "$EX_USAGE" "could not read the input lines from stdin"
+  # NUL bytes become \001, a control character, so they are refused like any other.
+  raw="$(timeout 60 head -c 16385 | tr '\000' '\001')" ||
+    die "$EX_USAGE" "could not read the input lines from stdin"
   (($(byte_length "$raw") <= 16384)) || die "$EX_USAGE" "input on stdin is too large"
   local count=0
   while IFS= read -r line; do

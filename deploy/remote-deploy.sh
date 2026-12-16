@@ -12,11 +12,31 @@
 #      unhealthy -> start the image from .current-image again and poll again:
 #                   healthy -> exit 1 (rolled back), unhealthy -> exit 2 (rollback failed)
 #      first deploy (no .current-image) unhealthy -> app stopped, db left running, exit 1
-#   Failures before `app` is touched (pull, migration) exit 1; the running version keeps serving.
+#   Failures before `app` is touched (lock, pull, migration) exit 1; the running version keeps
+#   serving.
+#   5. after exit 0 or a successful rollback, local release images other than current and
+#      previous (and their -tools siblings) are removed with `docker image rm` (never a prune;
+#      images in use are skipped; nothing outside ghcr.io/suhanr/academy is touched).
+# Every outcome once logging has started prints one `RESULT: <word>` line (deployed, not-changed,
+# rolled-back, first-deploy-failed, rollback-failed), followed only by the "finished with exit"
+# log line, so the workflow can word its annotation.
+# Output is also appended to ~/app/deploy.log, and a dropped SSH connection (workflow cancelled,
+# runner gone) does not stop the script half-way: see start_log in lib.sh.
 # Exit 64: bad usage. Never depends on backups.
 set -euo pipefail
 # shellcheck source=deploy/lib.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+# finish <exit code> <result word> [message]
+finish() {
+  local code="$1" result="$2"
+  shift 2
+  if (($# > 0)); then
+    if ((code == 0)); then log "$*"; else printf 'ERROR: %s\n' "$*"; fi
+  fi
+  printf 'RESULT: %s\n' "$result"
+  exit "$code"
+}
 
 ensure_image() {
   if docker image inspect "$1" >/dev/null 2>&1; then
@@ -41,58 +61,78 @@ show_app_logs() {
   compose logs --no-color --tail 40 app 2>&1 | sed 's/^/    /' || true
 }
 
+# Removes local release images (runner and -tools tags) except the given refs. Untagging only:
+# `docker image rm` without -f refuses images that a container still uses, and that is fine.
+prune_releases() {
+  local keep=" $* " ref base
+  while IFS= read -r ref; do
+    [[ $ref =~ ^ghcr\.io/suhanr/academy:([0-9a-f]{7,40})(-tools)?$ ]] || continue
+    base="$IMAGE_REPO:${BASH_REMATCH[1]}"
+    [[ $keep != *" $base "* ]] || continue
+    if docker image rm "$ref" >/dev/null 2>&1; then
+      log "removed old image $ref"
+    else
+      log "kept $ref (still in use)"
+    fi
+  done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' "$IMAGE_REPO" 2>/dev/null || true)
+}
+
 main() {
   [[ $# -eq 1 ]] || die "$EX_USAGE" "usage: remote-deploy.sh ghcr.io/suhanr/academy:<git sha>"
   local ref="$1"
   [[ $ref =~ $RE_IMAGE_REF ]] || die "$EX_USAGE" "invalid image reference (expected $IMAGE_REPO:<7-40 hex>)"
 
   local cmd
-  for cmd in docker curl flock timeout; do
+  for cmd in docker curl flock timeout tee; do
     command -v "$cmd" >/dev/null || die 1 "$cmd is not installed"
   done
-  [[ -f $APP_DIR/docker-compose.yml ]] || die 1 "$APP_DIR/docker-compose.yml is missing (run sync first)"
-  [[ -f $APP_DIR/.env ]] || die 1 "$APP_DIR/.env is missing (run provision first)"
-  docker info >/dev/null 2>&1 || die 1 "the Docker daemon is not reachable (run provision first)"
+  [[ -d $APP_DIR && ! -L $APP_DIR ]] || die 1 "$APP_DIR is missing (run sync first)"
+  start_log deploy.log
+  trap 'log "remote-deploy.sh $ref finished with exit $?"' EXIT
+  [[ -f $APP_DIR/docker-compose.yml ]] || finish 1 not-changed "$APP_DIR/docker-compose.yml is missing (run sync first)"
+  [[ -f $APP_DIR/.env ]] || finish 1 not-changed "$APP_DIR/.env is missing (run provision first)"
+  docker info >/dev/null 2>&1 || finish 1 not-changed "the Docker daemon is not reachable (run provision first)"
 
-  take_lock
-  local current
+  take_lock || finish 1 not-changed "another deploy/provision/create-admin still holds the lock; nothing was changed"
+  local current previous
   current="$(read_state .current-image)"
+  previous="$(read_state .previous-image)"
   log "deploying $ref (current: ${current:-none})"
 
   if ! ensure_images "$ref"; then
-    die 1 "could not pull $ref; nothing was changed, ${current:-nothing} is still serving"
+    finish 1 not-changed "could not pull $ref; nothing was changed, ${current:-nothing} is still serving"
   fi
 
   use_image "$ref"
   log "applying migrations"
   if ! compose --profile tools run --rm -T --pull never migrate </dev/null; then
-    die 1 "migration failed; app was not restarted, ${current:-nothing} is still serving"
+    finish 1 not-changed "migration failed; app was not restarted, ${current:-nothing} is still serving"
   fi
 
   log "starting app on $ref"
   if start_app "$ref" && wait_healthy; then
     if [[ -n $current && $current != "$ref" ]]; then
       write_state .previous-image "$current"
+      previous="$current"
     fi
     write_state .current-image "$ref"
-    log "deployed $ref"
-    exit 0
+    prune_releases "$ref" "$previous"
+    finish 0 deployed "deployed $ref"
   fi
 
   show_app_logs
   if [[ -z $current ]]; then
     compose stop app >/dev/null 2>&1 || true
-    die 1 "first deploy of $ref is unhealthy and there is no previous version to roll back to; app stopped, database left running"
+    finish 1 first-deploy-failed "first deploy of $ref is unhealthy and there is no previous version to roll back to; app stopped, database left running"
   fi
 
   log "rolling back to $current"
   if ensure_images "$current" && start_app "$current" && wait_healthy; then
-    printf 'ROLLED BACK: %s was unhealthy; %s is serving again\n' "$ref" "$current" >&2
-    exit 1
+    prune_releases "$current" "$previous"
+    finish 1 rolled-back "ROLLED BACK: $ref was unhealthy; $current is serving again"
   fi
   show_app_logs
-  printf 'ROLLBACK FAILED: %s was unhealthy and %s did not become healthy again\n' "$ref" "$current" >&2
-  exit 2
+  finish 2 rollback-failed "ROLLBACK FAILED: $ref was unhealthy and $current did not become healthy again"
 }
 
 main "$@"

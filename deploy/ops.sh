@@ -3,10 +3,14 @@
 #   status              compose ps, current/previous image, local health status (read-only)
 #   logs [lines]        last app log lines, default 200, at most 1000, no follow (read-only)
 #   rollback <tag>      redeploy ghcr.io/suhanr/academy:<tag> through remote-deploy.sh, so the same
-#                       health check and automatic rollback apply (exit 0 / 1 / 2 as there)
+#                       health check and automatic rollback apply (exit 0 / 1 / 2 as there).
+#                       A 40-hex tag is used as given (pulled if missing). A shorter tag (7-39
+#                       hex) must be the prefix of exactly one release known on this server (local
+#                       images plus .current-image/.previous-image); otherwise exit 1 with
+#                       `RESULT: unknown-tag` or `RESULT: ambiguous-tag` and nothing changes.
 #   create-admin        reads ADMIN_NAME, ADMIN_EMAIL and ADMIN_PASSWORD as KEY=value lines from
 #                       stdin (never from arguments) and runs the app's create-admin script in the
-#                       current release's tools image
+#                       current release's tools image, holding the deploy lock
 # Every argument is checked against its own grammar before anything else runs; an unknown action
 # or a malformed argument exits 64 and does nothing.
 set -euo pipefail
@@ -31,12 +35,20 @@ use_recorded_image() {
 
 do_status() {
   require_env
-  local current previous
+  local current previous tag mark
   current="$(read_state .current-image)"
   previous="$(read_state .previous-image)"
   printf 'current image:  %s\n' "${current:-none}"
   printf 'previous image: %s\n' "${previous:-none}"
   printf 'local health:   %s (%s)\n' "$(health_code)" "$HEALTH_URL"
+  printf 'releases on this server (short, full tag):\n'
+  while IFS= read -r tag; do
+    [[ -n $tag ]] || continue
+    mark=""
+    [[ $IMAGE_REPO:$tag != "$current" ]] || mark=" (current)"
+    [[ $IMAGE_REPO:$tag != "$previous" ]] || mark=" (previous)"
+    printf '  %s  %s%s\n' "${tag:0:7}" "$tag" "$mark"
+  done < <(local_release_tags)
   use_recorded_image
   compose ps --all --format 'table {{.Service}}\t{{.Image}}\t{{.State}}\t{{.Status}}'
 }
@@ -51,6 +63,42 @@ do_logs() {
 # Same rules as the app (src/server/auth/admin-user.ts, service.ts and admin-cli.ts): name 1-100
 # characters after trimming, email at most 254 characters, password 8+ characters and at most
 # 72 bytes. The email pattern is a conservative subset of what the app accepts.
+# Prints the full tag a rollback argument stands for (see the header), or exits 1.
+resolve_tag() {
+  local tag="$1"
+  if ((${#tag} == 40)); then
+    printf '%s' "$tag"
+    return 0
+  fi
+  local -A known=()
+  local t ref
+  while IFS= read -r t; do
+    [[ -n $t ]] && known[$t]=1
+  done < <(local_release_tags)
+  for ref in "$(read_state .current-image)" "$(read_state .previous-image)"; do
+    t="${ref##*:}"
+    [[ $t =~ ^[0-9a-f]{40}$ ]] && known[$t]=1
+  done
+  local matches=()
+  for t in "${!known[@]}"; do
+    [[ $t != "$tag"* ]] || matches+=("$t")
+  done
+  if ((${#matches[@]} == 0)); then
+    printf 'ERROR: no release on this server starts with %s; give the full 40-character SHA\n' "$tag" >&2
+    printf 'RESULT: unknown-tag\n' >&2
+    exit 1
+  fi
+  if ((${#matches[@]} > 1)); then
+    {
+      printf 'ERROR: %s matches more than one release on this server; give more characters:\n' "$tag"
+      printf '  %s\n' "${matches[@]}"
+      printf 'RESULT: ambiguous-tag\n'
+    } >&2
+    exit 1
+  fi
+  printf '%s' "${matches[0]}"
+}
+
 do_create_admin() {
   read_input ADMIN_NAME ADMIN_EMAIL ADMIN_PASSWORD
   local name="${INPUT[ADMIN_NAME]}" email="${INPUT[ADMIN_EMAIL]}" password="${INPUT[ADMIN_PASSWORD]}"
@@ -70,6 +118,7 @@ do_create_admin() {
   current="$(read_state .current-image)"
   [[ -n $current ]] || die 1 "no release has been deployed yet; deploy first"
   use_image "$current"
+  take_lock || die 1 "a deploy/provision is running; try again later"
   log "creating admin $email with $TOOLS_IMAGE"
   # The password reaches the container through the environment of this one compose call
   # (`-e ADMIN_PASSWORD` without a value copies it from there), never through an argument.
@@ -94,7 +143,14 @@ main() {
       ;;
     rollback)
       [[ $# -eq 2 && $2 =~ $RE_TAG ]] || usage
-      exec /bin/bash "$APP_DIR/remote-deploy.sh" "$IMAGE_REPO:$2"
+      # Like remote-deploy.sh (which takes over via exec): never die with the SSH connection.
+      trap '' HUP PIPE
+      require_env
+      local full
+      full="$(resolve_tag "$2")"
+      [[ $full =~ ^[0-9a-f]{40}$ ]] || exit 1
+      [[ $full == "$2" ]] || log "rollback: $2 is release $full"
+      exec /bin/bash "$APP_DIR/remote-deploy.sh" "$IMAGE_REPO:$full"
       ;;
     create-admin)
       [[ $# -eq 1 ]] || usage

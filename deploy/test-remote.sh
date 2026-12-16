@@ -11,6 +11,9 @@
 #
 # Images: ACADEMY_TEST_RUNNER_IMAGE / ACADEMY_TEST_TOOLS_IMAGE reuse already built Task 5 targets;
 # otherwise both are built (BUILD_CA_CERT=/path/to/ca.pem as in deploy/test-image.sh).
+#
+# Do not run two copies at once: remote-deploy.sh removes old ghcr.io/suhanr/academy:<hex> tags
+# from the daemon after each successful deploy, including another copy's test releases.
 # shellcheck disable=SC2016  # single-quoted '$(id)', '${HOME}' etc. are deliberate literal attack strings
 set -euo pipefail
 
@@ -23,7 +26,7 @@ fail() {
   exit 1
 }
 
-for cmd in docker curl flock timeout od sha256sum; do
+for cmd in docker curl flock timeout od sha256sum python3; do
   command -v "$cmd" >/dev/null || fail "$cmd is not installed"
 done
 for f in lib.sh remote-deploy.sh ops.sh provision.sh docker-compose.yml; do
@@ -53,6 +56,8 @@ hex40() { od -An -N20 -tx1 /dev/urandom | tr -d ' \n'; }
 REPO_REF="ghcr.io/suhanr/academy"
 GOOD="$REPO_REF:$(hex40)"
 GOOD2="$REPO_REF:$(hex40)"
+GOOD3="$REPO_REF:$(hex40)"
+MIGFAIL="$REPO_REF:$(hex40)"
 BAD="$REPO_REF:$(hex40)"
 BAD2="$REPO_REF:$(hex40)"
 MISSING="$REPO_REF:$(hex40)"
@@ -66,7 +71,7 @@ remove_project() {
 
 cleanup() {
   local status=$?
-  if [ "$status" -ne 0 ] && [ -s "$ERR" ]; then
+  if [ "$status" -ne 0 ] && { [ -s "$ERR" ] || [ -s "$OUT" ]; }; then
     printf -- '--- stderr of the last script run ---\n' >&2
     cat "$ERR" >&2 || true
     printf -- '--- stdout of the last script run ---\n' >&2
@@ -112,7 +117,7 @@ if [ -z "$RUNNER" ] || [ -z "$TOOLS" ]; then
 fi
 docker image inspect "$RUNNER" "$TOOLS" >/dev/null || fail "runner/tools images not found"
 
-log "tagging releases (good, good2) and building the bad release (unreachable DATABASE_URL)"
+log "tagging releases and building the bad release (unreachable DATABASE_URL)"
 BAD_IMAGE="$ID-img:bad"
 BUILT_IMAGES+=("$BAD_IMAGE")
 # Same build, but the server starts with a DATABASE_URL nobody listens on: /api/health answers 503.
@@ -121,18 +126,33 @@ FROM $RUNNER
 ENTRYPOINT []
 CMD ["/bin/sh", "-c", "DATABASE_URL=postgresql://academy:unreachable@127.0.0.1:1/academy exec node server.js"]
 EOF
+# A tools image whose every command fails: a migration that cannot be applied.
+MIGFAIL_TOOLS="$ID-img:migfail-tools"
+BUILT_IMAGES+=("$MIGFAIL_TOOLS")
+DOCKER_BUILDKIT=1 docker build -q -t "$MIGFAIL_TOOLS" - >/dev/null <<EOF
+FROM $TOOLS
+ENTRYPOINT ["/bin/sh", "-c", "echo 'simulated migration failure' >&2; exit 1", "--"]
+EOF
 tag() {
   docker tag "$1" "$2"
   TAGS+=("$2")
 }
-for r in "$GOOD" "$GOOD2"; do
-  tag "$RUNNER" "$r"
-  tag "$TOOLS" "$r-tools"
-done
-for r in "$BAD" "$BAD2"; do
-  tag "$BAD_IMAGE" "$r"
-  tag "$TOOLS" "$r-tools"
-done
+# remote-deploy.sh removes old release tags after each success; this puts them all back.
+ensure_tags() {
+  local r
+  for r in "$GOOD" "$GOOD2" "$GOOD3"; do
+    tag "$RUNNER" "$r"
+    tag "$TOOLS" "$r-tools"
+  done
+  for r in "$BAD" "$BAD2"; do
+    tag "$BAD_IMAGE" "$r"
+    tag "$TOOLS" "$r-tools"
+  done
+  tag "$RUNNER" "$MIGFAIL"
+  tag "$MIGFAIL_TOOLS" "$MIGFAIL-tools"
+}
+ensure_tags
+present() { docker image inspect "$1" >/dev/null 2>&1; }
 docker image inspect "$MISSING" >/dev/null 2>&1 && fail "random tag $MISSING unexpectedly exists"
 
 # --- scratch home, shims ---------------------------------------------------------------------
@@ -180,32 +200,49 @@ exit 0
 EOF
 cat >"$SHIMS/loginctl" <<EOF
 #!/bin/bash
-printf 'yes\n'
+cat "$STATE/linger"
 EOF
+printf 'yes\n' >"$STATE/linger"
+# The user's systemd bus: a real unix socket file in a scratch runtime dir.
+RUNTIME_DIR="$SCRATCH/run-user"
+mkdir -m 700 "$RUNTIME_DIR"
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$RUNTIME_DIR/bus" ||
+  fail "could not create the scratch bus socket"
+[ -S "$RUNTIME_DIR/bus" ] || fail "scratch bus is not a socket"
 chmod 755 "$SHIMS"/*
 
 printf 'cpu io\n' >"$STATE/cgroup-undelegated"
 printf 'cpuset cpu io memory pids\n' >"$STATE/cgroup-delegated"
 CGROUP_FILE="$STATE/cgroup-undelegated"
 HEALTH_TIMEOUT=""
+LOCK_WAIT=""
 
 # Runs ~/app/<script> the way entry.sh does (clean env, /bin/bash, argv words) plus the test seam.
 # stdin is passed through. Sets RC; output goes to $OUT / $ERR.
 run_in() {
   local home="$1" project="$2" port="$3" script="$4"
   shift 4
-  local extra=()
-  [ -z "$HEALTH_TIMEOUT" ] || extra+=("ACADEMY_TEST_HEALTH_TIMEOUT=$HEALTH_TIMEOUT")
-  [ -z "${DOCKER_HOST:-}" ] || extra+=("DOCKER_HOST=$DOCKER_HOST")
   set +e
-  env -i HOME="$home" USER=academy LOGNAME=academy SHELL=/bin/sh \
-    PATH="$SHIMS:/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 \
-    ACADEMY_TEST_MODE=1 ACADEMY_TEST_PROJECT="$project" ACADEMY_TEST_PORT="$port" \
-    ACADEMY_TEST_CGROUP_FILE="$CGROUP_FILE" "${extra[@]}" \
-    /bin/bash "$home/app/$script" "$@" >"$OUT" 2>"$ERR"
+  script_env "$home" "$project" "$port" /bin/bash "$home/app/$script" "$@" >"$OUT" 2>"$ERR"
   RC=$?
   set -e
 }
+# env -i plus the test seam, then the command line given.
+script_env() {
+  local home="$1" project="$2" port="$3"
+  shift 3
+  local extra=()
+  [ -z "$HEALTH_TIMEOUT" ] || extra+=("ACADEMY_TEST_HEALTH_TIMEOUT=$HEALTH_TIMEOUT")
+  [ -z "$LOCK_WAIT" ] || extra+=("ACADEMY_TEST_LOCK_WAIT=$LOCK_WAIT")
+  [ -z "${DOCKER_HOST:-}" ] || extra+=("DOCKER_HOST=$DOCKER_HOST")
+  env -i HOME="$home" USER=academy LOGNAME=academy SHELL=/bin/sh \
+    PATH="$SHIMS:/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 \
+    ACADEMY_TEST_MODE=1 ACADEMY_TEST_PROJECT="$project" ACADEMY_TEST_PORT="$port" \
+    ACADEMY_TEST_CGROUP_FILE="$CGROUP_FILE" ACADEMY_TEST_RUNTIME_DIR="$RUNTIME_DIR" \
+    ACADEMY_TEST_LINGER_FILE="$SCRATCH/no-linger-file" "${extra[@]}" "$@"
+}
+# True if the last script run printed $1 (stdout or stderr).
+said() { grep -qF -- "$1" "$OUT" "$ERR"; }
 run() { run_in "$H" "$ID" "$PORT" "$@"; }
 expect_rc() {
   [ "$RC" = "$1" ] || fail "$2: exit $RC, expected $1"
@@ -224,7 +261,9 @@ state_of() { if [ -f "$APP/$1" ]; then cat "$APP/$1"; else printf 'absent\n'; fi
 # Everything ops/provision could change: files under the scratch home (content, mode, size) and the
 # project's containers (id, image, state, creation time), volumes and networks.
 snapshot() {
-  (cd "$H" && find . -printf '%p %m %s\n' | sort && find . -type f -exec sha256sum {} + | sort -k2)
+  # deploy.log / provision.log are append-only run logs, checked separately.
+  (cd "$H" && find . ! -name '*.log' ! -name '*.log.1' -printf '%p %m %s\n' | sort &&
+    find . -type f ! -name '*.log' ! -name '*.log.1' -exec sha256sum {} + | sort -k2)
   docker ps -a --filter "label=com.docker.compose.project=$ID" \
     --format '{{.ID}} {{.Image}} {{.State}} {{.CreatedAt}}' | sort
   docker volume ls -q --filter "label=com.docker.compose.project=$ID" | sort
@@ -288,7 +327,7 @@ expect_rc 0 "first provision"
   fail "dockerd-rootless-setuptool.sh install was not run exactly once"
 grep -qx 'enable docker' <(sed 's/^--user //' "$STATE/systemctl.log") || fail "systemctl --user enable docker not run"
 grep -q '^--user ' "$STATE/systemctl.log" || fail "systemctl was not called with --user"
-grep -q 'WARNING: cgroup controllers not delegated to this user: memory pids' "$ERR" ||
+said 'WARNING: cgroup controllers not delegated to this user: memory pids' ||
   fail "missing cgroup delegation was not warned about"
 [ "$(cat "$STATE/login.args")" = "login ghcr.io --username suhanr --password-stdin" ] ||
   fail "unexpected docker login arguments: $(cat "$STATE/login.args")"
@@ -319,8 +358,38 @@ run provision.sh < <(provision_input)
 expect_rc 0 "second provision"
 [ "$(sed -n 's/^POSTGRES_PASSWORD=//p' "$APP/.env")" = "$PG_PASS" ] || fail "POSTGRES_PASSWORD changed on re-run"
 [ "$(grep -c '' "$STATE/setuptool.log")" = 1 ] || fail "rootless setup ran again"
-grep -q "WARNING: cgroup" "$ERR" && fail "unexpected cgroup warning with delegated controllers"
+said "WARNING: cgroup" && fail "unexpected cgroup warning with delegated controllers"
 grep -q 'POSTGRES_PASSWORD kept' "$OUT" || fail "provision did not report keeping the password"
+grep -q 'provision complete' "$APP/provision.log" || fail "provision.log does not record the run"
+grep -qF "$TOKEN" "$APP/provision.log" && fail "provision.log contains the token"
+[ "$(stat -c %a "$APP/provision.log")" = 600 ] || fail "provision.log mode is not 600"
+
+log "provision: NUL bytes in the input exit 64"
+before="$(snapshot)"
+printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=smtp://h:25\nMAIL_FROM=a\0b@c.d\n' "$TOKEN" >"$SCRATCH/nul1"
+printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=smtp://h:25\nMAIL_FROM=a@c.d\n\0\n' "$TOKEN" >"$SCRATCH/nul2"
+printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=smtp://h:25\nMAIL\0_FROM=a@c.d\n' "$TOKEN" >"$SCRATCH/nul3"
+for f in nul1 nul2 nul3; do
+  run provision.sh <"$SCRATCH/$f"
+  expect_rc 64 "provision with a NUL byte ($f)"
+done
+[ "$(snapshot)" = "$before" ] || fail "provision with a NUL byte changed something"
+
+log "provision: no linger or no user bus -> exit 1 with what root must do, nothing changed"
+printf 'no\n' >"$STATE/linger"
+before="$(snapshot)"
+run provision.sh < <(provision_input)
+expect_rc 1 "provision without linger"
+said "loginctl enable-linger " || fail "no actionable linger message"
+[ "$(snapshot)" = "$before" ] || fail "provision without linger changed something"
+printf 'yes\n' >"$STATE/linger"
+mv "$RUNTIME_DIR/bus" "$RUNTIME_DIR/bus.off"
+before="$(snapshot)"
+run provision.sh < <(provision_input)
+expect_rc 1 "provision without the user bus"
+said "$RUNTIME_DIR/bus is missing" || fail "no actionable bus message"
+[ "$(snapshot)" = "$before" ] || fail "provision without the user bus changed something"
+mv "$RUNTIME_DIR/bus.off" "$RUNTIME_DIR/bus"
 
 # --- deploys ---------------------------------------------------------------------------------
 log "remote-deploy: malformed references exit 64 before any change"
@@ -343,6 +412,7 @@ expect_rc 0 "deploy of the good release"
 [ "$(app_image "$ID")" = "$GOOD" ] || fail "app does not run the good release"
 MIGRATIONS="$(psql_db 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL;')"
 [ "$MIGRATIONS" -ge 1 ] || fail "no migrations recorded"
+ensure_tags
 
 log "the container sees SMTP_URL with literal '\$', '\${HOME}' and '\$(id)', and MAIL_FROM unchanged"
 seen="$(cd "$APP" && APP_IMAGE="$GOOD" docker compose --project-directory "$APP" -p "$ID" -f docker-compose.yml \
@@ -370,7 +440,7 @@ reject_ops() {
   run ops.sh "$@" </dev/null
   expect_rc 64 "ops $(printf '%q ' "$@")"
   # Refused by ops.sh's own grammar, not only by remote-deploy.sh's second check.
-  grep -q 'usage: ops.sh' "$ERR" || fail "ops $(printf '%q ' "$@") was not refused by ops.sh itself"
+  said 'usage: ops.sh' || fail "ops $(printf '%q ' "$@") was not refused by ops.sh itself"
 }
 reject_ops
 reject_ops bogus
@@ -423,6 +493,9 @@ reject_admin "a 101-character name" "$(admin_input "$(printf 'n%.0s' {1..101})" 
 reject_admin "a tab in the password" "$(admin_input 'Admin' 'admin@example.com' $'long-enough\tpw')"
 reject_admin "a repeated name" "$(admin_input 'Admin' 'admin@example.com' 'long-enough-pw')"$'\nADMIN_NAME=Other'
 reject_admin "an unknown key" "$(admin_input 'Admin' 'admin@example.com' 'long-enough-pw')"$'\nDATABASE_URL=x'
+printf 'ADMIN_NAME=Admin\nADMIN_EMAIL=admin@example.com\nADMIN_PASSWORD=long-en\0ough-pw\n' >"$SCRATCH/nul-admin"
+run ops.sh create-admin <"$SCRATCH/nul-admin"
+expect_rc 64 "create-admin with a NUL byte in the password"
 [ "$(snapshot)" = "$before" ] || fail "a rejected create-admin changed something"
 
 ADMIN_PW='Adm1n $(id) `id` ; pass'
@@ -434,60 +507,199 @@ grep -qF "$ADMIN_PW" "$OUT" "$ERR" && fail "create-admin printed the password"
 [ "$(docker ps -aq --filter "label=com.docker.compose.project=$ID" --filter "label=com.docker.compose.oneoff=True")" = "" ] ||
   fail "create-admin left a one-off container behind"
 
+log "create-admin waits for the deploy lock (held by the test: gives up after the test wait)"
+exec 8>"$APP/.deploy.lock"
+flock 8
+LOCK_WAIT=2
+run ops.sh create-admin < <(admin_input 'Locked Out' 'locked@remote-test.example' 'long-enough-pw')
+expect_rc 1 "create-admin while the lock is held"
+[ -z "$(psql_db "SELECT id FROM \"User\" WHERE email = 'locked@remote-test.example';")" ] ||
+  fail "create-admin created a user without the lock"
+flock -u 8
+LOCK_WAIT=""
+
 log "remote-deploy: second good release rotates .previous-image"
 run remote-deploy.sh "$GOOD2"
 expect_rc 0 "deploy of good2"
 [ "$(state_of .current-image)" = "$GOOD2" ] || fail ".current-image is not good2"
 [ "$(state_of .previous-image)" = "$GOOD" ] || fail ".previous-image is not good"
+said 'RESULT: deployed' || fail "no RESULT: deployed line"
+grep -q "remote-deploy.sh $GOOD2 finished with exit 0" "$APP/deploy.log" || fail "deploy.log does not record the run"
+[ "$(stat -c %a "$APP/deploy.log")" = 600 ] || fail "deploy.log mode is not 600"
+
+log "remote-deploy: a third release removes the first one's images and nothing else"
+DECOY_OTHER_REPO="ghcr.io/suhanr/academy-decoy:$(hex40)"
+DECOY_NON_HEX="$REPO_REF:latest-decoy"
+tag alpine:3.20 "$DECOY_OTHER_REPO"
+tag alpine:3.20 "$DECOY_NON_HEX"
+ensure_tags
+PG_ID="$(docker image inspect -f '{{.Id}}' postgres:16)"
+run remote-deploy.sh "$GOOD3"
+expect_rc 0 "deploy of good3"
+[ "$(state_of .current-image)" = "$GOOD3" ] || fail ".current-image is not good3"
+[ "$(state_of .previous-image)" = "$GOOD2" ] || fail ".previous-image is not good2"
+for r in "$GOOD" "$GOOD-tools" "$BAD" "$BAD-tools" "$MIGFAIL-tools"; do
+  if present "$r"; then fail "$r was not removed after the third deploy"; fi
+done
+for r in "$GOOD2" "$GOOD2-tools" "$GOOD3" "$GOOD3-tools" "$DECOY_OTHER_REPO" "$DECOY_NON_HEX" "$RUNNER" "$TOOLS" "$BAD_IMAGE"; do
+  present "$r" || fail "$r was removed by the third deploy"
+done
+[ "$(docker image inspect -f '{{.Id}}' postgres:16)" = "$PG_ID" ] || fail "postgres:16 was touched"
+[ "$(health "$PORT")" = 200 ] || fail "health is not 200 after good3"
+ensure_tags
 
 log "remote-deploy: a release that cannot be pulled changes nothing"
 before_files="$(cd "$APP" && cat .current-image .previous-image)"
 run remote-deploy.sh "$MISSING"
 expect_rc 1 "deploy of an unpullable release"
-grep -q 'could not pull' "$ERR" || fail "no pull failure message"
+said 'could not pull' || fail "no pull failure message"
+said 'RESULT: not-changed' || fail "no RESULT: not-changed line"
 [ "$(cd "$APP" && cat .current-image .previous-image)" = "$before_files" ] || fail "state files changed"
-[ "$(app_image "$ID")" = "$GOOD2" ] || fail "app is no longer good2 after a failed pull"
+[ "$(app_image "$ID")" = "$GOOD3" ] || fail "app is no longer good3 after a failed pull"
+
+log "remote-deploy: a failing migration leaves the running app untouched -> exit 1"
+APP_CONTAINER="$(service_id "$ID" app)"
+run remote-deploy.sh "$MIGFAIL"
+expect_rc 1 "deploy with a failing migration"
+said 'migration failed' || fail "no migration failure message"
+said 'RESULT: not-changed' || fail "no RESULT: not-changed line"
+[ "$(service_id "$ID" app)" = "$APP_CONTAINER" ] || fail "the app container was replaced"
+[ "$(app_image "$ID")" = "$GOOD3" ] || fail "app is no longer good3 after a failed migration"
+[ "$(health "$PORT")" = 200 ] || fail "health is not 200 after a failed migration"
+[ "$(cd "$APP" && cat .current-image .previous-image)" = "$before_files" ] || fail "state files changed"
+
+log "remote-deploy: lock held -> gives up after the wait with nothing changed; or waits, then deploys"
+flock 8
+LOCK_WAIT=2
+run remote-deploy.sh "$GOOD2"
+expect_rc 1 "deploy while the lock is held"
+said 'RESULT: not-changed' || fail "no RESULT: not-changed line for the lock timeout"
+[ "$(cd "$APP" && cat .current-image .previous-image)" = "$before_files" ] || fail "state files changed"
+[ "$(app_image "$ID")" = "$GOOD3" ] || fail "app changed while the lock was held"
+LOCK_WAIT=""
+(
+  run remote-deploy.sh "$GOOD2"
+  printf '%s\n' "$RC" >"$SCRATCH/bg.rc"
+) &
+BG=$!
+sleep 4
+kill -0 "$BG" 2>/dev/null || fail "the second deploy did not wait for the lock"
+said 'waiting up to 900 s' || fail "the waiting deploy did not say it waits"
+[ "$(app_image "$ID")" = "$GOOD3" ] || fail "the waiting deploy changed the app before getting the lock"
+flock -u 8
+wait "$BG"
+[ "$(cat "$SCRATCH/bg.rc")" = 0 ] || fail "the waiting deploy exited $(cat "$SCRATCH/bg.rc")"
+[ "$(state_of .current-image)" = "$GOOD2" ] || fail ".current-image is not good2 after the waiting deploy"
+[ "$(state_of .previous-image)" = "$GOOD3" ] || fail ".previous-image is not good3 after the waiting deploy"
+exec 8>&-
+ensure_tags
+
+log "remote-deploy: SSH client gone (stdout reader exits) -> the rollback still completes"
+HEALTH_TIMEOUT=20
+set +e
+script_env "$H" "$ID" "$PORT" /bin/bash "$APP/remote-deploy.sh" "$BAD" 2>&1 | head -n 1 >/dev/null
+PIPE_RC="${PIPESTATUS[0]}"
+set -e
+[ "$PIPE_RC" = 1 ] || fail "deploy with a vanished reader exited $PIPE_RC, expected 1"
+for _ in $(seq 1 20); do
+  grep -q "remote-deploy.sh $BAD finished with exit 1" "$APP/deploy.log" && break
+  sleep 0.5
+done
+grep -q "remote-deploy.sh $BAD finished with exit 1" "$APP/deploy.log" || fail "deploy.log does not record exit 1"
+grep -q 'RESULT: rolled-back' "$APP/deploy.log" || fail "deploy.log does not record the rollback"
+[ "$(state_of .current-image)" = "$GOOD2" ] || fail ".current-image changed"
+[ "$(health "$PORT")" = 200 ] || fail "previous release is not serving after the rollback"
+[ "$(app_image "$ID")" = "$GOOD2" ] || fail "app does not run good2 after the rollback"
+if present "$BAD"; then fail "the rolled-back release's image was not removed"; fi
+present "$GOOD3" || fail "the previous release's image was removed"
+HEALTH_TIMEOUT=""
+ensure_tags
 
 log "remote-deploy: bad release (health 503) is rolled back within the 90 s timeout -> exit 1"
 start=$SECONDS
 run remote-deploy.sh "$BAD"
 elapsed=$((SECONDS - start))
 expect_rc 1 "deploy of the bad release"
-grep -q 'ROLLED BACK' "$ERR" || fail "no ROLLED BACK message"
-grep -q 'health: 503, not 200 within 90 s' "$OUT" || fail "the bad release did not answer 503 for the whole 90 s"
+said 'ROLLED BACK' || fail "no ROLLED BACK message"
+said 'RESULT: rolled-back' || fail "no RESULT: rolled-back line"
+said 'health: 503, not 200 within 90 s' || fail "the bad release did not answer 503 for the whole 90 s"
 ((elapsed >= 90 && elapsed < 200)) || fail "bad deploy took ${elapsed}s (expected 90 s poll plus rollback)"
 [ "$(state_of .current-image)" = "$GOOD2" ] || fail ".current-image changed after a failed deploy"
-[ "$(state_of .previous-image)" = "$GOOD" ] || fail ".previous-image changed after a failed deploy"
+[ "$(state_of .previous-image)" = "$GOOD3" ] || fail ".previous-image changed after a failed deploy"
 [ "$(health "$PORT")" = 200 ] || fail "previous release is not serving after the rollback"
 [ "$(app_image "$ID")" = "$GOOD2" ] || fail "app does not run the previous release after the rollback"
 [ "$(psql_db 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL;')" = "$MIGRATIONS" ] ||
   fail "migration history changed"
 log "bad deploy failed after ${elapsed}s and good2 serves again"
+ensure_tags
 
 HEALTH_TIMEOUT=20
 log "remote-deploy: rollback target also unhealthy -> exit 2, state unchanged"
 printf '%s\n' "$BAD2" >"$APP/.current-image"
 run remote-deploy.sh "$BAD"
 expect_rc 2 "deploy whose rollback fails"
-grep -q 'ROLLBACK FAILED' "$ERR" || fail "no ROLLBACK FAILED message"
+said 'ROLLBACK FAILED' || fail "no ROLLBACK FAILED message"
+said 'RESULT: rollback-failed' || fail "no RESULT: rollback-failed line"
 [ "$(state_of .current-image)" = "$BAD2" ] || fail ".current-image changed after a failed rollback"
 
-log "ops rollback <tag>: redeploys through remote-deploy.sh"
+log "ops rollback <full tag>: redeploys through remote-deploy.sh"
 run ops.sh rollback "${GOOD##*:}"
 expect_rc 0 "ops rollback to good"
 [ "$(state_of .current-image)" = "$GOOD" ] || fail ".current-image is not good after ops rollback"
 [ "$(state_of .previous-image)" = "$BAD2" ] || fail ".previous-image is not the replaced release"
 [ "$(health "$PORT")" = 200 ] || fail "health is not 200 after ops rollback"
 [ "$(app_image "$ID")" = "$GOOD" ] || fail "app does not run good after ops rollback"
+ensure_tags
+
+log "ops rollback <short tag>: unique prefix resolves, unknown and ambiguous prefixes change nothing"
+PREFIX="$(hex40 | cut -c1-7)"
+AMBIG1="$REPO_REF:$PREFIX$(hex40 | cut -c1-33)"
+AMBIG2="$REPO_REF:$PREFIX$(hex40 | cut -c1-33)"
+tag alpine:3.20 "$AMBIG1"
+tag alpine:3.20 "$AMBIG2"
+run ops.sh status
+expect_rc 0 "ops status with several releases"
+for r in "$GOOD" "$GOOD2" "$AMBIG1"; do
+  t="${r##*:}"
+  said "  ${t:0:7}  $t" || fail "status does not list release $t"
+done
+said "${GOOD##*:} (current)" || fail "status does not mark the current release"
+before="$(snapshot)"
+run ops.sh rollback "$PREFIX"
+expect_rc 1 "ops rollback with an ambiguous prefix"
+said 'RESULT: ambiguous-tag' || fail "no RESULT: ambiguous-tag line"
+said "${AMBIG1##*:}" || fail "the ambiguous candidates are not listed"
+said "${AMBIG2##*:}" || fail "the ambiguous candidates are not listed"
+UNKNOWN=""
+while [ -z "$UNKNOWN" ]; do
+  UNKNOWN="$(hex40 | cut -c1-8)"
+  if grep -q "^$UNKNOWN" < <(docker image ls --format '{{.Tag}}' "$REPO_REF"); then UNKNOWN=""; fi
+done
+run ops.sh rollback "$UNKNOWN"
+expect_rc 1 "ops rollback with an unknown prefix"
+said 'RESULT: unknown-tag' || fail "no RESULT: unknown-tag line"
+said "no release on this server starts with $UNKNOWN; give the full 40-character SHA" || fail "no unknown-tag message"
+[ "$(snapshot)" = "$before" ] || fail "an unresolvable rollback tag changed something"
+G2="${GOOD2##*:}"
+run ops.sh rollback "${G2:0:9}"
+expect_rc 0 "ops rollback with a unique prefix"
+said "rollback: ${G2:0:9} is release $G2" || fail "the resolved release is not reported"
+[ "$(state_of .current-image)" = "$GOOD2" ] || fail ".current-image is not good2 after a short-tag rollback"
+[ "$(app_image "$ID")" = "$GOOD2" ] || fail "app does not run good2 after a short-tag rollback"
+ensure_tags
+
+log "ops rollback to a bad release -> exit 1, good2 restored"
 run ops.sh rollback "${BAD##*:}"
 expect_rc 1 "ops rollback to a bad release"
-[ "$(app_image "$ID")" = "$GOOD" ] || fail "ops rollback to a bad release did not restore good"
+[ "$(app_image "$ID")" = "$GOOD2" ] || fail "ops rollback to a bad release did not restore good2"
+ensure_tags
 
 log "remote-deploy: first-ever deploy that is unhealthy exits 1, app stopped, db left running"
 cp "$APP/.env" "$APP2/.env"
 run_in "$H2" "$ID2" "$PORT2" remote-deploy.sh "$BAD"
 expect_rc 1 "first deploy of the bad release"
-grep -q 'no previous version to roll back to' "$ERR" || fail "no first-deploy message"
+said 'no previous version to roll back to' || fail "no first-deploy message"
+said 'RESULT: first-deploy-failed' || fail "no RESULT: first-deploy-failed line"
 [ ! -e "$APP2/.current-image" ] || fail ".current-image written by a failed first deploy"
 [ "$(docker inspect -f '{{.State.Running}}' "$(service_id "$ID2" db)")" = true ] || fail "db is not running"
 [ "$(docker inspect -f '{{.State.Running}}' "$(service_id "$ID2" app)")" = false ] || fail "app is still running"

@@ -27,7 +27,7 @@ on:
           - create-admin
           - provision
       tag:
-        description: "rollback: full commit SHA of the release to go back to"
+        description: "rollback: commit SHA of the release (full 40 characters, or a unique prefix of a release still on the server; status lists them)"
         type: string
         required: false
         default: ""
@@ -149,8 +149,18 @@ jobs:
       - name: Sync deploy files to the server
         if: inputs.action == 'provision'
         run: |
-          set -euo pipefail
-          tar -C deploy -c . | ssh -F "$ACADEMY_SSH_CONFIG" academy sync
+          set -uo pipefail
+          set +e # exit codes are handled below; the runner starts bash with -e
+          # Server output is data, not workflow commands (fresh token per step).
+          token="$(cat /proc/sys/kernel/random/uuid)"
+          echo "::stop-commands::$token"
+          tar -C deploy -c . | ssh -F "$ACADEMY_SSH_CONFIG" academy sync 2>&1
+          rc=$?
+          echo "::$token::"
+          if ((rc != 0)); then
+            echo "::error::sync failed (exit $rc)"
+            exit 1
+          fi
 
       - name: Run ${{ inputs.action }} on the server
         env:
@@ -165,40 +175,66 @@ jobs:
           MAIL_FROM: ${{ inputs.action == 'provision' && secrets.MAIL_FROM || '' }}
         run: |
           set -uo pipefail
+          set +e # exit codes are handled below; the runner starts bash with -e
           one_line() {
             [[ -n $2 && $2 != *$'\n'* && $2 != *$'\r'* ]] || {
               echo "::error::$1 is empty or spans more than one line"
               exit 1
             }
           }
-          rc=0
           case "$ACTION" in
             provision)
               one_line "secret GHCR_USER" "$GHCR_USER"
               one_line "secret GHCR_TOKEN" "$GHCR_TOKEN"
               one_line "secret SMTP_URL" "$SMTP_URL"
               one_line "secret MAIL_FROM" "$MAIL_FROM"
-              printf 'GHCR_USER=%s\nGHCR_TOKEN=%s\nSMTP_URL=%s\nMAIL_FROM=%s\n' \
-                "$GHCR_USER" "$GHCR_TOKEN" "$SMTP_URL" "$MAIL_FROM" |
-                ssh -F "$ACADEMY_SSH_CONFIG" academy "$ACADEMY_COMMAND" || rc=$?
               ;;
             create-admin)
               one_line "environment secret ADMIN_PASSWORD (set it in Settings > Environments > production)" "$ADMIN_PASSWORD"
-              printf 'ADMIN_NAME=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\n' "$ADMIN_NAME" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" |
-                ssh -F "$ACADEMY_SSH_CONFIG" academy "$ACADEMY_COMMAND" || rc=$?
-              ;;
-            *)
-              ssh -F "$ACADEMY_SSH_CONFIG" academy "$ACADEMY_COMMAND" </dev/null || rc=$?
               ;;
           esac
+          stdin_lines() {
+            case "$ACTION" in
+              provision)
+                printf 'GHCR_USER=%s\nGHCR_TOKEN=%s\nSMTP_URL=%s\nMAIL_FROM=%s\n' \
+                  "$GHCR_USER" "$GHCR_TOKEN" "$SMTP_URL" "$MAIL_FROM"
+                ;;
+              create-admin)
+                printf 'ADMIN_NAME=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\n' "$ADMIN_NAME" "$ADMIN_EMAIL" "$ADMIN_PASSWORD"
+                ;;
+            esac
+          }
+          out="$RUNNER_TEMP/ops-output.log"
+          # Server and app output (logs!) is data, not workflow commands (fresh token per step).
+          token="$(cat /proc/sys/kernel/random/uuid)"
+          echo "::stop-commands::$token"
+          stdin_lines | ssh -F "$ACADEMY_SSH_CONFIG" academy "$ACADEMY_COMMAND" 2>&1 | tee "$out"
+          rc=${PIPESTATUS[1]}
+          echo "::$token::"
+          result="$(sed -n 's/^RESULT: \([a-z-]*\)$/\1/p' "$out" | tail -n 1)"
           case $rc in
             0) echo "$ACTION: done" ;;
             1)
-              if [[ $ACTION == rollback ]]; then
-                echo "::error title=Rollback not applied::the requested release could not be pulled or migrated, or did not become healthy; the version that was running before is serving again."
-              else
-                echo "::error::$ACTION failed on the server; see the log above."
-              fi
+              case "$ACTION/$result" in
+                rollback/unknown-tag)
+                  echo "::error title=Unknown release::no release on the server starts with that tag; give the full 40-character commit SHA. Nothing was changed."
+                  ;;
+                rollback/ambiguous-tag)
+                  echo "::error title=Ambiguous tag::more than one release on the server starts with that tag (candidates in the log above); give more characters. Nothing was changed."
+                  ;;
+                rollback/rolled-back)
+                  echo "::error title=Rollback target unhealthy::the requested release did not become healthy; the version that was running before is serving again."
+                  ;;
+                rollback/not-changed)
+                  echo "::error title=Rollback not applied::the requested release could not be pulled or migrated (or the server was busy); the running version was not touched."
+                  ;;
+                rollback/first-deploy-failed)
+                  echo "::error title=Rollback failed::the requested release did not become healthy and nothing had been deployed before; the app is stopped."
+                  ;;
+                *)
+                  echo "::error::$ACTION failed on the server; see the log above."
+                  ;;
+              esac
               exit 1
               ;;
             2)
