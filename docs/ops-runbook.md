@@ -27,6 +27,15 @@ Images: ghcr.io/suhanr/academy:<commit-sha> (runner) and :<commit-sha>-tools (mi
 
 Root's own Docker (the neighbours' containers) is never touched. Everything of ours runs as `academy` in rootless Docker.
 
+## Lesson videos
+
+- Trainer uploads in the admin portal (course -> lesson -> "Video and quiz"). The browser cuts the file into 4 MiB chunks (nginx allows 5 MB bodies, Cloudflare 100 MB) and `PUT`s them to `/api/admin/videos/<id>/chunk`; max 2 GB per video.
+- Storage: named Docker volume `videos`, mounted at `/data/videos` in `app` (`uploads/` originals, `hls/<id>/` encrypted output, `keys/` AES keys). The original is deleted once the encrypted copy exists. The volume is NOT backed up and is not touched by a rollback or deploy.
+- Transcoding runs inside the `app` container (`src/instrumentation.ts` starts one loop; one video at a time, `nice 10`, ffmpeg 2 threads, container capped at 1.5 CPU / 1536 MB). A deploy restarts the container; a video that was converting is picked up again from its original.
+- Playback: `/api/stream/<videoId>/{index.m3u8,segNNNNN.ts,enc.key}` answers only a signed-in admin or a student enrolled in the lesson's course (404 otherwise). The AES-128 key is served from the database, never from disk. The player shows the viewer's email as a faint moving watermark. This stops casual downloading and sharing of links; it cannot stop screen recording.
+- Disk: roughly 0.4-0.7 GB per hour of 720p video. Check `df -h` on the VPS before large uploads; delete a video from the lesson page to free its space (orphaned files are also swept at app start).
+- Troubleshooting: a failed conversion shows its reason on the lesson page (admin) with a Retry button; `ops logs` shows `transcodeVideo` errors.
+
 ## Scripts (all in `deploy/`)
 
 | File | Runs where | Purpose |

@@ -1,8 +1,8 @@
 /**
  * Content-Security-Policy for every page response. `strict-dynamic` lets the nonce-carrying Next
  * bootstrap scripts load their chunks; everything else is same-origin only. Inline styles stay
- * allowed (React style attributes); scripts never are. A later video plan extends `media-src` and
- * adds `worker-src`.
+ * allowed (React style attributes); scripts never are. `blob:` in media-src and worker-src is what
+ * hls.js needs (MediaSource object URLs and its transmux worker); the stream itself is same-origin.
  */
 export function buildCsp(nonce: string, isDev: boolean): string {
   const scriptSrc = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];
@@ -15,7 +15,8 @@ export function buildCsp(nonce: string, isDev: boolean): string {
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
-    "media-src 'self'",
+    "media-src 'self' blob:",
+    "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

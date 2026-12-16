@@ -1,1 +1,29 @@
 @import "tailwindcss";
+
+@theme {
+  /* System fonts only (CSP allows no external fonts); Bengali falls back to the device's own font. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", "Hind Siliguri", "Kohinoor Bangla", "Nirmala UI", Roboto, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  line-height: 1.65;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-indigo-600);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

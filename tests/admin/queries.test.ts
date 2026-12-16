@@ -72,7 +72,7 @@ describe("getCourseForEdit", () => {
     const mods = got!.modules.filter((m) => m.id === m1.id || m.id === m2.id);
     expect(mods.map((m) => m.title)).toEqual(["First", "Second"]);
     expect(keys(mods[0])).toEqual(["id", "lessons", "position", "title"]);
-    expect(keys(mods[0].lessons[0])).toEqual(["description", "durationSec", "id", "position", "title"]);
+    expect(keys(mods[0].lessons[0])).toEqual(["description", "durationSec", "hasQuiz", "hasVideo", "id", "position", "title"]);
     expect(mods[0].lessons.map((l) => l.title)).toEqual(["a", "b"]);
     expect(mods[0].lessons[0]).toMatchObject({ description: "d", durationSec: 60 });
   });

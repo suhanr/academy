@@ -81,13 +81,19 @@ services:
       db:
         condition: service_healthy
     read_only: true
+    # Lesson videos: originals while uploading, encrypted HLS afterwards (see Dockerfile).
+    volumes:
+      - videos:/data/videos
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m,uid=1000,gid=1000,mode=0700
       - /app/.next/cache:rw,noexec,nosuid,size=128m,uid=1000,gid=1000,mode=0700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 256
-    mem_limit: 768m
+    # The in-process transcoder runs ffmpeg (nice 10, 2 threads); the cpu cap keeps the other
+    # sites on this VPS responsive while a video is converted.
+    mem_limit: 1536m
+    cpus: 1.5
     # The runner image has no curl and no HEALTHCHECK; exit 0 only on HTTP 200.
     healthcheck:
       test:
@@ -111,3 +117,4 @@ networks:
 
 volumes:
   pgdata: {}
+  videos: {}

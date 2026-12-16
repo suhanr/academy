@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Node.js 22, npm, and PostgreSQL 16 (local install or Docker, see below).
+Node.js 22, npm, PostgreSQL 16 (local install or Docker, see below) and `ffmpeg`/`ffprobe` on the PATH (lesson videos are converted with them; without it uploads end as "failed" and the video tests skip). Uploaded videos go to `.data/videos` unless `VIDEO_DIR` is set.
 
 ## 1. Database
 

@@ -24,7 +24,7 @@ export default async function AdminDashboardPage() {
           <li key={card.label}>
             <Link
               href={card.href}
-              className="block rounded-lg border border-slate-200 p-4 hover:border-slate-900 focus-visible:outline focus-visible:outline-2"
+              className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-indigo-600 focus-visible:outline focus-visible:outline-2"
             >
               <span className="block text-sm text-slate-600">{card.label}</span>
               <span className="block text-3xl font-bold">{formatNumber(card.value, lang)}</span>

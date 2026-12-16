@@ -10,9 +10,11 @@ import {
   addLessonAction,
   addModuleAction,
   deleteCourseAction,
+  deleteModuleAction,
   publishCourseAction,
   reorderLessonsAction,
   reorderModulesAction,
+  renameModuleAction,
   unpublishCourseAction,
   updateCourseAction,
 } from "@/server/admin/actions";
@@ -45,6 +47,9 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
             <strong>{published ? t("course.status.published") : t("course.status.draft")}</strong>
           </p>
         </div>
+        <Link href={`/admin/courses/${encodeURIComponent(course.id)}/live`} className="inline-block text-sm font-medium text-indigo-700 underline">
+          {t("admin.live.link")}
+        </Link>
         <ActionButton
           // Remount per status so the confirmation state never carries over to the other action.
           key={course.status}
@@ -87,7 +92,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
           {course.modules.map((mod, mi) => {
             const lessonIds = mod.lessons.map((l) => l.id);
             return (
-              <li key={mod.id} className="space-y-4 rounded-lg border border-slate-200 p-4">
+              <li key={mod.id} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold">
                     {formatNumber(mi + 1, lang)}. {mod.title}
@@ -116,6 +121,14 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
                             </span>
                           ) : null}
                         </span>
+                        <Link
+                          href={`/admin/courses/${encodeURIComponent(course.id)}/lessons/${encodeURIComponent(lesson.id)}`}
+                          className="text-sm font-medium text-indigo-700 underline"
+                        >
+                          {t("admin.lessons.manage")}
+                          {lesson.hasVideo ? ` · ${t("admin.lessons.hasVideo")}` : ""}
+                          {lesson.hasQuiz ? ` · ${t("admin.lessons.hasQuiz")}` : ""}
+                        </Link>
                         <ReorderButtons
                           ids={lessonIds}
                           index={li}
@@ -129,7 +142,31 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
                     ))}
                   </ol>
                 )}
-                <details className="rounded border border-slate-200 p-3">
+                <details className="rounded-lg border border-slate-200 p-3">
+                  <summary className="cursor-pointer text-sm font-medium">{t("admin.module.edit")}</summary>
+                  <div className="mt-3 space-y-4">
+                    <AdminForm
+                      action={renameModuleAction.bind(null, mod.id)}
+                      submitLabel={t("admin.module.renameSubmit")}
+                      pendingLabel={t("admin.working")}
+                      errors={errors}
+                      successMessage={t("admin.saved")}
+                    >
+                      <AdminField id={`module-rename-${mod.id}`} name="title" label={t("admin.modules.fieldTitle")} required maxLength={200} defaultValue={mod.title} />
+                    </AdminForm>
+                    <ActionButton
+                      action={deleteModuleAction.bind(null, mod.id)}
+                      label={t("admin.module.delete")}
+                      pendingLabel={t("admin.working")}
+                      variant="danger"
+                      confirmText={t("admin.module.confirmDelete")}
+                      confirmLabel={t("admin.course.deleteConfirm")}
+                      cancelLabel={t("common.cancel")}
+                      errors={errors}
+                    />
+                  </div>
+                </details>
+                <details className="rounded-lg border border-slate-200 p-3">
                   <summary className="cursor-pointer text-sm font-medium">
                     {t("admin.lessons.addTitle")}: {mod.title}
                   </summary>
@@ -152,7 +189,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
           })}
         </ol>
 
-        <div className="max-w-xl space-y-3 rounded-lg border border-slate-200 p-4">
+        <div className="max-w-xl space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h3 className="font-semibold">{t("admin.modules.addTitle")}</h3>
           <AdminForm
             action={addModuleAction.bind(null, course.id)}

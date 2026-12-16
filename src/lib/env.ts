@@ -8,6 +8,10 @@ const schema = z
     SMTP_URL: z.string().min(1).optional(),
     MAIL_FROM: z.string().min(1),
     NODE_ENV: z.string().default("development"),
+    // Where lesson videos live (originals while uploading, encrypted HLS afterwards).
+    VIDEO_DIR: z.string().min(1).optional(),
+    FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
+    FFPROBE_PATH: z.string().min(1).default("ffprobe"),
     // Only the exact string "1" enables the opt-in.
     ALLOW_CONSOLE_MAIL: z
       .string()
@@ -41,5 +45,8 @@ export const env: Env = schema.parse({
   SMTP_URL: process.env.SMTP_URL || undefined,
   MAIL_FROM: process.env.MAIL_FROM,
   NODE_ENV: process.env.NODE_ENV,
+  VIDEO_DIR: process.env.VIDEO_DIR || undefined,
+  FFMPEG_PATH: process.env.FFMPEG_PATH || undefined,
+  FFPROBE_PATH: process.env.FFPROBE_PATH || undefined,
   ALLOW_CONSOLE_MAIL: process.env.ALLOW_CONSOLE_MAIL || undefined,
 });

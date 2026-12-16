@@ -70,6 +70,13 @@ FROM base AS runner
 ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000
+# ffmpeg turns uploaded lesson videos into encrypted HLS (run in-process by the web server's
+# transcoder loop, one video at a time). /data/videos is the volume the compose file mounts: the
+# directory is created here and owned by the app user so a fresh named volume inherits that.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data/videos && chown node:node /data/videos
 # The server only needs `node`; npm, npx and corepack (and the packages bundled with them, which
 # scanners flag) have no use at run time.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack

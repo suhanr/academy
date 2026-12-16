@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
-import { getLang } from "@/lib/i18n";
+import { getLang, getT } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,9 +12,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const lang = await getLang();
   return (
     <html lang={lang}>
-      <body className="min-h-screen bg-white text-slate-900 antialiased">
+      <body className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900 antialiased">
         <SiteHeader />
-        {children}
+        <div className="flex-1">{children}</div>
+        <footer className="border-t border-slate-200 bg-white py-6 text-center text-sm text-slate-600">
+          © {new Date().getFullYear()} {getT(lang)("brand.name")}
+        </footer>
       </body>
     </html>
   );

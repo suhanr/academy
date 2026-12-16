@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { MessageKey } from "@/lib/i18n/en";
 import type { CourseErrorCode } from "@/server/courses/errors";
 import { CourseError } from "@/server/courses/errors";
+import { LearnError, type LearnErrorCode } from "@/server/learning/errors";
 import type { OrderErrorCode } from "@/server/payments/errors";
 import { OrderError } from "@/server/payments/errors";
 
@@ -21,6 +22,17 @@ const ORDER_KEYS: Record<OrderErrorCode, MessageKey> = {
   ALREADY_PAID: "admin.error.alreadyPaid",
 };
 
+const LEARN_KEYS: Record<LearnErrorCode, MessageKey> = {
+  NOT_FOUND: "admin.error.notFound",
+  FORBIDDEN: "admin.error.notFound",
+  INVALID_INPUT: "admin.error.invalidInput",
+  VIDEO_STATE: "admin.error.videoState",
+  QUIZ_NOT_PASSED: "error.generic",
+  SESSION_FULL: "error.generic",
+  ALREADY_BOOKED: "error.generic",
+  SESSION_CLOSED: "error.generic",
+};
+
 /** Prisma P2028: transaction timed out / could not start under contention. Worth retrying. */
 function isTransactionBusy(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2028";
@@ -30,16 +42,17 @@ function isTransactionBusy(e: unknown): boolean {
 export function adminErrorKey(e: unknown): MessageKey {
   if (e instanceof CourseError) return COURSE_KEYS[e.code];
   if (e instanceof OrderError) return ORDER_KEYS[e.code];
+  if (e instanceof LearnError) return LEARN_KEYS[e.code];
   if (isTransactionBusy(e)) return "error.busy";
   return "error.generic";
 }
 
 /** True for errors that are an expected, already-translated outcome (nothing to log). */
 export function isExpectedAdminError(e: unknown): boolean {
-  return e instanceof CourseError || e instanceof OrderError;
+  return e instanceof CourseError || e instanceof OrderError || e instanceof LearnError;
 }
 
 /** Every key an admin form or button can show, so server pages can pass translations to client components. */
 export const ADMIN_ERROR_KEYS: readonly MessageKey[] = [
-  ...new Set<MessageKey>([...Object.values(COURSE_KEYS), ...Object.values(ORDER_KEYS), "error.busy", "error.generic"]),
+  ...new Set<MessageKey>([...Object.values(COURSE_KEYS), ...Object.values(ORDER_KEYS), ...Object.values(LEARN_KEYS), "admin.error.quizFormat", "error.busy", "error.generic"]),
 ];

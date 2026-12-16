@@ -58,19 +58,35 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
     markOrderPaidAction: [fx.orderId],
     cancelOrderAction: [fx.orderId],
     enrollManuallyAction: [fd({ email: fx.targetEmail, courseId: fx.draftCourseId })],
+    saveQuizAction: [fx.lessonIds[0], fd({ passPercent: "60", questions: "Q?\n* a\n- b" })],
+    deleteQuizAction: [fx.lessonIds[0]],
+    deleteVideoAction: [fx.lessonIds[0]],
+    retryVideoAction: [fx.lessonIds[0]],
+    createLiveSessionAction: [
+      fx.draftCourseId,
+      fd({ title: "Sneaky", startsAt: "2099-01-01T10:00", durationMin: "60", capacity: "10", meetingUrl: "https://meet.example.com/x" }),
+    ],
+    cancelLiveSessionAction: [fx.lessonIds[0]],
+    updateLessonAction: [fx.lessonIds[0], fd({ title: "Hijacked lesson" })],
+    deleteLessonAction: [fx.lessonIds[0]],
+    renameModuleAction: [fx.moduleId, fd({ title: "Hijacked module" })],
+    deleteModuleAction: [fx.moduleId],
   };
 }
 
 async function snapshot() {
-  const [courses, modules, lessons, orders, enrollments, auditLogs] = await Promise.all([
+  const [courses, modules, lessons, orders, enrollments, auditLogs, quizzes, videos, liveSessions] = await Promise.all([
     db.course.findMany({ orderBy: { id: "asc" } }),
     db.module.findMany({ orderBy: { id: "asc" } }),
     db.lesson.findMany({ orderBy: { id: "asc" } }),
     db.order.findMany({ orderBy: { id: "asc" } }),
     db.enrollment.findMany({ orderBy: { id: "asc" } }),
     db.auditLog.findMany({ orderBy: { id: "asc" } }),
+    db.quiz.findMany({ orderBy: { id: "asc" } }),
+    db.video.findMany({ orderBy: { id: "asc" } }),
+    db.liveSession.findMany({ orderBy: { id: "asc" } }),
   ]);
-  return { courses, modules, lessons, orders, enrollments, auditLogs };
+  return { courses, modules, lessons, orders, enrollments, auditLogs, quizzes, videos, liveSessions };
 }
 
 let admin: { id: string };

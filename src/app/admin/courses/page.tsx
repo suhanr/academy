@@ -14,7 +14,7 @@ export default async function AdminCoursesPage() {
     <main className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{t("admin.courses.title")}</h1>
-        <Link href="/admin/courses/new" className="rounded bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">
+        <Link href="/admin/courses/new" className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700">
           {t("admin.courses.new")}
         </Link>
       </div>

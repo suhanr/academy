@@ -149,4 +149,12 @@ public_env="$(docker exec "$APP" grep -rlE 'NEXT_PUBLIC_[A-Z0-9_]+' /app/.next/s
 docker exec "$APP" sh -c 'touch /app/write-test' 2>/dev/null && fail "runner root filesystem is writable"
 log "runner is non-root ($uid), read-only, no env files, no build-time values"
 
+# Lesson videos: ffmpeg is installed, and the app user owns the video directory (a fresh named
+# volume mounted there inherits this ownership).
+docker exec "$APP" ffmpeg -version >/dev/null 2>&1 || fail "ffmpeg is missing from the runner"
+docker exec "$APP" ffprobe -version >/dev/null 2>&1 || fail "ffprobe is missing from the runner"
+vol_owner="$(docker exec "$APP" stat -c '%u' /data/videos)"
+[ "$vol_owner" = "$uid" ] || fail "/data/videos is owned by uid $vol_owner, not the app user ($uid)"
+log "ffmpeg present, /data/videos owned by the app user"
+
 echo OK
