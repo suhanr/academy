@@ -6,6 +6,10 @@
 # real file and adds one line. A stub upstream runs inside the nginx container's network
 # namespace on 127.0.0.1:3100, so the production proxy_pass line is exercised as written, and
 # echoes the forwarding headers it received.
+# A stub neighbour site (no default_server, like the existing sites on the host may be) is
+# loaded in the same nginx in every scenario, with our vhost under its install name
+# zz-academy.suhanurrahman.com so it loads after the neighbour; the neighbour must stay the
+# implicit default server for unknown hosts, bare-IP and no-SNI requests on 80 and 443.
 # Prints OK and exits 0 only if every check holds. Cleans up every container, network and
 # temporary file it creates.
 # shellcheck disable=SC2016  # single quotes are intentional: literal nginx $variables
@@ -21,6 +25,11 @@ REALIP="$NGINX_DIR/cloudflare-realip.conf"
 LOCK="$NGINX_DIR/academy-origin-lock.conf"
 DOMAIN="academy.suhanurrahman.com"
 SNIPPETS="/etc/nginx/snippets"
+# File name the bootstrap installs our vhost under in sites-available/sites-enabled. Overridable
+# only to mutation-test the coexistence check (e.g. ACADEMY_VHOST_NAME=academy.suhanurrahman.com
+# loads ours first and must make this test fail).
+ACADEMY_VHOST_NAME="${ACADEMY_VHOST_NAME:-zz-academy.suhanurrahman.com}"
+NEIGHBOUR="neighbour.test"
 
 fail() {
   printf 'FAIL: %s\n' "$*" >&2
@@ -110,6 +119,24 @@ mkdir -p "$WORK/cert" "$WORK/webroot/.well-known/acme-challenge" "$WORK/override
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=$DOMAIN" \
   -keyout "$WORK/cert/privkey.pem" -out "$WORK/cert/fullchain.pem" >/dev/null 2>&1 ||
   fail "openssl could not create the throwaway certificate"
+mkdir -p "$WORK/neighbour"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=$NEIGHBOUR" \
+  -keyout "$WORK/neighbour/privkey.pem" -out "$WORK/neighbour/fullchain.pem" >/dev/null 2>&1 ||
+  fail "openssl could not create the neighbour certificate"
+# A neighbour site as it may exist on the host: no default_server on 80 or 443.
+cat >"$WORK/neighbour/site.conf" <<EOF
+server {
+    listen 80;
+    listen 443 ssl;
+    server_name $NEIGHBOUR;
+    ssl_certificate     /etc/neighbour/fullchain.pem;
+    ssl_certificate_key /etc/neighbour/privkey.pem;
+    location / {
+        return 200 "neighbour-site host=[\$host]\n";
+    }
+}
+EOF
+: >"$WORK/empty.conf"
 echo "challenge-token-$TAG" >"$WORK/webroot/.well-known/acme-challenge/test-token"
 cat >"$WORK/stub.conf" <<'EOF'
 pid /tmp/stub.pid;
@@ -157,8 +184,13 @@ NGINX_IP=""
 start_nginx() {
   stop_nginx
   NGINX="$TAG-nginx-$RANDOM"
+  # conf.d/*.conf loads alphabetically like sites-enabled/*: the image's default.conf is masked,
+  # the neighbour loads first, ours (zz-...) after it.
   docker run -d --name "$NGINX" --network "$NET" -e NGINX_ENTRYPOINT_QUIET_LOGS=1 \
-    -v "$REPO/$1:/etc/nginx/conf.d/default.conf:ro" \
+    -v "$WORK/empty.conf:/etc/nginx/conf.d/default.conf:ro" \
+    -v "$WORK/neighbour/site.conf:/etc/nginx/conf.d/$NEIGHBOUR.conf:ro" \
+    -v "$WORK/neighbour:/etc/neighbour:ro" \
+    -v "$REPO/$1:/etc/nginx/conf.d/$ACADEMY_VHOST_NAME.conf:ro" \
     -v "$2:$SNIPPETS/academy-cloudflare-realip.conf:ro" \
     -v "$3:$SNIPPETS/academy-origin-lock.conf:ro" \
     -v "$REPO/$REALIP:/opt/academy-real/cloudflare-realip.conf:ro" \
@@ -202,6 +234,31 @@ curl_from() {
 }
 # status_of <client> <curl args...>: prints the HTTP status (000 if the connection was closed).
 status_of() { curl_from "$@" -o /dev/null -w '%{http_code}' 2>/dev/null || true; }
+# expect_neighbour <what> <client> <port 80|443>: requests that do not name our site must be
+# answered by the neighbour (the implicit default server), never by our vhost.
+expect_neighbour() {
+  local what="$1" client="$2" port="$3" out scheme=http
+  [ "$port" = 443 ] && scheme=https
+  # Neighbour's own Host / SNI.
+  out="$(docker exec "$client" curl -sS --max-time 5 -k --resolve "$NEIGHBOUR:$port:$NGINX_IP" \
+    "$scheme://$NEIGHBOUR/" 2>&1)" || fail "$what: neighbour request failed on $port: $out"
+  grep -Fq "neighbour-site host=[$NEIGHBOUR]" <<<"$out" || fail "$what: neighbour host on $port: $out"
+  # Unknown Host / SNI.
+  out="$(docker exec "$client" curl -sS --max-time 5 -k --resolve "unknown.example:$port:$NGINX_IP" \
+    "$scheme://unknown.example/" 2>&1)" || fail "$what: unknown-host request not answered on $port: $out"
+  grep -Fq 'neighbour-site host=[unknown.example]' <<<"$out" ||
+    fail "$what: unknown host on $port not served by the neighbour default: $out"
+  # Bare IP (on 443: no SNI at all).
+  out="$(docker exec "$client" curl -sS --max-time 5 -k "$scheme://$NGINX_IP:$port/" 2>&1)" ||
+    fail "$what: bare-IP request not answered on $port: $out"
+  grep -Fq "neighbour-site host=[$NGINX_IP]" <<<"$out" ||
+    fail "$what: bare-IP request on $port not served by the neighbour default: $out"
+  if [ "$port" = 443 ]; then
+    out="$(docker exec "$client" sh -c "openssl s_client -connect $NGINX_IP:443 -noservername </dev/null 2>/dev/null |
+      openssl x509 -noout -subject" 2>&1)" || true
+    grep -Fq "CN=$NEIGHBOUR" <<<"$out" || fail "$what: no-SNI handshake did not present the neighbour cert: $out"
+  fi
+}
 expect_eq() { [ "$2" = "$3" ] || fail "$1: expected [$3], got [$2]"; }
 # expect_closed <what> <client> [curl args...]: GET https://DOMAIN/ must get no HTTP response at
 # all (nginx 444 closes the connection after the TLS handshake). curl reports that as 52 (empty
@@ -220,7 +277,8 @@ expect_closed() {
 step "nginx -t passes for both templates"
 for vhost in "$HTTP_VHOST" "$FULL_VHOST"; do
   out="$(docker run --rm \
-    -v "$REPO/$vhost:/etc/nginx/conf.d/default.conf:ro" \
+    -v "$WORK/empty.conf:/etc/nginx/conf.d/default.conf:ro" \
+    -v "$REPO/$vhost:/etc/nginx/conf.d/$ACADEMY_VHOST_NAME.conf:ro" \
     -v "$REPO/$REALIP:$SNIPPETS/academy-cloudflare-realip.conf:ro" \
     -v "$REPO/$LOCK:$SNIPPETS/academy-origin-lock.conf:ro" \
     -v "$WORK/cert:/etc/letsencrypt/live/$DOMAIN:ro" \
@@ -240,6 +298,7 @@ expect_eq "http vhost GET /login" "$(status_of "$CLIENT_B" "http://$DOMAIN/login
 body="$(curl_from "$CLIENT_B" -f "http://$DOMAIN/.well-known/acme-challenge/test-token")" ||
   fail "http vhost did not serve the challenge file"
 expect_eq "challenge body" "$body" "challenge-token-$TAG"
+expect_neighbour "http-only vhost coexistence" "$CLIENT_B" 80
 
 # ---------------------------------------------------------------------------------------------
 # Full vhost, origin lock disabled by override; client A trusted as a Cloudflare stand-in.
@@ -271,6 +330,9 @@ grep -iq "^location: https://$DOMAIN/courses?x=1"$'\r'"\?$" <<<"$hdrs" || fail "
 body="$(curl_from "$CLIENT_B" -f "http://$DOMAIN/.well-known/acme-challenge/test-token")" ||
   fail "full vhost did not serve the challenge file on port 80"
 expect_eq "challenge body (full vhost)" "$body" "challenge-token-$TAG"
+body="$(curl_from "$CLIENT_B" -f "https://$DOMAIN/.well-known/acme-challenge/test-token")" ||
+  fail "full vhost did not serve the challenge file on 443"
+expect_eq "challenge body (full vhost, 443)" "$body" "challenge-token-$TAG"
 
 step "full vhost: rate limits (forged headers cannot change the identity)"
 # GETs to an auth path are not subject to the POST limit.
@@ -308,6 +370,10 @@ for c in "$CLIENT_A" "$CLIENT_B"; do
   expect_closed "origin lock, production ranges, $c" "$c" -H 'CF-Connecting-IP: 173.245.48.1'
 done
 expect_eq "port 80 is not locked (redirect)" "$(status_of "$CLIENT_B" "http://$DOMAIN/")" 301
+
+step "coexistence: the neighbour stays the default server on 80 and 443 (lock on)"
+expect_neighbour "full vhost coexistence" "$CLIENT_B" 80
+expect_neighbour "full vhost coexistence" "$CLIENT_B" 443
 
 step "origin lock with client A added to the trusted overrides: A passes, B still 444"
 # A plays Cloudflare (trusted by both snippets, as the real edge is). The lock must judge the
