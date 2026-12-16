@@ -386,7 +386,8 @@ dx "$M" grep -qx 'Delegate=cpu cpuset io memory pids' "/etc/systemd/system/user@
   fail "first run: delegation drop-in missing"
 [ "$(dx "$M" passwd -S academy | awk '{print $2}')" = L ] || fail "academy password is not locked"
 [ "$(dx "$M" id -nG academy)" = academy ] || fail "academy is in extra groups: $(dx "$M" id -nG academy)"
-[ "$(dx "$M" getent passwd academy | cut -d: -f6-7)" = "/home/academy:/bin/bash" ] || fail "academy home/shell wrong"
+[ "$(dx "$M" getent passwd academy | cut -d: -f6-7)" = "/home/academy:/bin/sh" ] ||
+  fail "academy home/shell wrong (want /home/academy:/bin/sh): $(dx "$M" getent passwd academy)"
 dx "$M" grep -qE '^academy:[0-9]+:65536$' /etc/subuid || fail "no subuid range for academy"
 dx "$M" grep -qE '^academy:[0-9]+:65536$' /etc/subgid || fail "no subgid range for academy"
 AK="$(dx "$M" cat /home/academy/.ssh/authorized_keys)"
@@ -434,11 +435,12 @@ dx "$M" bash -c 'chmod 600 /t/client/key1; echo "$1" >/t/client/kh' _ "$KH_EXPEC
 [ "$(dx "$M" ssh-keygen -y -f /t/client/key1 | cut -d' ' -f2)" = "$(awk '{print $3}' <<<"$AK")" ] ||
   fail "printed private key does not match the installed public key"
 # sshc <key> [command] (stdin passed through); sets RC and OUT.
+SSH_OPTS=()
 sshc() {
   local key="$1"
   shift
   set +e
-  OUT="$(docker exec -i "$M" ssh -T -i "/t/client/$key" -o BatchMode=yes -o IdentitiesOnly=yes \
+  OUT="$(docker exec -i "$M" ssh -T "${SSH_OPTS[@]}" -i "/t/client/$key" -o BatchMode=yes -o IdentitiesOnly=yes \
     -o UserKnownHostsFile=/t/client/kh -o StrictHostKeyChecking=yes -o ConnectTimeout=5 academy@127.0.0.1 "$@" 2>&1)"
   RC=$?
   set -e
@@ -487,14 +489,52 @@ grep -qx '../evil' <<<"$(tar -tf "$TMP/dotdot.tar" 2>/dev/null)" || fail "fixtur
 grep -q '^/' <<<"$(tar -tf "$TMP/abs.tar" 2>/dev/null)" || fail "fixture: abs.tar does not hold an absolute name"
 printf 'not a tar archive\n' >"$TMP/garbage.tar"
 : >"$TMP/empty.tar"
+# Compressed archives (GNU tar would auto-detect them on a file), more than 50 MiB of members
+# (sparse, so the archive itself is tiny), more than 500 members, and a truncated archive.
+for z in gzip xz bzip2; do "$z" -c "$TMP/good.tar" >"$TMP/$z.tar"; done
+mkdir -p "$TMP/h/sparse" "$TMP/h/many"
+truncate -s 60M "$TMP/h/sparse/big"
+tar -C "$TMP/h/sparse" --sparse -cf "$TMP/oversize.tar" .
+[ "$(stat -c %s "$TMP/oversize.tar")" -lt 1048576 ] || fail "fixture: oversize.tar should be small"
+for i in $(seq 1 501); do : >"$TMP/h/many/f$i"; done
+tar -C "$TMP/h/many" -cf "$TMP/many.tar" .
+head -c 1100 "$TMP/good.tar" >"$TMP/truncated.tar"
 snap "$M" /home /tmp >"$TMP/e0"
-for t in dotdot abs symlink hardlink fifo dotenv nested garbage empty; do
+for t in dotdot abs symlink hardlink fifo dotenv nested garbage empty gzip xz bzip2 oversize many truncated; do
   sshc key1 sync <"$TMP/$t.tar"
   expect_rc 64 "sync with $t.tar"
 done
 snap "$M" /home /tmp >"$TMP/e1"
 same_snap "refused sync archives" "$TMP/e0" "$TMP/e1"
 [ -z "$(dx "$M" find / -xdev -name evil -newer /t/setup.sh 2>/dev/null)" ] || fail "a refused sync wrote a file named evil"
+
+# A symlink inside ~/app must not let sync write through it (app/lnk -> ~/.ssh, member lnk/sub/f).
+dx "$M" runuser -u academy -- ln -s /home/academy/.ssh /home/academy/app/lnk
+mkdir -p "$TMP/h/via/lnk/sub" "$TMP/h/via2/lnk"
+echo pwned >"$TMP/h/via/lnk/sub/f"
+echo pwned >"$TMP/h/via2/lnk/authorized_keys"
+tar -C "$TMP/h/via" -cf "$TMP/via.tar" .
+tar -C "$TMP/h/via2" -cf "$TMP/via2.tar" .
+snap "$M" /home/academy/.ssh >"$TMP/k0"
+for t in via via2; do
+  sshc key1 sync <"$TMP/$t.tar"
+  expect_rc 64 "sync through a symlinked ~/app/lnk ($t.tar)"
+done
+snap "$M" /home/academy/.ssh >"$TMP/k1"
+same_snap "sync through a symlink" "$TMP/k0" "$TMP/k1"
+dx "$M" rm /home/academy/app/lnk
+
+# A directory member with mode 000 is normalised (no stuck work dir); nothing is left behind.
+mkdir -p "$TMP/h/m0/locked"
+echo x >"$TMP/h/m0/locked/f"
+chmod 000 "$TMP/h/m0/locked"
+tar -C "$TMP/h/m0" -cf "$TMP/mode000.tar" .
+chmod 700 "$TMP/h/m0/locked"
+sshc key1 sync <"$TMP/mode000.tar"
+expect_rc 0 "sync with a mode-000 directory member"
+[ "$(dx "$M" stat -c %a /home/academy/app/locked)" = 700 ] || fail "mode-000 dir member not normalised"
+dx "$M" rm -rf /home/academy/app/locked
+[ -z "$(dx "$M" find /home/academy/app -maxdepth 1 -name '.sync.*')" ] || fail "sync left a work dir behind"
 
 # Hostile commands: refused with 64, nothing runs.
 hostile=(
@@ -518,6 +558,38 @@ expect_rc 64 "login without a command"
 snap "$M" /home /tmp >"$TMP/c1"
 same_snap "hostile commands" "$TMP/c0" "$TMP/c1"
 dx "$M" test ! -e /home/academy/stub.log || fail "a hostile command reached a stub script"
+
+# The login shell is /bin/sh, so rc files in academy's home never run before the forced command.
+dx "$M" runuser -u academy -- bash -c 'for f in .bashrc .profile .bash_profile .shrc; do
+  echo "touch /home/academy/rc-ran-$f" >"/home/academy/$f"; done'
+sshc key1 'id' </dev/null
+expect_rc 64 "refused command with planted rc files"
+[ -z "$(dx "$M" bash -c 'ls /home/academy/rc-ran-* 2>/dev/null || true')" ] || fail "an rc file ran before the forced command"
+dx "$M" rm -f /home/academy/.bashrc /home/academy/.profile /home/academy/.bash_profile /home/academy/.shrc
+
+# -t (pty), -A (agent forwarding) and -N -L (port forwarding) give no shell and no forward.
+# With -tt the refused pty makes the client give up (255) or the command is refused (64).
+SSH_OPTS=(-tt)
+sshc key1 'bash -i' </dev/null
+[ "$RC" = 64 ] || [ "$RC" = 255 ] || { show; fail "ssh -tt bash -i: exit $RC"; }
+expect_no_out "ssh -tt bash -i" "uid="
+SSH_OPTS=(-tt)
+sshc key1 'id' </dev/null
+[ "$RC" = 64 ] || [ "$RC" = 255 ] || { show; fail "ssh -tt id: exit $RC"; }
+expect_no_out "ssh -tt id" "uid="
+SSH_OPTS=(-A)
+sshc key1 'id' </dev/null
+expect_rc 64 "ssh -A id"
+expect_no_out "ssh -A id" "uid="
+SSH_OPTS=()
+dx -d "$M" ssh -N -L 127.0.0.1:9999:127.0.0.1:22 -i /t/client/key1 -o BatchMode=yes -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile=/t/client/kh -o StrictHostKeyChecking=yes academy@127.0.0.1
+for _ in $(seq 1 50); do [ -z "$(dx "$M" ss -H -ltn 'sport = :9999')" ] || break; sleep 0.1; done
+[ -n "$(dx "$M" ss -H -ltn 'sport = :9999')" ] || fail "ssh -N -L did not start its local listener"
+banner="$(dx "$M" timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/9999 && head -c 7 <&3' 2>/dev/null || true)"
+[ "$banner" != "SSH-2.0" ] || fail "port forwarding through the deploy key works (got sshd's banner)"
+dx "$M" bash -c 'for p in /proc/[0-9]*; do [ "$(cat "$p/comm" 2>/dev/null)" != ssh ] || kill "${p#/proc/}"; done'
+dx "$M" test ! -e /home/academy/stub.log || fail "a -t/-A/-L attempt reached a stub script"
 set +e
 dx "$M" env SSH_ORIGINAL_COMMAND='ops status' /usr/local/lib/academy/entry.sh >/dev/null 2>&1
 rc=$?
@@ -578,6 +650,9 @@ dx "$M" runuser -u academy -- bash -c 'echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAA
   >>/home/academy/.ssh/authorized_keys'
 boot "$M" --host 127.0.0.1 --rotate-key
 expect_rc 0 "rotate"
+expect_out "rotate" "holds key lines this script did not add"
+expect_out "rotate" "owner-laptop"
+expect_out "rotate" "rotating it is NOT enough"
 printf '%s\n' "$OUT" | sed -n '/^-----BEGIN OPENSSH PRIVATE KEY-----$/,/^-----END OPENSSH PRIVATE KEY-----$/p' >"$TMP/key2"
 grep -q 'END OPENSSH PRIVATE KEY' "$TMP/key2" || fail "rotate: no new private key printed"
 AK2="$(dx "$M" cat /home/academy/.ssh/authorized_keys)"
@@ -593,6 +668,17 @@ sshc key1 "ops status" </dev/null
 expect_rc 255 "old key after rotation"
 sshc key2 "ops status" </dev/null
 expect_rc 0 "new key after rotation"
+
+step "authorized_keys swapped for a symlink to /etc/shadow: refused, shadow content copied nowhere"
+dx "$M" bash -c 'useradd shadowmark && usermod -p SHADOWMARK9f3c2 shadowmark'
+dx "$M" runuser -u academy -- bash -c 'cd /home/academy/.ssh && mv authorized_keys ak.saved && ln -s /etc/shadow authorized_keys'
+boot "$M" --host 127.0.0.1 --rotate-key
+expect_fail "symlinked authorized_keys"
+expect_out "symlinked authorized_keys" "is a symlink"
+[ -z "$(dx "$M" bash -c 'grep -rlsF SHADOWMARK9f3c2 /home /tmp /root /var/tmp /usr/local /t 2>/dev/null || true')" ] ||
+  fail "shadow content was copied somewhere"
+[ "$(dx "$M" readlink /home/academy/.ssh/authorized_keys)" = /etc/shadow ] || fail "the planted symlink was modified"
+dx "$M" runuser -u academy -- bash -c 'cd /home/academy/.ssh && rm authorized_keys && mv ak.saved authorized_keys'
 
 # ---------------------------------------------------------------------------------------------
 step "nginx -t already failing: abort before touching anything"
@@ -635,6 +721,7 @@ snap "$D" /etc/nginx /var/www >"$TMP/d0"
 boot "$D"
 expect_fail "step 7 failure"
 expect_out "step 7 failure" "nginx -t failed with the academy files in place"
+expect_out "step 7 failure" "delete --cert-name academy.suhanurrahman.com"
 snap "$D" /etc/nginx /var/www >"$TMP/d1"
 same_snap "step 7 failure" "$TMP/d0" "$TMP/d1"
 nginx_ok "$D" "step 7 failure"

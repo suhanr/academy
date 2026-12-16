@@ -7,7 +7,9 @@
 #      own paths exists with content this script did not write, root's Docker is not docker-ce
 #      from Docker's apt repository, the rootless packages would upgrade or remove anything, or our
 #      vhost would become the implicit default server on a port a neighbour site listens on.
-#   2. user `academy`: own group, no extra groups, home /home/academy (mode 700), password locked.
+#   2. user `academy`: own group, no extra groups, home /home/academy (mode 700), password locked,
+#      login shell /bin/sh (no rc files run before the forced command; debug with
+#      `su -s /bin/bash - academy`).
 #   3. rootless Docker prerequisites: uidmap, dbus-user-session and docker-ce-rootless-extras at
 #      root's docker-ce version (new packages only), subuid/subgid ranges, cgroup v2 delegation
 #      for academy's own systemd instance, `loginctl enable-linger academy`. Root's Docker is
@@ -89,6 +91,7 @@ ROTATE_KEY=0
 WORK_DIR=""
 KEY_FILE=""
 KEY_PRINTED=0
+KEY_INSTALLED=0
 ROLLBACK_ARMED=0
 NGINX_RELOADED=0
 TRACK_PATHS=()
@@ -378,14 +381,17 @@ _block_entry() {
 # so sshd runs this file for every login with that key, whatever the client asked for: the key can
 # never open a shell, a pty or a forwarding. The client's request arrives in SSH_ORIGINAL_COMMAND
 # and must be exactly one of (single spaces between words):
-#   sync                 a tar of the repo's deploy/ tree on stdin (`tar -C deploy -c .`), extracted
-#                        flat into ~/app; .env, .current-image and .previous-image are never touched
+#   sync                 a plain (uncompressed) tar of the CONTENTS of the repo's deploy/ directory on
+#                        stdin, made with `tar -C deploy -c .`, extracted flat into ~/app (so
+#                        deploy/lib.sh becomes ~/app/lib.sh); never deletes, and .env, .current-image
+#                        and .previous-image are never touched
 #   deploy <image-ref>   ghcr.io/suhanr/academy:<7-40 lowercase hex>  -> ~/app/remote-deploy.sh <ref>
 #   ops <action> [arg]   action [a-z][a-z0-9-]{0,31}; arg [A-Za-z0-9][A-Za-z0-9._@:-]{0,127} without ".."
 #                        -> ~/app/ops.sh <action> [arg]  (ops.sh holds the action allow-list)
 #   provision            env lines on stdin -> ~/app/provision.sh
 # Anything else exits 64. Every word is matched by a whole-string regex and passed as its own argv
-# entry with exec; nothing from the client is ever evaluated by a shell.
+# entry with exec; nothing from the client is ever evaluated by a shell. The scripts always run
+# under /bin/bash explicitly (academy's login shell is /bin/sh, which sshd uses only to start us).
 # The source of truth is deploy/entry.sh in the repo; bootstrap-root.sh embeds an identical copy
 # (deploy/test-bootstrap.sh diffs the two). Changing it needs a re-run of the bootstrap as root.
 set -euo pipefail
@@ -397,6 +403,8 @@ readonly APP_DIR=/home/academy/app
 readonly EX_USAGE=64
 readonly MAX_TAR_BYTES=$((20 * 1024 * 1024))
 readonly MAX_MEMBERS=500
+readonly MAX_EXTRACTED_BYTES=$((50 * 1024 * 1024))
+WORK=""
 
 refuse() {
   printf 'refused: %s\n' "$1" >&2
@@ -413,7 +421,7 @@ run_script() {
     printf '%s is not installed in %s (run sync first)\n' "$name" "$APP_DIR" >&2
     exit 69
   fi
-  exec env -i HOME=/home/academy USER=academy LOGNAME=academy SHELL=/bin/bash \
+  exec env -i HOME=/home/academy USER=academy LOGNAME=academy SHELL=/bin/sh \
     PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 /bin/bash "$script" "$@"
 }
 
@@ -426,28 +434,64 @@ valid_member() {
   [[ $name =~ ^([A-Za-z0-9_][A-Za-z0-9._-]{0,99})(/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,3}$ ]]
 }
 
+# Removes the work dir even if the archive created directories without permissions (mode 000).
+cleanup_work() {
+  [[ -n ${WORK:-} && -d $WORK ]] || return 0
+  chmod -R u+rwX -- "$WORK" 2>/dev/null || true
+  rm -rf -- "$WORK"
+}
+
+# True if destination $1 (an absolute path under APP_DIR) is safe to create or replace: it resolves
+# under APP_DIR and no existing component between APP_DIR and it is a symlink.
+safe_dest() {
+  local dest="$1" p
+  case "$(realpath -m -- "$dest")" in
+    "$APP_DIR"/*) ;;
+    *) return 1 ;;
+  esac
+  p="$dest"
+  while [[ $p != "$APP_DIR" ]]; do
+    [[ ! -L $p ]] || return 1
+    p="$(dirname -- "$p")"
+  done
+  [[ ! -L $APP_DIR ]]
+}
+
+# The sync contract (ruling R-E): the workflow sends `tar -C deploy -c .`, i.e. the CONTENTS of the
+# repo's deploy/ directory, and they land flat in ~/app (~/app/docker-compose.yml, ~/app/lib.sh,
+# ~/app/nginx/...). An archive made with `tar c deploy` would land in ~/app/deploy/ instead and the
+# scripts would not be found; that is a workflow bug, not something this command guesses around.
+# Only a plain, uncompressed tar is accepted.
 do_sync() {
   [[ ! -L $APP_DIR ]] || refuse "$APP_DIR is a symlink"
   mkdir -p -- "$APP_DIR"
-  local work
-  work="$(mktemp -d "$APP_DIR/.sync.XXXXXXXX")"
-  # shellcheck disable=SC2064  # expand $work now: it is fixed for this process
-  trap "rm -rf -- '$work'" EXIT
+  WORK="$(mktemp -d "$APP_DIR/.sync.XXXXXXXX")"
+  trap cleanup_work EXIT
+  local work="$WORK"
 
   head -c "$((MAX_TAR_BYTES + 1))" >"$work/in.tar"
   local size
   size="$(stat -c %s -- "$work/in.tar")"
   ((size > 0)) || refuse "sync: empty archive on stdin"
   ((size <= MAX_TAR_BYTES)) || refuse "sync: archive larger than $MAX_TAR_BYTES bytes"
+  # POSIX/GNU tar headers carry "ustar" at offset 257; compressed archives do not. The archive is
+  # also only ever fed to tar through a pipe, where GNU tar never auto-decompresses.
+  [[ $(tail -c +258 -- "$work/in.tar" | head -c 5) == ustar ]] ||
+    refuse "sync: not a plain uncompressed tar archive"
 
-  local names types
-  names="$(tar --quoting-style=escape -tf "$work/in.tar" 2>/dev/null)" || refuse "sync: not a valid tar archive"
-  types="$(tar --quoting-style=escape -tvf "$work/in.tar" 2>/dev/null | cut -c1)" || refuse "sync: not a valid tar archive"
+  local names listing types total
+  names="$(cat -- "$work/in.tar" | tar --quoting-style=escape -tf - 2>/dev/null)" ||
+    refuse "sync: not a valid tar archive"
+  listing="$(cat -- "$work/in.tar" | tar --quoting-style=escape -tvf - 2>/dev/null)" ||
+    refuse "sync: not a valid tar archive"
   [[ -n $names ]] || refuse "sync: archive has no members"
   local count
   count="$(grep -c '' <<<"$names")"
   ((count <= MAX_MEMBERS)) || refuse "sync: more than $MAX_MEMBERS members"
+  types="$(cut -c1 <<<"$listing")"
   [[ $(grep -c '' <<<"$types") -eq $count ]] || refuse "sync: could not list member types"
+  total="$(awk '$3 ~ /^[0-9]+$/ { t += $3 } END { printf "%.0f", t }' <<<"$listing")"
+  ((total <= MAX_EXTRACTED_BYTES)) || refuse "sync: members add up to more than $MAX_EXTRACTED_BYTES bytes"
 
   local name type
   while IFS= read -r name; do
@@ -461,34 +505,35 @@ do_sync() {
 
   # Extract into the private work dir first, then check what actually landed there.
   mkdir -- "$work/x"
-  tar -xf "$work/in.tar" -C "$work/x" --no-same-owner --no-same-permissions 2>/dev/null ||
+  cat -- "$work/in.tar" | tar -xf - -C "$work/x" --no-same-owner --no-same-permissions 2>/dev/null ||
     refuse "sync: extraction failed"
-  [[ -z $(find "$work/x" ! -type f ! -type d -print -quit) ]] || refuse "sync: archive produced a non-regular file"
-  [[ -z $(find "$work/x" -type f -links +1 -print -quit) ]] || refuse "sync: archive produced a hard link"
+  # Archive modes are not trusted: everything we keep is owner read/write (dirs also searchable).
+  chmod -R u+rwX -- "$work/x" 2>/dev/null || refuse "sync: could not normalise permissions"
+  local odd
+  odd="$(find "$work/x" \( ! -type f ! -type d \) -o \( -type f -links +1 \) 2>/dev/null)" ||
+    refuse "sync: could not inspect the extracted files"
+  [[ -z $odd ]] || refuse "sync: archive produced a link or special file"
 
   # Validate every destination before replacing anything.
-  local rel dest parent files=()
-  while IFS= read -r -d '' rel; do
+  local rel dest relfiles
+  relfiles="$(cd "$work/x" && find . -type f -print)" || refuse "sync: could not list the extracted files"
+  local files=()
+  while IFS= read -r rel; do
+    [[ -n $rel ]] || continue
     rel="${rel#./}"
     dest="$APP_DIR/$rel"
-    parent="$(dirname -- "$dest")"
-    if [[ -e $parent || -L $parent ]]; then
-      [[ -d $parent && ! -L $parent ]] || refuse "sync: $parent is not a plain directory"
-      case "$(realpath -e -- "$parent")/" in
-        "$APP_DIR"/*) ;;
-        *) refuse "sync: $parent resolves outside $APP_DIR" ;;
-      esac
-    fi
+    safe_dest "$dest" || refuse "sync: destination $dest is outside $APP_DIR or behind a symlink"
     if [[ -e $dest || -L $dest ]]; then
       [[ -f $dest && ! -L $dest ]] || refuse "sync: $dest exists and is not a regular file"
     fi
     files+=("$rel")
-  done < <(cd "$work/x" && find . -type f -print0)
+  done <<<"$relfiles"
 
   for rel in "${files[@]}"; do
     dest="$APP_DIR/$rel"
     mkdir -p -- "$(dirname -- "$dest")"
-    mv -f -- "$work/x/$rel" "$dest"
+    safe_dest "$dest" || refuse "sync: destination $dest changed while syncing"
+    mv -f -T -- "$work/x/$rel" "$dest"
   done
   printf 'sync: %d file(s) installed in %s\n' "${#files[@]}" "$APP_DIR"
 }
@@ -608,9 +653,11 @@ on_exit() {
     warn "a step failed after nginx changes began; restoring every nginx path this run touched"
     rollback
   fi
-  if [[ -n $KEY_FILE && -f $KEY_FILE ]] && ((KEY_PRINTED == 0)); then
-    warn "the new deploy key is already installed for academy, so here is its private half:"
+  if ((KEY_INSTALLED && KEY_PRINTED == 0)); then
+    warn "the new deploy key was installed in academy's authorized_keys before the failure; its private half:"
     print_private_key
+  elif [[ -n $KEY_FILE && -f $KEY_FILE ]] && ((KEY_PRINTED == 0)); then
+    warn "a new deploy key was generated but NOT installed; it is discarded (re-run to get one)"
   fi
   if [[ -n $WORK_DIR && -d $WORK_DIR ]]; then
     find "$WORK_DIR" -type f -exec shred -u -- {} + 2>/dev/null
@@ -960,13 +1007,17 @@ step_user() {
   if user_exists; then
     log "user $ACADEMY_USER exists (uid $(id -u "$ACADEMY_USER"))"
   else
-    act "create user $ACADEMY_USER (home $ACADEMY_HOME, bash, own group, no other groups)" \
-      useradd --create-home --home-dir "$ACADEMY_HOME" --shell /bin/bash --user-group "$ACADEMY_USER"
+    act "create user $ACADEMY_USER (home $ACADEMY_HOME, shell /bin/sh, own group, no other groups)" \
+      useradd --create-home --home-dir "$ACADEMY_HOME" --shell /bin/sh --user-group "$ACADEMY_USER"
   fi
   if ((DRY_RUN)) && ! user_exists; then
     log "[dry-run] would: lock its password, set $ACADEMY_HOME to mode 700, create ~/.ssh and ~/app (mode 700)"
     return 0
   fi
+  # /bin/sh (dash) reads no rc file for `sh -c`, so nothing in academy's home can run before the
+  # forced command (bash would source ~/.bashrc for sshd). Debug login: su -s /bin/bash - academy
+  [[ $(getent passwd "$ACADEMY_USER" | cut -d: -f7) == /bin/sh ]] ||
+    act "set the login shell of $ACADEMY_USER to /bin/sh" usermod --shell /bin/sh "$ACADEMY_USER"
   [[ $(passwd -S "$ACADEMY_USER" | awk '{ print $2 }') == L ]] ||
     act "lock the password of $ACADEMY_USER (key-only login)" passwd -l "$ACADEMY_USER"
   [[ $(stat -c %a "$ACADEMY_HOME") == 700 ]] || act "set $ACADEMY_HOME to mode 700" chmod 700 "$ACADEMY_HOME"
@@ -1088,14 +1139,30 @@ step_dispatcher_and_key() {
     act "install $ENTRY (root-owned, mode 755, not writable by $ACADEMY_USER)" write_block entry "$ENTRY" 755
   fi
 
-  local ak="$ACADEMY_HOME/.ssh/authorized_keys" have=0
-  if [[ -f $ak ]]; then
-    have="$(grep -cE " ${KEY_COMMENT}\$" "$ak" || true)"
+  local sshdir="$ACADEMY_HOME/.ssh"
+  local ak="$sshdir/authorized_keys" have=0 current=""
+  # authorized_keys belongs to academy: root never opens it. It is read and replaced as academy,
+  # so a symlink planted there can only ever reach what academy itself may read or write.
+  [[ ! -L $sshdir && ! -L $ak ]] || die "$sshdir or $ak is a symlink; refusing to touch it"
+  if as_academy test -e "$ak"; then
+    current="$(as_academy cat -- "$ak")" || die "cannot read $ak as $ACADEMY_USER"
+    have="$(grep -cE " ${KEY_COMMENT}\$" <<<"$current" || true)"
   fi
   if ((have > 0 && ROTATE_KEY == 0)); then
-    log "a deploy key (comment $KEY_COMMENT) is already installed; not generating or printing a new one" \
+    log "a deploy key (comment $KEY_COMMENT) is already in $ak; not generating or printing a new one" \
       "(run with --rotate-key to replace it)"
     return 0
+  fi
+  if ((ROTATE_KEY)); then
+    local others
+    others="$(grep -vE " ${KEY_COMMENT}\$" <<<"$current" | grep -vE '^[[:space:]]*(#|$)' || true)"
+    if [[ -n $others ]]; then
+      warn "$ak holds key lines this script did not add (they are kept). Check that you know every one:"
+      printf '    %s\n' "$others" | cut -c1-160 >&2
+    fi
+    warn "if the old deploy key may have been stolen, rotating it is NOT enough: whoever used it could have" \
+      "changed files academy owns (~/.ssh/authorized_keys, ~/.profile, ~/app scripts). Inspect them, or" \
+      "delete the academy user and its home and re-run this bootstrap."
   fi
   if ((DRY_RUN)); then
     log "[dry-run] would: generate an ed25519 deploy key, add it to $ak as" \
@@ -1106,12 +1173,21 @@ step_dispatcher_and_key() {
   ssh-keygen -q -t ed25519 -N '' -C "$KEY_COMMENT" -f "$KEY_FILE" </dev/null >/dev/null
   local line
   line="command=\"$ENTRY\",restrict $(cat -- "$KEY_FILE.pub")"
+  # New content is built in root's private work dir, then written by academy to a fresh temp file
+  # in ~/.ssh (mktemp: O_EXCL, never follows a symlink) and renamed over authorized_keys.
   {
-    if [[ -f $ak ]]; then grep -vE " ${KEY_COMMENT}\$" "$ak" || true; fi
+    if [[ -n $current ]]; then grep -vE " ${KEY_COMMENT}\$" <<<"$current" || true; fi
     printf '%s\n' "$line"
-  } | as_academy tee -- "$ak.academy-new" >/dev/null
-  as_academy chmod 600 -- "$ak.academy-new"
-  as_academy mv -f -T -- "$ak.academy-new" "$ak"
+  } >"$WORK_DIR/authorized_keys.new"
+  [[ ! -L $sshdir && ! -L $ak ]] || die "$sshdir or $ak became a symlink; refusing to touch it"
+  local tmp
+  tmp="$(as_academy mktemp "$sshdir/.authorized_keys.XXXXXXXX")" || die "cannot create a temp file in $sshdir"
+  if ! { as_academy tee -- "$tmp" <"$WORK_DIR/authorized_keys.new" >/dev/null &&
+    as_academy chmod 600 -- "$tmp" && as_academy mv -f -T -- "$tmp" "$ak"; }; then
+    as_academy rm -f -- "$tmp"
+    die "could not write $ak"
+  fi
+  KEY_INSTALLED=1
   if ((have > 0)); then
     log "replaced the old $KEY_COMMENT key in $ak (other keys kept)"
     done_note "rotated the deploy key in $ak"
@@ -1134,7 +1210,14 @@ nginx_complete() {
 # nginx -t, then the default-server check for each port given, then a graceful reload.
 nginx_apply() {
   local out p
-  out="$(nginx -t 2>&1)" || die "nginx -t failed with the academy files in place:"$'\n'"$out"
+  if ! out="$(nginx -t 2>&1)"; then
+    local hint=""
+    if [[ " $* " == *" 443 "* ]] && cert_present; then
+      hint=$'\n'"If the certificate in $CERT_DIR is unusable, delete ONLY this name's lineage with"
+      hint+=$'\n'"  $CERTBOT_BIN delete --cert-name $DOMAIN"$'\n'"and re-run this script (other certificates are untouched)."
+    fi
+    die "nginx -t failed with the academy files in place:"$'\n'"$out$hint"
+  fi
   for p in "$@"; do
     if our_block_is_default "$p"; then
       die "with our vhost loaded, it would be the implicit default server on port $p (a neighbour listens there" \
@@ -1247,7 +1330,7 @@ summary() {
     printf '\nGitHub secret SSH_KNOWN_HOSTS (one line, copy it exactly):\n%s %s %s\n' "$SSH_HOST" "$kt" "$kb"
   fi
   printf 'GitHub secret SSH_HOST: %s\n' "$SSH_HOST"
-  if [[ -n $KEY_FILE && -f $KEY_FILE ]]; then
+  if ((KEY_INSTALLED)); then
     print_private_key
   elif ((DRY_RUN == 0)); then
     printf '\nThe deploy key was not changed in this run, so no private key is printed.\n'
