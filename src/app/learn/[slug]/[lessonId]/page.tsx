@@ -41,7 +41,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
     <main className="space-y-6">
       <header className="space-y-2">
         <p className="flex items-center gap-1.5 text-sm text-slate-600">
-          <Link href={`/courses/${encodeURIComponent(course.slug)}`} className="hover:text-indigo-700 hover:underline">
+          <Link href={`/courses/${encodeURIComponent(course.slug)}`} className="hover:text-brand-700 hover:underline">
             {course.title}
           </Link>
           <Icon name="chevronRight" className="h-3.5 w-3.5" />
@@ -140,7 +140,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
           <span />
         )}
         {next ? (
-          <Link href={`${base}/${encodeURIComponent(next.id)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 hover:bg-indigo-700">
+          <Link href={`${base}/${encodeURIComponent(next.id)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white shadow-md shadow-brand-600/25 hover:bg-brand-700">
             {t("learn.next")}
             <Icon name="arrowRight" className="h-4 w-4" />
           </Link>

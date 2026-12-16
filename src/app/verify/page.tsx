@@ -17,7 +17,7 @@ export default async function VerifyIndexPage() {
   return (
     <main className="mx-auto max-w-lg px-4 py-14 sm:px-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
           <Icon name="shield" className="h-6 w-6" />
         </span>
         <h1 className="mt-4 text-2xl font-bold tracking-tight">{t("verify.title")}</h1>
@@ -33,9 +33,9 @@ export default async function VerifyIndexPage() {
             maxLength={40}
             autoComplete="off"
             placeholder="ACD-XXXXX-XXXXX"
-            className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono uppercase focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
+            className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono uppercase focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
           />
-          <button type="submit" className="min-h-11 w-full cursor-pointer rounded-xl bg-indigo-600 font-semibold text-white hover:bg-indigo-700">
+          <button type="submit" className="min-h-11 w-full cursor-pointer rounded-xl bg-brand-600 font-semibold text-white hover:bg-brand-700">
             {t("verify.check")}
           </button>
         </form>

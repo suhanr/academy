@@ -37,7 +37,7 @@ export function LearnActionButton({
 
   const style =
     variant === "primary"
-      ? "bg-indigo-600 text-white hover:bg-indigo-700"
+      ? "bg-brand-600 text-white hover:bg-brand-700"
       : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50";
   return (
     <div className="space-y-2">
@@ -45,7 +45,7 @@ export function LearnActionButton({
         type="button"
         onClick={run}
         disabled={pending}
-        className={`rounded-lg px-4 py-2 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-60 ${style}`}
+        className={`rounded-lg px-4 py-2 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-60 ${style}`}
       >
         {pending ? pendingLabel : label}
       </button>

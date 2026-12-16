@@ -48,7 +48,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
             <strong>{published ? t("course.status.published") : t("course.status.draft")}</strong>
           </p>
         </div>
-        <Link href={`/admin/courses/${encodeURIComponent(course.id)}/live`} className="inline-block text-sm font-medium text-indigo-700 underline">
+        <Link href={`/admin/courses/${encodeURIComponent(course.id)}/live`} className="inline-block text-sm font-medium text-brand-700 underline">
           {t("admin.live.link")}
         </Link>
         <ActionButton
@@ -153,7 +153,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
                         </span>
                         <Link
                           href={`/admin/courses/${encodeURIComponent(course.id)}/lessons/${encodeURIComponent(lesson.id)}`}
-                          className="text-sm font-medium text-indigo-700 underline"
+                          className="text-sm font-medium text-brand-700 underline"
                         >
                           {t("admin.lessons.manage")}
                           {lesson.hasVideo ? ` · ${t("admin.lessons.hasVideo")}` : ""}

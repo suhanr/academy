@@ -34,7 +34,7 @@ export function LearnSidebar({
   return (
     <aside aria-label={labels.contents} className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
-        <Link href={base} className="font-semibold leading-snug hover:text-indigo-700">
+        <Link href={base} className="font-semibold leading-snug hover:text-brand-700">
           {courseTitle}
         </Link>
         <ProgressBar percent={percent} label={courseTitle} className="mt-3" />
@@ -66,11 +66,11 @@ export function LearnSidebar({
                       <Link
                         href={`${base}/${encodeURIComponent(l.id)}`}
                         aria-current={current ? "page" : undefined}
-                        className={`flex items-start gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-indigo-50 ${current ? "bg-indigo-50 font-semibold text-indigo-800" : "text-slate-800"}`}
+                        className={`flex items-start gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-brand-50 ${current ? "bg-brand-50 font-semibold text-brand-800" : "text-slate-800"}`}
                       >
                         <span
                           aria-label={l.completed ? labels.completed : undefined}
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${l.completed ? "border-emerald-500 bg-emerald-500 text-white" : current ? "border-indigo-600 text-indigo-600" : "border-slate-300 text-transparent"}`}
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${l.completed ? "border-emerald-500 bg-emerald-500 text-white" : current ? "border-brand-600 text-brand-600" : "border-slate-300 text-transparent"}`}
                         >
                           {l.completed ? <Icon name="check" className="h-3 w-3" /> : current ? <Icon name="play" className="h-2.5 w-2.5" /> : null}
                         </span>

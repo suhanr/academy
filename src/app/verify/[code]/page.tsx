@@ -53,7 +53,7 @@ export default async function VerifyCodePage({ params }: { params: Promise<{ cod
             {t("verify.invalid")}
           </p>
         )}
-        <Link href="/verify" className="mt-6 inline-block text-sm font-semibold text-indigo-700 hover:underline">
+        <Link href="/verify" className="mt-6 inline-block text-sm font-semibold text-brand-700 hover:underline">
           {t("verify.check")}
         </Link>
       </div>

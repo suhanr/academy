@@ -39,7 +39,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const coursePath = `/courses/${encodeURIComponent(course.slug)}`;
   const total = formatTotalDuration(course.totalDurationSec, lang);
   const buttonClass =
-    "inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-indigo-600 px-5 font-semibold text-white shadow-md shadow-indigo-600/25 transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2";
+    "inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-600 px-5 font-semibold text-white shadow-md shadow-brand-600/25 transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2";
   const facts: Array<{ icon: "target" | "layers" | "clock" | "quiz"; text: string }> = [
     { icon: "target", text: t(`level.${course.level}`) },
     { icon: "layers", text: `${formatNumber(course.lessonCount, lang)} ${t("course.lessonsCount")}` },
@@ -73,7 +73,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
           </nav>
           <div className="mt-6 max-w-3xl lg:pr-[360px]">
             {course.isDemo ? (
-              <p className="mb-3 inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-indigo-100">{t("course.demo")}</p>
+              <p className="mb-3 inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-brand-100">{t("course.demo")}</p>
             ) : null}
             <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{course.title}</h1>
             <p className="mt-4 text-lg text-slate-300">{course.summary}</p>
@@ -89,7 +89,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
             <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-200">
               {facts.map((f) => (
                 <li key={f.text} className="inline-flex items-center gap-1.5">
-                  <Icon name={f.icon} className="h-4 w-4 text-indigo-300" />
+                  <Icon name={f.icon} className="h-4 w-4 text-brand-300" />
                   {f.text}
                 </li>
               ))}
@@ -143,7 +143,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                 <ul className="mt-3 space-y-2.5 text-sm text-slate-700">
                   {includes.map((i) => (
                     <li key={i.text} className="flex items-center gap-2.5">
-                      <Icon name={i.icon} className="h-4 w-4 text-indigo-600" />
+                      <Icon name={i.icon} className="h-4 w-4 text-brand-600" />
                       {i.text}
                     </li>
                   ))}
@@ -155,7 +155,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
         <div className="min-w-0 space-y-10 lg:order-1">
           {course.isDemo ? (
-            <p className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">{t("course.demoNotice")}</p>
+            <p className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-900">{t("course.demoNotice")}</p>
           ) : null}
 
           {course.outcomes.length > 0 ? (
@@ -218,7 +218,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
               <h2 id="req-title" className="text-xl font-bold">
                 {t("course.requirementsTitle")}
               </h2>
-              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-slate-800 marker:text-indigo-500">
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-slate-800 marker:text-brand-500">
                 {course.requirements.map((r) => (
                   <li key={r}>{r}</li>
                 ))}
@@ -240,7 +240,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                 {t("course.instructorTitle")}
               </h2>
               <div className="mt-4 flex items-start gap-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-xl font-bold text-white">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-800 text-xl font-bold text-white">
                   {course.instructorName.trim().charAt(0).toUpperCase()}
                 </span>
                 <div>

@@ -41,7 +41,7 @@ export function EnrollButton({
         type="button"
         onClick={onClick}
         disabled={pending}
-        className="min-h-12 w-full cursor-pointer rounded-xl bg-indigo-600 px-5 font-semibold text-white shadow-md shadow-indigo-600/25 transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-12 w-full cursor-pointer rounded-xl bg-brand-600 px-5 font-semibold text-white shadow-md shadow-brand-600/25 transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending ? pendingLabel : label}
       </button>

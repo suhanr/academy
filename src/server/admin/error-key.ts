@@ -54,5 +54,5 @@ export function isExpectedAdminError(e: unknown): boolean {
 
 /** Every key an admin form or button can show, so server pages can pass translations to client components. */
 export const ADMIN_ERROR_KEYS: readonly MessageKey[] = [
-  ...new Set<MessageKey>([...Object.values(COURSE_KEYS), ...Object.values(ORDER_KEYS), ...Object.values(LEARN_KEYS), "admin.error.quizFormat", "error.busy", "error.generic"]),
+  ...new Set<MessageKey>([...Object.values(COURSE_KEYS), ...Object.values(ORDER_KEYS), ...Object.values(LEARN_KEYS), "admin.error.quizFormat", "admin.error.invalidVideoLink", "error.busy", "error.generic"]),
 ];

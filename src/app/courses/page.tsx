@@ -29,15 +29,15 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
   const filtered = f.q !== "" || f.category !== "" || f.level !== "" || f.price !== "";
 
   const field =
-    "mt-1.5 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20";
+    "mt-1.5 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20";
   const label = "block text-sm font-semibold text-slate-800";
 
   return (
     <main>
-      <section className="bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 text-white">
+      <section className="bg-gradient-to-br from-slate-950 via-slate-900 to-brand-900 text-white">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t("courses.heroTitle")}</h1>
-          <p className="mt-2 max-w-2xl text-indigo-100">{t("courses.intro")}</p>
+          <p className="mt-2 max-w-2xl text-brand-100">{t("courses.intro")}</p>
         </div>
       </section>
 
@@ -45,7 +45,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
         <aside aria-label={t("filter.title")}>
           <form method="get" action="/courses" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-card lg:sticky lg:top-24">
             <h2 className="flex items-center gap-2 font-semibold">
-              <Icon name="filter" className="h-4 w-4 text-indigo-700" />
+              <Icon name="filter" className="h-4 w-4 text-brand-700" />
               {t("filter.title")}
             </h2>
             <div>
@@ -100,11 +100,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
                 <option value="priceDesc">{t("sort.priceDesc")}</option>
               </select>
             </div>
-            <button type="submit" className="min-h-11 w-full cursor-pointer rounded-lg bg-indigo-600 font-semibold text-white transition-colors hover:bg-indigo-700">
+            <button type="submit" className="min-h-11 w-full cursor-pointer rounded-lg bg-brand-600 font-semibold text-white transition-colors hover:bg-brand-700">
               {t("filter.apply")}
             </button>
             {filtered || f.sort !== "newest" ? (
-              <Link href="/courses" className="block text-center text-sm font-medium text-indigo-700 hover:underline">
+              <Link href="/courses" className="block text-center text-sm font-medium text-brand-700 hover:underline">
                 {t("filter.clear")}
               </Link>
             ) : null}

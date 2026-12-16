@@ -9,7 +9,7 @@ export function ProgressBar({ percent, label, className = "" }: { percent: numbe
       aria-label={label}
       className={`h-2 overflow-hidden rounded-full bg-slate-200 ${className}`}
     >
-      <div className={`h-full rounded-full ${value === 100 ? "bg-emerald-500" : "bg-indigo-600"} transition-[width] duration-500`} style={{ width: `${value}%` }} />
+      <div className={`h-full rounded-full ${value === 100 ? "bg-emerald-500" : "bg-brand-600"} transition-[width] duration-500`} style={{ width: `${value}%` }} />
     </div>
   );
 }

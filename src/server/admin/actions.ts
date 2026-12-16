@@ -29,6 +29,8 @@ import { cancelLiveSession, createLiveSession } from "@/server/learning/live";
 import { deleteQuiz, saveQuiz } from "@/server/learning/quiz";
 import { parseQuizText } from "@/server/learning/quiz-text";
 import { deleteVideo, retryVideo } from "@/server/video/upload";
+import { parseYouTubeId } from "@/lib/youtube";
+import { setSetting } from "@/server/settings/service";
 import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
 import type { AdminCreateResult, AdminResult } from "./result";
 import { runAdminAction } from "./run";
@@ -438,6 +440,21 @@ export async function deleteModuleAction(moduleId: string): Promise<AdminResult>
   if (!id.success) return INVALID;
   return runAdminAction("deleteModuleAction", async () => {
     await deleteModule(id.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+/** Saves the home page hero video link. An empty value removes the video; anything that is not a YouTube link is refused. */
+export async function saveHeroVideoAction(form: FormData): Promise<AdminResult> {
+  await requireAdmin();
+  const raw = shortText.safeParse(form.get("videoUrl") ?? "");
+  if (!raw.success) return INVALID;
+  const value = raw.data.trim();
+  if (value && !parseYouTubeId(value)) return { ok: false, error: "admin.error.invalidVideoLink" };
+  return runAdminAction("saveHeroVideoAction", async () => {
+    await setSetting("hero.videoUrl", value);
+    revalidatePath("/");
     refreshAdmin();
     return { ok: true as const };
   });

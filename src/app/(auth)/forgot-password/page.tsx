@@ -21,7 +21,7 @@ export default async function ForgotPasswordPage() {
         <FormField id="email" name="email" type="email" label={t("auth.email")} autoComplete="email" maxLength={254} />
       </AuthForm>
       <p className="text-sm">
-        <Link href="/login" className="font-medium text-indigo-700 hover:underline">
+        <Link href="/login" className="font-medium text-brand-700 hover:underline">
           {t("auth.haveAccount")}
         </Link>
       </p>

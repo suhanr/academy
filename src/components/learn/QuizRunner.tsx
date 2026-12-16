@@ -77,7 +77,7 @@ export function QuizRunner({
                 {qi + 1}. {q.text}
               </legend>
               {q.options.map((option, oi) => (
-                <label key={oi} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-2.5 hover:bg-slate-50 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
+                <label key={oi} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-2.5 hover:bg-slate-50 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
                   <input
                     type="radio"
                     name={`q-${q.id}`}
@@ -124,7 +124,7 @@ export function QuizRunner({
           type="button"
           onClick={submit}
           disabled={pending || answers.some((a) => a === -1)}
-          className="rounded-lg bg-indigo-600 px-5 py-2.5 font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          className="rounded-lg bg-brand-600 px-5 py-2.5 font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {pending ? labels.pending : labels.submit}
         </button>

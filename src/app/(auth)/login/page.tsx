@@ -40,10 +40,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         />
       </AuthForm>
       <p className="flex flex-col gap-2 text-sm">
-        <Link href="/forgot-password" className="font-medium text-indigo-700 hover:underline">
+        <Link href="/forgot-password" className="font-medium text-brand-700 hover:underline">
           {t("auth.forgotPassword")}
         </Link>
-        <Link href="/register" className="font-medium text-indigo-700 hover:underline">
+        <Link href="/register" className="font-medium text-brand-700 hover:underline">
           {t("auth.noAccount")}
         </Link>
       </p>

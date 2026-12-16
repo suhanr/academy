@@ -16,6 +16,8 @@ export function buildCsp(nonce: string, isDev: boolean): string {
     "font-src 'self'",
     "connect-src 'self'",
     "media-src 'self' blob:",
+    // The hero video: YouTube in its privacy-enhanced mode, nothing else may be framed.
+    "frame-src https://www.youtube-nocookie.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

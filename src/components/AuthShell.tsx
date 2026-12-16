@@ -9,13 +9,13 @@ export async function AuthShell({ title, children }: { title: string; children: 
   const points = [t("auth.side.p1"), t("auth.side.p2"), t("auth.side.p3")];
   return (
     <main className="grid min-h-[calc(100vh-4rem)] lg:grid-cols-2">
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-700 p-12 text-white lg:flex lg:flex-col lg:items-end lg:justify-center">
+      <section className="relative hidden overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-brand-900 p-12 text-white lg:flex lg:flex-col lg:items-end lg:justify-center">
         <div aria-hidden="true" className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10" />
         <div aria-hidden="true" className="absolute -bottom-20 -left-10 h-72 w-72 rounded-full bg-white/10" />
         <div className="relative w-full max-w-md">
           <LogoMark className="h-12 w-12" />
           <h2 className="mt-6 text-3xl font-extrabold tracking-tight">{t("auth.side.title")}</h2>
-          <p className="mt-3 max-w-sm text-indigo-100">{t("footer.tagline")}</p>
+          <p className="mt-3 max-w-sm text-brand-100">{t("footer.tagline")}</p>
           <ul className="mt-8 space-y-4">
             {points.map((p) => (
               <li key={p} className="flex items-center gap-3 font-medium">

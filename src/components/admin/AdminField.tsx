@@ -11,7 +11,7 @@ type Common = {
 };
 
 const inputClass =
-  "block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600";
+  "block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600";
 
 /** A labelled input or textarea for the admin forms. Server-component safe (no hooks). */
 export function AdminField({

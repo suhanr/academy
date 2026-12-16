@@ -6,12 +6,12 @@ export async function SiteFooter() {
   const t = getT(await getLang());
   const col = "space-y-2.5 text-sm";
   const link = "text-slate-300 hover:text-white";
-  const head = "mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400";
+  const head = "mb-3 text-base text-brand-200";
   return (
-    <footer className="no-print mt-16 bg-slate-950 text-slate-300">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+    <footer className="no-print stage mt-0 text-slate-300">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div className="space-y-4">
-          <Link href="/" className="inline-flex items-center gap-2.5 text-lg font-bold text-white">
+          <Link href="/" className="inline-flex items-center gap-2.5 font-display text-2xl text-white">
             <LogoMark className="h-9 w-9" />
             {t("brand.name")}
           </Link>
@@ -42,8 +42,11 @@ export async function SiteFooter() {
           </ul>
         </nav>
       </div>
-      <div className="border-t border-white/10 py-5 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} {t("brand.name")}. {t("footer.rights")}
+      <div className="border-t border-white/10 px-4 py-5 text-center text-xs text-slate-400">
+        <p>
+          © {new Date().getFullYear()} {t("brand.name")}. {t("footer.rights")}
+        </p>
+        <p className="mt-1">{t("footer.fontCredit")}</p>
       </div>
     </footer>
   );

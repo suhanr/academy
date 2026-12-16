@@ -35,6 +35,12 @@ describe("security headers (next.config)", () => {
     }
   });
 
+  it("allows framing only YouTube's privacy-enhanced player", () => {
+    const csp = buildCsp("abc", false);
+    expect(csp).toContain("frame-src https://www.youtube-nocookie.com;");
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+
   it("sends HSTS only in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
     expect(valueOf(await headersFor("/(.*)"), "Strict-Transport-Security")).toBe(

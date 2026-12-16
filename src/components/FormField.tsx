@@ -29,7 +29,7 @@ export function FormField({
         autoComplete={autoComplete}
         maxLength={maxLength}
         aria-describedby={hintId}
-        className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 hover:border-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
+        className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 hover:border-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
       />
       {hint ? (
         <p id={hintId} className="text-xs text-slate-600">

@@ -334,3 +334,10 @@ model SiteFlag {
   key       String   @id
   createdAt DateTime @default(now())
 }
+
+// Small owner-editable settings (key -> text), e.g. the hero video link. Managed in /admin/settings.
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

@@ -25,7 +25,7 @@ export default async function CourseLivePage({ params }: { params: Promise<{ id:
   return (
     <main className="space-y-8">
       <header className="space-y-2">
-        <Link href={`/admin/courses/${encodeURIComponent(id)}`} className="text-sm text-indigo-700 underline">
+        <Link href={`/admin/courses/${encodeURIComponent(id)}`} className="text-sm text-brand-700 underline">
           {t("admin.lesson.back")}
         </Link>
         <h1 className="text-2xl font-bold">

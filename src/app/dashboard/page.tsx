@@ -63,7 +63,7 @@ export default async function DashboardPage() {
       <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((s) => (
           <li key={s.label} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
               <Icon name={s.icon} className="h-5 w-5" />
             </span>
             <span>
@@ -82,7 +82,7 @@ export default async function DashboardPage() {
           <div className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card md:grid-cols-[320px_1fr]">
             <CourseCover theme={featured.course.coverTheme} icon={categoryIcon(featured.course.category)} className="md:h-full md:!aspect-auto" />
             <div className="flex flex-col justify-center gap-3 p-6">
-              <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">{t("dash.continueTitle")}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">{t("dash.continueTitle")}</p>
               <p className="text-xl font-bold">{featured.course.title}</p>
               <ProgressBar percent={fp.percent} label={featured.course.title} />
               <p className="text-sm text-slate-600">
@@ -91,7 +91,7 @@ export default async function DashboardPage() {
               <div>
                 <Link
                   href={`/learn/${encodeURIComponent(featured.course.slug)}`}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 font-semibold text-white shadow-md shadow-indigo-600/25 transition-colors hover:bg-indigo-700"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-5 font-semibold text-white shadow-md shadow-brand-600/25 transition-colors hover:bg-brand-700"
                 >
                   <Icon name="play" className="h-4 w-4" />
                   {fp.completed > 0 ? t("dashboard.continue") : t("course.startLearning")}
@@ -110,7 +110,7 @@ export default async function DashboardPage() {
           <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
             <Icon name="book" className="mx-auto h-8 w-8 text-slate-400" />
             <p className="mt-3 text-slate-700">{t("dashboard.empty")}</p>
-            <Link href="/courses" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-5 font-semibold text-white hover:bg-indigo-700">
+            <Link href="/courses" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">
               {t("dashboard.browse")}
             </Link>
           </div>
@@ -124,7 +124,7 @@ export default async function DashboardPage() {
                   <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} />
                   <div className="flex flex-1 flex-col gap-3 p-5">
                     <h3 className="text-lg font-semibold leading-snug">
-                      <Link href={`/learn/${encodeURIComponent(course.slug)}`} className="after:absolute after:inset-0 hover:text-indigo-700 focus:outline-none">
+                      <Link href={`/learn/${encodeURIComponent(course.slug)}`} className="after:absolute after:inset-0 hover:text-brand-700 focus:outline-none">
                         {course.title}
                       </Link>
                     </h3>
@@ -146,7 +146,7 @@ export default async function DashboardPage() {
                         {t("dash.certificate")}
                       </Link>
                     ) : (
-                      <span className="inline-flex min-h-10 items-center justify-center rounded-lg bg-indigo-50 px-4 text-sm font-semibold text-indigo-700">
+                      <span className="inline-flex min-h-10 items-center justify-center rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-700">
                         {p.completed > 0 ? t("dashboard.continue") : t("course.startLearning")}
                       </span>
                     )}
@@ -163,7 +163,7 @@ export default async function DashboardPage() {
           <h2 id="upcoming-title" className="text-2xl font-bold tracking-tight">
             {t("dash.upcoming")}
           </h2>
-          <Link href="/live" className="text-sm font-semibold text-indigo-700 hover:underline">
+          <Link href="/live" className="text-sm font-semibold text-brand-700 hover:underline">
             {t("dash.allSessions")}
           </Link>
         </div>
@@ -173,7 +173,7 @@ export default async function DashboardPage() {
           <ul className="mt-4 grid gap-4 md:grid-cols-3">
             {upcoming.map((s) => (
               <li key={s.id} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-card">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
                   <Icon name="calendar" className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">

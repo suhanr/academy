@@ -27,7 +27,7 @@ export default async function LivePage() {
       {sessions.length === 0 ? (
         <div className="space-y-3 rounded-xl border border-dashed border-slate-300 p-6">
           <p className="text-slate-700">{t("live.empty")}</p>
-          <Link href="/dashboard" className="font-medium text-indigo-700 underline">
+          <Link href="/dashboard" className="font-medium text-brand-700 underline">
             {t("nav.dashboard")}
           </Link>
         </div>
@@ -37,7 +37,7 @@ export default async function LivePage() {
           <li key={s.id} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-indigo-700">{s.courseTitle}</p>
+                <p className="text-xs font-medium uppercase tracking-wide text-brand-700">{s.courseTitle}</p>
                 <h2 className="text-lg font-semibold">{s.title}</h2>
               </div>
               {s.cancelled ? (

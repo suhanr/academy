@@ -18,7 +18,7 @@ function SearchForm({ placeholder, label, submit, className = "" }: { placeholde
         type="search"
         maxLength={100}
         placeholder={placeholder}
-        className="h-10 w-full rounded-full border border-slate-300 bg-slate-50 pl-10 pr-4 text-sm placeholder:text-slate-500 hover:border-slate-400 focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
+        className="h-10 w-full rounded-full border border-slate-300 bg-slate-50 pl-10 pr-4 text-sm placeholder:text-slate-500 hover:border-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/20"
       />
       <button type="submit" className="sr-only">
         {submit}
@@ -33,9 +33,9 @@ export async function SiteHeader() {
   const user = await getCurrentUser();
   const otherLang = lang === "bn" ? "en" : "bn";
   const linkClass =
-    "inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-indigo-700";
+    "inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-brand-700";
   const menuItem =
-    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-700 transition-colors hover:bg-slate-100 hover:text-indigo-700";
+    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-700 transition-colors hover:bg-slate-100 hover:text-brand-700";
   const initial = user ? (user.name.trim().charAt(0) || "?").toUpperCase() : "";
 
   const langForm = (
@@ -52,9 +52,9 @@ export async function SiteHeader() {
   );
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/80">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900">
+    <header className="no-print glass sticky top-0 z-40 rounded-none border-x-0 border-t-0 bg-white/80">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 font-display text-2xl text-slate-900">
           <LogoMark className="h-9 w-9" />
           <span>{t("brand.name")}</span>
         </Link>
@@ -88,7 +88,7 @@ export async function SiteHeader() {
                 aria-label={t("nav.account")}
                 className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-slate-100"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">{initial}</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white">{initial}</span>
                 <Icon name="chevronDown" className="chevron h-4 w-4 text-slate-500 transition-transform" />
               </summary>
               <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lift">
@@ -128,7 +128,7 @@ export async function SiteHeader() {
               </Link>
               <Link
                 href="/register"
-                className="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
+                className="btn-gloss !min-h-10 !rounded-xl !px-4 text-sm"
               >
                 {t("nav.register")}
               </Link>

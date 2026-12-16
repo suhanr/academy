@@ -26,23 +26,23 @@ export function CourseCardView({
 }) {
   const duration = formatTotalDuration(course.totalDurationSec, lang);
   return (
-    <li className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-lift focus-within:ring-2 focus-within:ring-indigo-600">
-      <div className="relative">
+    <li className="settle sheet sheet-hover group relative flex flex-col overflow-hidden focus-within:ring-2 focus-within:ring-brand-600">
+      <div className="sheen relative">
         <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} />
         {course.isDemo ? (
-          <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 shadow-sm">
+          <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-semibold text-brand-700 shadow-sm">
             {t("course.demo")}
           </span>
         ) : null}
       </div>
       <div className="flex flex-1 flex-col p-5">
         {isCategory(course.category) ? (
-          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">{t(`category.${course.category}`)}</p>
+          <p className="text-sm font-semibold text-brand-700">{t(`category.${course.category}`)}</p>
         ) : null}
-        <h3 className="mt-1 text-lg font-semibold leading-snug text-slate-900">
+        <h3 className="mt-1 text-xl leading-snug text-slate-900">
           <Link
             href={`/courses/${encodeURIComponent(course.slug)}`}
-            className="after:absolute after:inset-0 group-hover:text-indigo-700 focus:outline-none"
+            className="after:absolute after:inset-0 group-hover:text-brand-700 focus:outline-none"
           >
             {course.title}
           </Link>
@@ -73,7 +73,7 @@ export function CourseCardView({
           ) : (
             <span className="text-sm font-semibold text-slate-900">{formatNumber(progress, lang)}%</span>
           )}
-          <span className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700">
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
             {t("course.viewDetails")}
             <Icon name="arrowRight" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </span>

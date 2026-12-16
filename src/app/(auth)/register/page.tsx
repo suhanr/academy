@@ -38,7 +38,7 @@ export default async function RegisterPage() {
         />
       </AuthForm>
       <p className="text-sm">
-        <Link href="/login" className="font-medium text-indigo-700 hover:underline">
+        <Link href="/login" className="font-medium text-brand-700 hover:underline">
           {t("auth.haveAccount")}
         </Link>
       </p>

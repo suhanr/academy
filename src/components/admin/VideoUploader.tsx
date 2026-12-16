@@ -101,13 +101,13 @@ export function VideoUploader({ lessonId, labels }: { lessonId: string; labels: 
         type="button"
         onClick={() => void start()}
         disabled={busy}
-        className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+        className="rounded-lg bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700 disabled:opacity-60"
       >
         {busy ? (phase === "finishing" ? labels.finishing : `${labels.uploading} ${percent}%`) : labels.upload}
       </button>
       {busy ? (
         <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full bg-indigo-600 transition-all" style={{ width: `${percent}%` }} />
+          <div className="h-full bg-brand-600 transition-all" style={{ width: `${percent}%` }} />
         </div>
       ) : null}
       {error ? (

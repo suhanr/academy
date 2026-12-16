@@ -25,6 +25,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin/students" className={linkClass}>
           {t("admin.nav.students")}
         </Link>
+        <Link href="/admin/settings" className={linkClass}>
+          {t("admin.nav.settings")}
+        </Link>
       </nav>
       {children}
     </div>

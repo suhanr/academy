@@ -6,14 +6,14 @@ import { Icon, type IconName } from "./Icon";
 // upload (and without a single external request, which the CSP would block anyway).
 
 const THEMES: Array<{ from: string; to: string; accent: string }> = [
-  { from: "#4338ca", to: "#7c3aed", accent: "#c4b5fd" },
-  { from: "#0f766e", to: "#0891b2", accent: "#99f6e4" },
-  { from: "#be185d", to: "#ea580c", accent: "#fed7aa" },
-  { from: "#1d4ed8", to: "#0ea5e9", accent: "#bae6fd" },
-  { from: "#15803d", to: "#65a30d", accent: "#d9f99d" },
-  { from: "#7e22ce", to: "#db2777", accent: "#f5d0fe" },
-  { from: "#b45309", to: "#dc2626", accent: "#fde68a" },
-  { from: "#0f172a", to: "#4338ca", accent: "#a5b4fc" },
+  { from: "#0a6357", to: "#11a590", accent: "#98e8d8" },
+  { from: "#0b2a4a", to: "#1d6fa8", accent: "#a5d8ff" },
+  { from: "#9a3412", to: "#f59e0b", accent: "#fde68a" },
+  { from: "#14532d", to: "#65a30d", accent: "#d9f99d" },
+  { from: "#7f1d1d", to: "#e11d48", accent: "#fecdd3" },
+  { from: "#0f172a", to: "#0e7490", accent: "#67e8f9" },
+  { from: "#3b1d0a", to: "#b45309", accent: "#fcd34d" },
+  { from: "#08111d", to: "#0a6357", accent: "#5ad6c1" },
 ];
 
 function Pattern({ kind, accent }: { kind: number; accent: string }) {
