@@ -1,0 +1,138 @@
+name: Checks
+
+# Infrastructure and security checks: deploy scripts, compose/nginx files, the production image,
+# the server scripts against local Docker, dependency audit, trivy and gitleaks.
+# Pull requests and manual runs get all of them. On a push to main, deploy.yml decides: when the
+# change touches the deploy machinery (deploy/, Dockerfile, workflows, dependencies, migrations)
+# they must pass BEFORE the deploy; for any other change they run next to the deploy and report
+# afterwards (the tests in ci.yml still gate every deploy).
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Deployment checks. None of them needs a secret, so they run for pull requests from the same
+  # repository too. The Docker-based tests are split over three jobs that run in parallel.
+  deploy-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install shellcheck and actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          # From actionlint_1.7.12_checksums.txt of the release.
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck; }
+          shellcheck --version
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/actionlint" actionlint
+          echo "$RUNNER_TEMP/actionlint" >>"$GITHUB_PATH"
+      - name: shellcheck
+        run: shellcheck deploy/*.sh
+      - name: actionlint
+        run: actionlint
+      - name: Third-party actions are pinned to commit SHAs
+        run: bash deploy/check-pinned-actions.sh
+      - name: Compose file
+        run: bash deploy/test-compose.sh
+      - name: nginx vhost
+        run: bash deploy/test-nginx.sh
+      - name: Bootstrap and forced command
+        run: bash deploy/test-bootstrap.sh
+      # The owner guide and its consistency checks, once deploy/test-docs.sh exists.
+      - name: Documentation checks
+        run: |
+          if [ -f deploy/test-docs.sh ]; then
+            bash deploy/test-docs.sh
+          else
+            echo "deploy/test-docs.sh not present; skipped"
+          fi
+
+  deploy-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Production image (build, migrate, run, harden checks)
+        run: bash deploy/test-image.sh
+
+  deploy-remote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Server scripts (provision, deploy, rollback, ops) against local Docker
+        run: bash deploy/test-remote.sh
+
+  # Supply-chain and secret scanning. Tools are downloaded as release binaries and verified
+  # against a pinned SHA-256, so no third-party action runs with access to the repository.
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TRIVY_VERSION: 0.77.0
+      # From trivy_0.77.0_checksums.txt of the release.
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+      GITLEAKS_VERSION: 8.30.1
+      # From gitleaks_8.30.1_checksums.txt of the release.
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # gitleaks scans the whole history.
+          fetch-depth: 0
+          persist-credentials: false
+      # Production dependencies only; fails on high or critical advisories.
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Install trivy and gitleaks
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/scan-tools"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/trivy.tgz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "$TRIVY_SHA256  $dir/trivy.tgz" | sha256sum -c -
+          tar -xzf "$dir/trivy.tgz" -C "$dir" trivy
+          curl -fsSL -o "$dir/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $dir/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$dir/gitleaks.tgz" -C "$dir" gitleaks
+          echo "$dir" >>"$GITHUB_PATH"
+      # Fails on fixable HIGH/CRITICAL findings only; unfixed ones cannot be acted on.
+      - name: Build the images that are deployed
+        run: |
+          docker build --target runner -t academy-scan:runner .
+          docker build --target tools -t academy-scan:tools .
+      # The tools image keeps npm (it runs `npx prisma` and `npm run`). npm's own bundled `tar`
+      # (HIGH advisories, fixed only in a new major that no npm release bundles yet) is excluded:
+      # it is only used by `npm install`/`npm pack`, which the tools image never runs, and the
+      # runner image has no npm at all. Re-check when npm bundles tar 8.
+      - name: Trivy image scan
+        run: |
+          trivy image --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress academy-scan:runner
+          trivy image --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress \
+            --skip-dirs usr/local/lib/node_modules/npm/node_modules/tar academy-scan:tools
+      - name: gitleaks (full history)
+        run: gitleaks git --redact --no-banner --verbose .
