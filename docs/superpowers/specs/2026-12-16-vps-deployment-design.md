@@ -185,3 +185,21 @@ Rootless Docker installs cleanly on Ubuntu 26.04 and can bind `127.0.0.1:3100`; 
 issue a certificate for the new name through Cloudflare (HTTP-01 through the proxy);
 Cloudflare's SSL mode is Full (strict); the owner can edit DNS in Cloudflare; there is no
 existing data to migrate (nothing is live yet).
+
+## Revisions after owner review (2026-12-16)
+
+- **Backups are deferred** by the owner until the final deploy (site is under development).
+  The backup, restore and pre-deploy-dump parts of this design are not built now; a new plan
+  will cover them when he asks.
+- **Stronger security was requested**, so the design adds: read-only, capability-dropped,
+  no-new-privileges containers and an internal-only database network; an nginx origin lock
+  that accepts only Cloudflare addresses plus per-IP rate limits in our own vhost; a
+  forced-command deploy key (it can run only `sync`, `deploy`, `ops`, `provision`; never a
+  shell); a nonce-based Content-Security-Policy; Dependabot, `npm audit`, Trivy and gitleaks
+  in CI; GitHub Actions pinned to commit SHAs; and guide steps for the Cloudflare and GitHub
+  settings only the owner can switch on.
+- **Videos in a GitHub repository were considered and rejected** for the video plan: regular
+  files over 100 MiB are blocked, Git LFS quotas and bandwidth would be consumed by every
+  view, history keeps every version forever, and the server would have to proxy the bytes
+  anyway. Videos will live on the VPS disk (88 GB free), with Cloudflare R2 (zero egress fees,
+  10 GB free) as the upgrade path.
