@@ -152,7 +152,7 @@ dev-setup note is fixed.
 **Owner's one-time tasks** (the Bangla guide covers each): make sure the DNS record
 `academy.suhanurrahman.com` points at 200.234.46.56 (Cloudflare proxy on is fine, SSL mode
 Full (strict)); paste the preflight output (done) and later the bootstrap script as root in the
-host's browser terminal; add four GitHub secrets (host, user, deploy key, registry token);
+host's browser terminal; add the GitHub secrets listed in the guide (server host and pinned host key, deploy key, registry token, mail settings);
 create the mail-provider account and add its DNS records; create the off-server backup
 account; run "create admin" from the ops workflow; set up a free uptime monitor on
 `/api/health`; set the repo's default branch to `main`.
