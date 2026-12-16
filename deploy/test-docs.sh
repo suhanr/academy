@@ -57,9 +57,26 @@ need() {
 }
 for term in 200.234.46.56 'Full (strict)' SPF DKIM DMARC read:packages bootstrap-root.sh sha256sum \
   '/api/health' 'Always Use HTTPS' 'Bot Fight Mode' '/login' '/register' fail2ban \
-  'su -s /bin/bash - academy' 'Settings' 'Environments' 'production' 'main'; do
+  'su -s /bin/bash - academy' 'Settings' 'Environments' 'production' 'main' \
+  'DNS only' 'certbot renew --cert-name academy.suhanurrahman.com --dry-run' '/.well-known/acme-challenge/' \
+  'Rocket Loader' 'Web Analytics' 'Email Address Obfuscation' 'Cache Everything' \
+  'Re-run failed jobs' 'run provision first' 'RESULT: not-changed' 'Deploy / ci' 'Trivy' 'Docker Hub'; do
   need "$term"
 done
+# Order of the first rollout: merge (step 5) comes before provision (step 6); the stale advice is gone.
+grep -q '^## ধাপ 5:.*merge' "$GUIDE" || fail "guide step 5 must be the merge step"
+grep -q '^## ধাপ 6:.*provision' "$GUIDE" || fail "guide step 6 must be the provision step"
+if grep -q 'Re-run all jobs চাপুন' "$GUIDE" && ! grep -q 'Re-run all jobs চাপবেন না' "$GUIDE"; then
+  fail "guide tells the owner to use Re-run all jobs"
+fi
+for term in 'certbot renew --cert-name academy.suhanurrahman.com --dry-run' '/.well-known/acme-challenge/' 'Rocket Loader' \
+  'Cache Everything' 'Deploy / ci' 'Docker Hub' 'RESULT: not-changed'; do
+  grep -qF -- "$term" "$RUNBOOK" || fail "runbook does not mention: $term"
+done
+# Dev setup: the inline-password form must not claim to stay out of history or ps.
+DEVSETUP="$ROOT/docs/dev-setup.md"
+grep -qF 'read -rs ADMIN_PASSWORD' "$DEVSETUP" || fail "dev-setup lacks the read -rs ADMIN_PASSWORD recipe"
+! grep -qE 'stays out of shell *$|so it stays out of shell' "$DEVSETUP" || fail "dev-setup still claims the inline password stays out of shell history"
 
 # --- 3. secret names -------------------------------------------------------------------------------
 mapfile -t workflow_secrets < <(grep -ho 'secrets\.[A-Z][A-Z0-9_]*' "$DEPLOY_YML" "$OPS_YML" | sed 's/^secrets\.//' | sort -u)

@@ -176,6 +176,7 @@ for p in "${pkgs[@]}"; do
     [ -f "/t/pkg/installed/$name" ] || printf 'Inst %s (%s stub [amd64])\n' "$name" "$ver"
   else
     printf '%s\n' "$ver" >"/t/pkg/installed/$name"
+    printf '%s %s %s\n' "$DEBIAN_FRONTEND" "$NEEDRESTART_MODE" "$NEEDRESTART_SUSPEND" >/t/apt.env
   fi
 done
 [ "$sim" = 0 ] || cat /t/pkg/simextra 2>/dev/null || true
@@ -238,6 +239,7 @@ printf '%s\n' '$DOCKER_CE_VERSION' >/t/pkg/installed/docker-ce
 printf '%s\n' '5:29.9.3-1~ubuntu.26.04~resolute' '$DOCKER_CE_VERSION' >/t/pkg/available/docker-ce-rootless-extras
 echo '1:4.17.4-2ubuntu1' >/t/pkg/available/uidmap
 echo '1.16.2-2ubuntu4' >/t/pkg/available/dbus-user-session
+echo '1.3.1-1ubuntu1' >/t/pkg/available/slirp4netns
 nginx
 EOF
 
@@ -341,7 +343,7 @@ boot "$M" --dry-run
 expect_rc 0 "dry run"
 expect_out "dry run" "DRY RUN: nothing was changed"
 expect_out "dry run" "[dry-run] would: create user academy"
-expect_out "dry run" "[dry-run] would: install uidmap dbus-user-session docker-ce-rootless-extras=$DOCKER_CE_VERSION"
+expect_out "dry run" "[dry-run] would: install uidmap dbus-user-session slirp4netns docker-ce-rootless-extras=$DOCKER_CE_VERSION"
 expect_out "dry run" "200.234.46.56 ssh-ed25519 "
 expect_no_out "dry run" "-----BEGIN OPENSSH PRIVATE KEY-----"
 snap_all "$M" >"$TMP/m1"
@@ -394,8 +396,10 @@ AK="$(dx "$M" cat /home/academy/.ssh/authorized_keys)"
 [ "$(grep -c '' <<<"$AK")" = 1 ] || fail "authorized_keys should hold exactly one line"
 grep -qE '^command="/usr/local/lib/academy/entry\.sh",restrict ssh-ed25519 [A-Za-z0-9+/]+=* academy-deploy$' <<<"$AK" ||
   fail "authorized_keys line has the wrong shape: $AK"
-grep -q -- "--no-install-recommends -o DPkg::Lock::Timeout=120 uidmap dbus-user-session docker-ce-rootless-extras=$DOCKER_CE_VERSION" \
+grep -q -- "--no-install-recommends -o DPkg::Lock::Timeout=120 uidmap dbus-user-session slirp4netns docker-ce-rootless-extras=$DOCKER_CE_VERSION" \
   <(dx "$M" cat /t/apt.log) || fail "apt install not pinned to docker-ce's version: $(dx "$M" cat /t/apt.log)"
+[ "$(dx "$M" cat /t/apt.env)" = "noninteractive l 1" ] ||
+  fail "apt did not run with DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1: $(dx "$M" cat /t/apt.env)"
 ! dx "$M" grep -qE '^(update|upgrade)' /t/apt.log || fail "apt-get update/upgrade ran although packages were available"
 CB="$(dx "$M" cat /t/certbot.log)"
 [ "$(grep -c '' <<<"$CB")" = 1 ] || fail "certbot should run exactly once"
@@ -650,10 +654,14 @@ kill_listener
 step "--rotate-key replaces only our key line"
 dx "$M" runuser -u academy -- bash -c 'echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOtherKeyOtherKeyOtherKeyOtherKeyOtherKey00 owner-laptop" \
   >>/home/academy/.ssh/authorized_keys'
+dx "$M" runuser -u academy -- bash -c 'printf "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISecondKeySecondKeySecondKeySecondKey0000 \033[31mred-laptop\033]0;title\007\n" \
+  >>/home/academy/.ssh/authorized_keys'
 boot "$M" --host 127.0.0.1 --rotate-key
 expect_rc 0 "rotate"
 expect_out "rotate" "holds key lines this script did not add"
 expect_out "rotate" "owner-laptop"
+expect_out "rotate" "    ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISecondKey"
+! grep -q $'\033' <<<"$OUT" || fail "rotate: a control character from authorized_keys reached the terminal"
 expect_out "rotate" "rotating it is NOT enough"
 printf '%s\n' "$OUT" | sed -n '/^-----BEGIN OPENSSH PRIVATE KEY-----$/,/^-----END OPENSSH PRIVATE KEY-----$/p' >"$TMP/key2"
 grep -q 'END OPENSSH PRIVATE KEY' "$TMP/key2" || fail "rotate: no new private key printed"

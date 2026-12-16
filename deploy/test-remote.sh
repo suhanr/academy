@@ -268,7 +268,17 @@ snapshot() {
     --format '{{.ID}} {{.Image}} {{.State}} {{.CreatedAt}}' | sort
   docker volume ls -q --filter "label=com.docker.compose.project=$ID" | sort
   docker network ls -q --filter "label=com.docker.compose.project=$ID" | sort
-  ls -la "$STATE"
+  # -A: no "." and "..": the mtime of the parent directory changes when the test writes its own scratch files.
+  ls -lA "$STATE"
+}
+
+# Compare against an earlier snapshot; on a difference print it, so a flake can be diagnosed from the log.
+same_as() {
+  local now
+  now="$(snapshot)"
+  [ "$now" = "$1" ] && return 0
+  diff <(printf '%s\n' "$1") <(printf '%s\n' "$now") >&2 || true
+  return 1
 }
 
 TOKEN="ghp_$(hex40)"
@@ -287,7 +297,7 @@ reject_provision() {
   shift 2
   run provision.sh "$@" <<<"$input"
   expect_rc 64 "provision with $what"
-  [ "$(snapshot)" = "$before" ] || fail "provision with $what changed something"
+  same_as "$before" || fail "provision with $what changed something"
 }
 good_lines="$(provision_input)"
 NL=$'\n' CR=$'\r' TAB=$'\t' ESC=$'\e' DQ='"' SQ="'" BS="\\" BT='`'
@@ -373,7 +383,7 @@ for f in nul1 nul2 nul3; do
   run provision.sh <"$SCRATCH/$f"
   expect_rc 64 "provision with a NUL byte ($f)"
 done
-[ "$(snapshot)" = "$before" ] || fail "provision with a NUL byte changed something"
+same_as "$before" || fail "provision with a NUL byte changed something"
 
 log "provision: no linger or no user bus -> exit 1 with what root must do, nothing changed"
 printf 'no\n' >"$STATE/linger"
@@ -381,14 +391,14 @@ before="$(snapshot)"
 run provision.sh < <(provision_input)
 expect_rc 1 "provision without linger"
 said "loginctl enable-linger " || fail "no actionable linger message"
-[ "$(snapshot)" = "$before" ] || fail "provision without linger changed something"
+same_as "$before" || fail "provision without linger changed something"
 printf 'yes\n' >"$STATE/linger"
 mv "$RUNTIME_DIR/bus" "$RUNTIME_DIR/bus.off"
 before="$(snapshot)"
 run provision.sh < <(provision_input)
 expect_rc 1 "provision without the user bus"
 said "$RUNTIME_DIR/bus is missing" || fail "no actionable bus message"
-[ "$(snapshot)" = "$before" ] || fail "provision without the user bus changed something"
+same_as "$before" || fail "provision without the user bus changed something"
 mv "$RUNTIME_DIR/bus.off" "$RUNTIME_DIR/bus"
 
 # --- deploys ---------------------------------------------------------------------------------
@@ -401,15 +411,29 @@ for bad_ref in "" "ghcr.io/suhanr/academy:XYZ1234" "ghcr.io/evil/academy:abcdef1
 done
 run remote-deploy.sh "$GOOD" "$GOOD2"
 expect_rc 64 "remote-deploy with two arguments"
-[ "$(snapshot)" = "$before" ] || fail "a rejected remote-deploy changed something"
+same_as "$before" || fail "a rejected remote-deploy changed something"
 
 log "remote-deploy: first good release deploys, migrates and records .current-image"
+# A fresh server has no postgres image: the deploy must fetch it itself (compose runs with --pull never).
+if docker rmi postgres:16 >/dev/null 2>&1; then
+  log "removed the local postgres:16 image; the deploy has to pull it"
+else
+  log "postgres:16 is in use or absent here; not removed"
+fi
 run remote-deploy.sh "$GOOD"
+# Docker Hub's anonymous pull limit (429) can refuse the postgres pull; a refused deploy changes nothing, so retry.
+for _ in 1 2 3; do
+  if [ "$RC" = 0 ] || ! grep -q '429 Too Many Requests' "$OUT"; then break; fi
+  log "Docker Hub answered 429 to the postgres pull; waiting 45 s and retrying"
+  sleep 45
+  run remote-deploy.sh "$GOOD"
+done
 expect_rc 0 "deploy of the good release"
 [ "$(state_of .current-image)" = "$GOOD" ] || fail ".current-image is not the good release"
 [ "$(state_of .previous-image)" = absent ] || fail ".previous-image exists after the first deploy"
 [ "$(health "$PORT")" = 200 ] || fail "health is not 200 after the good deploy"
 [ "$(app_image "$ID")" = "$GOOD" ] || fail "app does not run the good release"
+docker image inspect postgres:16 >/dev/null 2>&1 || fail "the deploy did not make sure the postgres image exists"
 MIGRATIONS="$(psql_db 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL;')"
 [ "$MIGRATIONS" -ge 1 ] || fail "no migrations recorded"
 ensure_tags
@@ -431,7 +455,7 @@ expect_rc 0 "ops logs"
 run ops.sh logs 5
 expect_rc 0 "ops logs 5"
 [ "$(grep -c '' "$OUT")" -le 5 ] || fail "ops logs 5 printed more than 5 lines"
-[ "$(snapshot)" = "$before" ] || fail "status/logs changed something"
+same_as "$before" || fail "status/logs changed something"
 
 log "ops: unknown actions and malformed arguments exit 64 and change nothing"
 touch "$H/canary"
@@ -468,7 +492,7 @@ reject_ops logs "5;id"
 reject_ops logs 5 6
 reject_ops create-admin extra
 [ -f "$H/canary" ] || fail "canary file in HOME is gone"
-[ "$(snapshot)" = "$before" ] || fail "a rejected ops call changed something"
+same_as "$before" || fail "a rejected ops call changed something"
 
 log "ops create-admin: input only from stdin, validated, creates a real ADMIN row"
 admin_input() { printf 'ADMIN_NAME=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\n' "$1" "$2" "$3"; }
@@ -496,7 +520,7 @@ reject_admin "an unknown key" "$(admin_input 'Admin' 'admin@example.com' 'long-e
 printf 'ADMIN_NAME=Admin\nADMIN_EMAIL=admin@example.com\nADMIN_PASSWORD=long-en\0ough-pw\n' >"$SCRATCH/nul-admin"
 run ops.sh create-admin <"$SCRATCH/nul-admin"
 expect_rc 64 "create-admin with a NUL byte in the password"
-[ "$(snapshot)" = "$before" ] || fail "a rejected create-admin changed something"
+same_as "$before" || fail "a rejected create-admin changed something"
 
 ADMIN_PW='Adm1n $(id) `id` ; pass'
 run ops.sh create-admin < <(admin_input 'অ্যাডমিন Test' 'admin@remote-test.example' "$ADMIN_PW")
@@ -530,8 +554,8 @@ grep -q "remote-deploy.sh $GOOD2 finished with exit 0" "$APP/deploy.log" || fail
 log "remote-deploy: a third release removes the first one's images and nothing else"
 DECOY_OTHER_REPO="ghcr.io/suhanr/academy-decoy:$(hex40)"
 DECOY_NON_HEX="$REPO_REF:latest-decoy"
-tag alpine:3.20 "$DECOY_OTHER_REPO"
-tag alpine:3.20 "$DECOY_NON_HEX"
+tag "$RUNNER" "$DECOY_OTHER_REPO"
+tag "$RUNNER" "$DECOY_NON_HEX"
 ensure_tags
 PG_ID="$(docker image inspect -f '{{.Id}}' postgres:16)"
 run remote-deploy.sh "$GOOD3"
@@ -655,8 +679,8 @@ log "ops rollback <short tag>: unique prefix resolves, unknown and ambiguous pre
 PREFIX="$(hex40 | cut -c1-7)"
 AMBIG1="$REPO_REF:$PREFIX$(hex40 | cut -c1-33)"
 AMBIG2="$REPO_REF:$PREFIX$(hex40 | cut -c1-33)"
-tag alpine:3.20 "$AMBIG1"
-tag alpine:3.20 "$AMBIG2"
+tag "$RUNNER" "$AMBIG1"
+tag "$RUNNER" "$AMBIG2"
 run ops.sh status
 expect_rc 0 "ops status with several releases"
 for r in "$GOOD" "$GOOD2" "$AMBIG1"; do
@@ -679,7 +703,7 @@ run ops.sh rollback "$UNKNOWN"
 expect_rc 1 "ops rollback with an unknown prefix"
 said 'RESULT: unknown-tag' || fail "no RESULT: unknown-tag line"
 said "no release on this server starts with $UNKNOWN; give the full 40-character SHA" || fail "no unknown-tag message"
-[ "$(snapshot)" = "$before" ] || fail "an unresolvable rollback tag changed something"
+same_as "$before" || fail "an unresolvable rollback tag changed something"
 G2="${GOOD2##*:}"
 run ops.sh rollback "${G2:0:9}"
 expect_rc 0 "ops rollback with a unique prefix"

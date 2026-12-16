@@ -10,7 +10,7 @@
 #   2. user `academy`: own group, no extra groups, home /home/academy (mode 700), password locked,
 #      login shell /bin/sh (no rc files run before the forced command; debug with
 #      `su -s /bin/bash - academy`).
-#   3. rootless Docker prerequisites: uidmap, dbus-user-session and docker-ce-rootless-extras at
+#   3. rootless Docker prerequisites: uidmap, dbus-user-session, slirp4netns and docker-ce-rootless-extras at
 #      root's docker-ce version (new packages only), subuid/subgid ranges, cgroup v2 delegation
 #      for academy's own systemd instance, `loginctl enable-linger academy`. Root's Docker is
 #      never restarted, upgraded or reconfigured. provision.sh (run later as academy through the
@@ -797,6 +797,8 @@ plan_packages() {
   fi
   pkg_installed uidmap || need+=(uidmap)
   pkg_installed dbus-user-session || need+=(dbus-user-session)
+  # rootless Docker's network helper; docker-ce-rootless-extras only Recommends it (we install without recommends).
+  pkg_installed slirp4netns || need+=(slirp4netns)
   if pkg_installed docker-ce-rootless-extras; then
     local rv
     rv="$(pkg_version docker-ce-rootless-extras)"
@@ -1035,7 +1037,9 @@ step_user() {
 # Step 3: rootless Docker prerequisites
 # ---------------------------------------------------------------------------------------------
 apt_install() {
-  DEBIAN_FRONTEND=noninteractive "$APT_GET" install -y -q --no-install-recommends \
+  # needrestart (Ubuntu's default) would otherwise restart neighbour services after the install:
+  # NEEDRESTART_MODE=l only lists what it would restart, NEEDRESTART_SUSPEND=1 turns its apt hook off.
+  DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1 "$APT_GET" install -y -q --no-install-recommends \
     -o DPkg::Lock::Timeout=120 "${PKG_INSTALL[@]}" </dev/null
 }
 
@@ -1048,7 +1052,7 @@ next_subid_start() {
 step_rootless() {
   log "step 3/7: rootless Docker prerequisites"
   if ((${#PKG_INSTALL[@]})); then
-    act "install ${PKG_INSTALL[*]} (new packages only; nothing upgraded or removed)" apt_install
+    act "install ${PKG_INSTALL[*]} (new packages only; nothing upgraded or removed; needrestart will not restart services)" apt_install
   fi
   if [[ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] &&
     [[ $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns) == 1 ]] &&
@@ -1158,7 +1162,8 @@ step_dispatcher_and_key() {
     others="$(grep -vE " ${KEY_COMMENT}\$" <<<"$current" | grep -vE '^[[:space:]]*(#|$)' || true)"
     if [[ -n $others ]]; then
       warn "$ak holds key lines this script did not add (they are kept). Check that you know every one:"
-      printf '    %s\n' "$others" | cut -c1-160 >&2
+      # These lines are academy-controlled: print only printable characters, one indented line each.
+      LC_ALL=C tr -cd '[:print:]\n' <<<"$others" | cut -c1-160 | sed 's/^/    /' >&2
     fi
     warn "if the old deploy key may have been stolen, rotating it is NOT enough: whoever used it could have" \
       "changed files academy owns (~/.ssh/authorized_keys, ~/.profile, ~/app scripts). Inspect them, or" \

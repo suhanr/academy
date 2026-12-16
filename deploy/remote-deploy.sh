@@ -51,6 +51,15 @@ ensure_images() {
   ensure_image "$1" && ensure_image "$1-tools"
 }
 
+# The db image is not an immutable sha tag and compose runs with --pull never, so a fresh server
+# (or a pruned one) must fetch it once here, only when it is missing (never refreshed under a running db).
+ensure_db_image() {
+  local img
+  img="$(compose config --images 2>/dev/null | grep -E '^postgres:' | head -n 1 || true)"
+  [ -n "$img" ] || return 0
+  ensure_image "$img"
+}
+
 start_app() {
   use_image "$1"
   compose up -d --pull never app
@@ -99,8 +108,8 @@ main() {
   previous="$(read_state .previous-image)"
   log "deploying $ref (current: ${current:-none})"
 
-  if ! ensure_images "$ref"; then
-    finish 1 not-changed "could not pull $ref; nothing was changed, ${current:-nothing} is still serving"
+  if ! { use_image "$ref" && ensure_images "$ref" && ensure_db_image; }; then
+    finish 1 not-changed "could not pull $ref (or the database image); nothing was changed, ${current:-nothing} is still serving"
   fi
 
   use_image "$ref"

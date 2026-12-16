@@ -33,13 +33,20 @@ transport. For a local production build set `ALLOW_CONSOLE_MAIL=1` (never in rea
 npm install
 npm run db:migrate            # apply migrations to DATABASE_URL
 npm run dev                   # http://localhost:3000
-ADMIN_PASSWORD='your-password' npm run create-admin -- "Name" you@example.com   # trainer account
+read -rs ADMIN_PASSWORD; export ADMIN_PASSWORD     # type the password; nothing is echoed or saved
+npm run create-admin -- "Name" you@example.com        # trainer account
+unset ADMIN_PASSWORD
 ```
 
-The admin password is read from `ADMIN_PASSWORD`, never from an argument, so it stays out of shell
-history and `ps`. A password passed as a third argument is rejected.
+The admin password is read from the `ADMIN_PASSWORD` environment variable, never from an argument, so
+it is not part of the command line that `ps` shows. A password passed as a third argument is rejected.
+Typing it inline (`ADMIN_PASSWORD='...' npm run create-admin ...`) does work, but then the password is
+written to your shell history and stays in the terminal scrollback. Use the `read -rs` recipe above
+(or start the line with a space where `HISTCONTROL=ignorespace` is set) for anything but a throwaway
+local database.
 
 With the console mail transport, verification and reset links appear in the server log.
+
 ## 4. Tests
 
 ```bash
