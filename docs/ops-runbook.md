@@ -1,0 +1,116 @@
+# Academy ops runbook (for Claude and operators)
+
+Owner-facing step-by-step guide (Bangla): [deploy-guide-bn.md](deploy-guide-bn.md). Design and server survey: [the spec](superpowers/specs/2026-12-16-vps-deployment-design.md). Plan and rollout checklist: [the plan](superpowers/plans/2026-12-16-vps-deployment.md).
+
+## Architecture
+
+```
+Browser --https--> Cloudflare (proxy ON, SSL mode Full (strict), WAF, rate limit on /login /register)
+                      |  only Cloudflare ranges are accepted on 443 (origin lock)
+                      v
+   200.234.46.56:443  shared nginx (root, pre-existing neighbours: banglachoti24.com, dietexa.digital)
+                      |  vhost zz-academy.suhanurrahman.com (loads after the neighbours; never default_server)
+                      |  real client IP restored from CF-Connecting-IP (Cloudflare ranges only)
+                      v
+              127.0.0.1:3100  (published by the academy user's rootless Docker)
+   +--------------------------------------------------------------+
+   | user `academy` (no sudo, login shell /bin/sh, forced command) |
+   |   rootless dockerd, compose project `academy` in ~/app:       |
+   |   app (Next.js standalone, read-only fs, uid 1000)  <-> db    |
+   |   (postgres:16, internal network)   migrate (one-off, tools)  |
+   +--------------------------------------------------------------+
+
+GitHub Actions --ssh (ed25519 deploy key, forced command)--> /usr/local/lib/academy/entry.sh
+   sync | provision | deploy <image-ref> | ops <action> [arg]   (anything else exits 64)
+Images: ghcr.io/suhanr/academy:<commit-sha> (runner) and :<commit-sha>-tools (migrate, create-admin)
+```
+
+Root's own Docker (the neighbours' containers) is never touched. Everything of ours runs as `academy` in rootless Docker.
+
+## Scripts (all in `deploy/`)
+
+| File | Runs where | Purpose |
+|---|---|---|
+| `deploy/bootstrap-root.sh` | server, as root, once (idempotent) | preflight, user `academy`, rootless prerequisites, forced-command key + `entry.sh`, nginx vhost + two snippets, certbot cert. Options `--dry-run`, `--rotate-key`, `--host`. Prints `SSH_KNOWN_HOSTS`, `SSH_HOST` and the private key once. Rolls back every nginx path it touched on failure. |
+| `deploy/entry.sh` | server, as the forced command | the only thing the deploy key can run; parses `SSH_ORIGINAL_COMMAND` with whole-string regexes; runs the scripts below with `env -i`. Embedded in the bootstrap (a re-run of the bootstrap is needed after changing it). |
+| `deploy/lib.sh` | sourced | constants, `compose()`, state files, lock, health polling, stdin grammar. |
+| `deploy/provision.sh` | server, as `academy` | rootless Docker setup, writes `~/app/.env` (mode 600), `docker login ghcr.io`, self-check. Secrets arrive on stdin only. |
+| `deploy/remote-deploy.sh` | server, as `academy` | pull if missing, migrate, `up -d app`, health check, automatic rollback, pruning. Ends with `RESULT: <word>`. |
+| `deploy/ops.sh` | server, as `academy` | allow-list: `status`, `logs`, `rollback`, `create-admin`. |
+| `deploy/preflight.sh` | server, as root, read-only | survey of the shared host (used before the bootstrap). |
+| `deploy/docker-compose.yml`, `deploy/env.production.example` | synced to `~/app` | compose file (`app`, `db`, `migrate`) and the `.env` template. |
+| `deploy/nginx/` | embedded in the bootstrap | vhost (http-only and full), `cloudflare-realip.conf`, `academy-origin-lock.conf`. |
+| `deploy/test-*.sh` | CI and local | tests for each part (see CI). `deploy/test-docs.sh` checks these two documents. |
+
+## Workflows (`.github/workflows/`)
+
+- **Deploy** (`deploy.yml`): push to `main` or manual run. Jobs: `ci` (reusable `ci.yml`), `build` (runner and tools images, tag = full commit SHA), `deploy` (environment `production`, `sync`, `deploy <ref>`, advisory public health check). One deploy at a time (`deploy-production`, never cancelled). On another branch it only runs CI.
+- **Ops** (`ops.yml`): manual, only from `main`, environment `production`, group `ops-production`. Inputs: `action` (`status`, `logs`, `rollback`, `create-admin`, `provision`), `tag`, `lines`, `admin_name`, `admin_email`. Inputs are validated in the workflow and again on the server; they reach steps as env vars, never interpolated into scripts.
+- **CI** (`ci.yml`): `workflow_dispatch`, pull requests and `workflow_call`. Main-branch CI runs inside Deploy as `Deploy / ci`. Dev-branch CI: `gh workflow run ci.yml --ref <branch>`.
+
+Provision before the first merge: Ops is only listed once `ops.yml` is on the default branch and runs only from `main`. If it is not there yet, merge first; the first Deploy fails (server not provisioned) and is re-run after `provision`.
+
+## Secrets (GitHub environment `production`, restricted to branch `main`)
+
+| Secret | Used by | Content |
+|---|---|---|
+| `SSH_HOST` | deploy, ops | `200.234.46.56` (plain host or IPv4) |
+| `SSH_PRIVATE_KEY` | deploy, ops | the deploy key printed by the bootstrap (forced-command only) |
+| `SSH_KNOWN_HOSTS` | deploy, ops | one line printed by the bootstrap (server ed25519 host key); host checking is strict |
+| `GHCR_USER` | provision | GitHub user that owns the token (`suhanr`) |
+| `GHCR_TOKEN` | provision | classic PAT with `read:packages` only |
+| `SMTP_URL` | provision | `smtp://LOGIN:KEY@smtp-relay.brevo.com:587`, special characters URL-encoded; no quote, backslash, backtick or `#` |
+| `MAIL_FROM` | provision | `Academy <no-reply@academy.suhanurrahman.com>` |
+| `ADMIN_PASSWORD` | create-admin | set just before the run, deleted right after; never a workflow input (inputs are visible in the run page) |
+
+`GITHUB_TOKEN` (automatic) pushes the images in `build`. Provision writes `.env` on the server; the new values apply at the next deploy (the app container is not restarted by provision). Mail: SPF, DKIM and DMARC are set for the sub-domain `academy.suhanurrahman.com` (DNS-only records, not proxied).
+
+## Logs and status
+
+- Ops `status`: containers, current and previous image, local health, releases on the server (short SHA, full tag).
+- Ops `logs` with `lines` 1 to 1000: the app log, streamed into the run log. Treat it as data (the workflows wrap server output in `::stop-commands::`).
+- Deploy log: the `deploy` job streams the server's output; the last line `RESULT: <word>` (`rolled-back`, `not-changed`, `first-deploy-failed`) drives the annotation.
+- Debug shell, as root on the server: `su -s /bin/bash - academy` (academy's login shell is `/bin/sh` so that no rc file runs before the forced command). Rootless Docker needs `XDG_RUNTIME_DIR=/run/user/$(id -u)` and `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock`.
+- nginx and certbot logs live under `/var/log/nginx` and `/var/log/letsencrypt` as usual.
+
+## Rollback drills
+
+- Automatic: `remote-deploy.sh` restarts the previous image when the new one is not healthy within 90 s (exit 1 `rolled-back`; exit 2 `ROLLBACK FAILED`). First deploy: the app is stopped and the database keeps running.
+- Manual: Ops `rollback` with `tag` = the commit SHA. A full 40-hex tag is used as given (pulled if missing); a short 7 to 39 hex tag must be the prefix of exactly one release known on the server (`status` lists them), else `RESULT: unknown-tag` or `ambiguous-tag` and nothing changes.
+- Implicit: re-running an old successful Deploy run redeploys that SHA (same image tag; the pull happens only if the image is missing on the server).
+- Database: migrations are forward-only. A rollback of the image does not undo a migration; keep migrations backward compatible for one release.
+- Failed migration (`P3009`, "failed migrations in the target database"): later deploys keep failing at `migrate` and nothing changes on the server. No Ops action covers it. Fix by hand as `academy` (`su -s /bin/bash - academy`): inspect `_prisma_migrations`, then `prisma migrate resolve --rolled-back <name>` (or `--applied`) through the tools image, then redeploy.
+- Drill on the real box (rollout checklist item 6): deploy a tag that fails health and confirm the previous version comes back.
+
+## Rotating credentials
+
+- Deploy key: as root run `bash /root/academy-bootstrap.sh --rotate-key` (replaces only the `academy-deploy` line), copy the printed key into `SSH_PRIVATE_KEY`, run Ops `status` to confirm. `SSH_KNOWN_HOSTS` changes only if the server host key changes.
+- Key theft or a modified `~/app`: rotate is not enough, because the thief could have synced scripts that run as `academy`. Rebuild the `academy` user: stop its containers, remove the user and home (this destroys the database volume, so restore from backup once backups exist), re-run the bootstrap, `provision`, deploy.
+- `GHCR_TOKEN`: create a new classic token (`read:packages`), update the secret, run Ops `provision` (it rewrites `.env` and logs in again). Token expiry shows up as a failed pull in Deploy.
+- `SMTP_URL`, `MAIL_FROM`: update the secrets, run Ops `provision`, then deploy so the app reads the new `.env`.
+- Admin password: `create-admin` on an existing email is refused by the app; use the app's own password reset.
+
+## Renewing the Cloudflare IP list
+
+Cloudflare publishes its ranges at https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6. The same list is used twice and must stay identical (`deploy/test-nginx.sh` checks):
+
+1. Edit `deploy/nginx/cloudflare-realip.conf` and `deploy/nginx/academy-origin-lock.conf`, run `bash deploy/test-nginx.sh`.
+2. Re-embed both files in `deploy/bootstrap-root.sh` between the `# BEGIN cf-realip` / `# END cf-realip` and `# BEGIN origin-lock` / `# END origin-lock` markers, run `bash deploy/test-bootstrap.sh`.
+3. On the server, as root: copy the two new files over `/etc/nginx/snippets/academy-cloudflare-realip.conf` and `/etc/nginx/snippets/academy-origin-lock.conf`, run `nginx -t`, then `nginx -s reload`.
+4. Run the new bootstrap with `--dry-run`: it must report nothing to change. The preflight aborts ("exists with content this script did not write") if an installed snippet differs from the embedded copy, so never re-run an old bootstrap after step 3.
+
+Do not let the lock list go stale: a new Cloudflare range that is not in the lock gets its requests dropped.
+
+## Known limits
+
+- Single host, single container, no zero-downtime: a deploy restarts `app` (a few seconds of errors).
+- The login and register rate limiter is in memory (per process, reset on restart); the real limit is the Cloudflare rule.
+- No backups yet. They are added only when the owner asks at the final deploy; until then a lost database volume is lost data.
+- Origin lock: the origin accepts only Cloudflare on HTTPS. Turning the Cloudflare proxy off breaks the site (the lock must be disabled first).
+- The vhost listens on IPv4 only. Port 3100 is reachable only on 127.0.0.1.
+- Not exercised in CI (first seen at rollout): apt installs, `systemctl daemon-reload`, linger and cgroup v2 delegation on the real systemd, certbot behind Cloudflare (with several ACME accounts), the real `nginx -T` of the shared host, a real sshd, IPv6. Rootless tmpfs uid mapping is also unverified.
+- Host hardening (firewall, `fail2ban`, SSH policy, swap, pending reboot) is advice only and not done by us (step 11 of the guide).
+
+## Checks and tests
+
+Run before pushing: `bash deploy/test-docs.sh`, plus the `deploy/test-*.sh` for the part you changed (`test-image.sh`, `test-compose.sh`, `test-nginx.sh`, `test-bootstrap.sh`, `test-remote.sh` need Docker). Scripts must pass `shellcheck`. Before the first real rollout follow the rollout checklist at the end of the plan.

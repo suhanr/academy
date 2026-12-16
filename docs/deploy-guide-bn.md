@@ -1,0 +1,298 @@
+# Academy সার্ভারে ডেপ্লয় করার গাইড (মালিকের জন্য)
+
+এই গাইডে আপনি এক এক করে ১১টি ধাপ করবেন। প্রতিটি ধাপের শেষে "✅ কীভাবে বুঝবেন" লাইন আছে। সেটা না মিললে পরের ধাপে যাবেন না। Claude-কে জানান।
+
+কোড, কমান্ড আর ফাইলের নাম ইংরেজিতেই থাকবে। যা পেস্ট করতে বলা হয়েছে, ঠিক সেটাই পেস্ট করবেন।
+
+**যা লাগবে:** Cloudflare লগইন, GitHub লগইন (রিপো `suhanr/academy`), হোস্টিং কোম্পানির ওয়েব টার্মিনাল (root হিসেবে), একটি ইমেইল ঠিকানা।
+
+**সময়:** প্রায় ১ থেকে ২ ঘণ্টা। প্রথম ডেপ্লয়ে বিল্ড হতে ১০ থেকে ২০ মিনিট লাগে।
+
+**সার্ভারের তথ্য:** ঠিকানা `academy.suhanurrahman.com`, সার্ভারের IP `200.234.46.56`। এই সার্ভারে আরও সাইট চলে (`banglachoti24.com`, `dietexa.digital`)। আমরা শুধু নতুন জিনিস যোগ করি। পুরোনো কিছু বদলাই না।
+
+**কোনো গোপন তথ্য (পাসওয়ার্ড, টোকেন, প্রাইভেট কী) চ্যাটে বা কোডে লিখবেন না।** সবগুলো শুধু GitHub-এর Secrets-এ বসবে।
+
+---
+
+## ধাপ 1: Cloudflare-এ `academy` রেকর্ড দেখে নিন
+
+1. https://dash.cloudflare.com খুলুন এবং `suhanurrahman.com` ডোমেইন বেছে নিন।
+2. বাঁ দিকে **DNS** → **Records** এ যান।
+3. `academy` নামের লাইনটা খুঁজুন। এরকম হতে হবে:
+   - Type: `A`
+   - Name: `academy`
+   - Content: `200.234.46.56`
+   - Proxy status: **Proxied** (কমলা মেঘ চালু)
+4. বাঁ দিকে **SSL/TLS** → **Overview** এ যান। Encryption mode হবে **Full (strict)**। না হলে ওটা বেছে নিন।
+
+**মেঘ কখনো ধূসর (DNS only) করবেন না।** আমাদের সার্ভার শুধু Cloudflare-এর ঠিকানা থেকে আসা সংযোগ নেয়। মেঘ বন্ধ করলে সাইট খুলবে না।
+
+✅ কীভাবে বুঝবেন: রেকর্ডে `200.234.46.56` আর কমলা মেঘ দেখা যাচ্ছে, আর SSL/TLS পাতায় `Full (strict)` লেখা আছে।
+
+---
+
+## ধাপ 2: ইমেইল পাঠানোর অ্যাকাউন্ট (Brevo) আর DNS রেকর্ড
+
+সাইট থেকে ভেরিফিকেশন ইমেইল যাবে। তার জন্য একটি মেইল সার্ভিস লাগে। আমরা Brevo-র ফ্রি প্ল্যান ধরছি। অন্য সার্ভিস নিলে Claude-কে বলুন।
+
+1. https://www.brevo.com এ ফ্রি অ্যাকাউন্ট খুলুন এবং ইমেইল ভেরিফাই করুন।
+2. **Senders, Domains & Dedicated IPs** → **Domains** → **Add a domain** এ যান।
+3. ডোমেইন লিখুন: `academy.suhanurrahman.com` (পুরো `suhanurrahman.com` নয়, শুধু `academy` সাবডোমেইন। তাহলে অন্য সাইটের মেইল সেটিং ছোঁয়া হয় না)।
+4. Brevo আপনাকে কয়েকটি DNS রেকর্ড দেখাবে: একটি verification (`TXT`), DKIM, আর SPF-এর তথ্য। Cloudflare-এ **DNS** → **Records** → **Add record** দিয়ে ঠিক Brevo যেমন দেখায় তেমন বসান।
+   - **SPF:** `academy` নামে `TXT`। Brevo যে মান দেয় সেটাই বসান (সাধারণত `v=spf1 include:spf.brevo.com ~all`)। এই সাবডোমেইনে আগে থেকে SPF থাকলে একটাই রাখুন, দুটো নয়।
+   - **DKIM:** Brevo যেভাবে দেখায় (`CNAME` বা `TXT`)।
+   - **DMARC:** নাম `_dmarc.academy`, Type `TXT`, মান `v=DMARC1; p=none;`
+   - মেইলের সব রেকর্ডে Proxy status হবে **DNS only** (ধূসর মেঘ)। এগুলোর জন্য কমলা মেঘ চলে না।
+5. Brevo-তে ফিরে **Authenticate** চাপুন। কয়েক মিনিট থেকে কয়েক ঘণ্টা লাগতে পারে।
+6. **SMTP & API** → **SMTP** ট্যাবে যান। সেখানে Server (`smtp-relay.brevo.com`), Port (`587`) আর Login দেখবেন। **Generate a new SMTP key** চাপুন এবং কীটা কপি করুন।
+7. এখন `SMTP_URL` বানান:
+
+   ```
+   smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587
+   ```
+
+   - **LOGIN** আর **SMTP_KEY** এর জায়গায় আসল মান বসান।
+   - মানের মধ্যে `@` থাকলে `%40` লিখুন। `:` থাকলে `%3A`। `#` থাকলে `%23`। কোটেশন, ব্যাকস্ল্যাশ বা ব্যাকটিক থাকলে সেগুলোও এনকোড করুন।
+   - ফলাফলে কোনো স্পেস থাকবে না।
+8. `MAIL_FROM` হবে: `Academy <no-reply@academy.suhanurrahman.com>`
+
+এই দুটো মান এখন নোটপ্যাডে রাখুন (ধাপ 3-এ লাগবে)। কাজ শেষে নোটপ্যাড মুছে ফেলবেন।
+
+✅ কীভাবে বুঝবেন: Brevo-র Domains পাতায় `academy.suhanurrahman.com` এর পাশে সবুজ "Authenticated" দেখাচ্ছে।
+
+---
+
+## ধাপ 3: GitHub টোকেন আর `production` পরিবেশের Secrets
+
+### ৩.১ রেজিস্ট্রি টোকেন (শুধু পড়ার অনুমতি)
+
+সার্ভার GitHub-এর `ghcr.io` থেকে অ্যাপের ইমেজ নামাবে। তার জন্য একটি টোকেন লাগে।
+
+1. GitHub-এ ডান উপরে ছবিতে চাপুন → **Settings** → একদম নিচে **Developer settings** → **Personal access tokens** → **Tokens (classic)** → **Generate new token (classic)**।
+2. Note: `academy-ghcr-read`। Expiration: ১ বছর। (মেয়াদ শেষ হলে নতুন বানিয়ে ধাপ ৩.৩ আর ধাপ 5 আবার করতে হবে।)
+3. শুধু **`read:packages`** টিক দিন। আর কিছু না।
+4. **Generate token** চাপুন এবং টোকেনটা কপি করুন। এটা একবারই দেখাবে।
+
+### ৩.২ `production` পরিবেশ বানান
+
+1. GitHub-এ `suhanr/academy` রিপো খুলুন → **Settings** → **Environments** → **New environment**।
+2. নাম লিখুন: `production` → **Configure environment**।
+3. **Deployment branches and tags** এ **Selected branches and tags** বেছে **Add deployment branch or tag rule** চাপুন। নাম দিন `main` → **Add rule**। এতে `production` এর secrets শুধু `main` শাখা ব্যবহার করতে পারবে।
+
+### ৩.৩ Secrets যোগ করুন
+
+একই পাতার **Environment secrets** অংশে **Add environment secret** চাপুন। সাতটা secret লাগবে (Repository secrets নয়, Environment secrets):
+
+| Name | Value |
+|---|---|
+| `SSH_HOST` | `200.234.46.56` |
+| `SSH_PRIVATE_KEY` | ধাপ 4 থেকে পাবেন (এখন বাদ দিন) |
+| `SSH_KNOWN_HOSTS` | ধাপ 4 থেকে পাবেন (এখন বাদ দিন) |
+| `GHCR_USER` | `suhanr` |
+| `GHCR_TOKEN` | ধাপ ৩.১ এর টোকেন |
+| `SMTP_URL` | ধাপ 2 এর `smtp://...` |
+| `MAIL_FROM` | `Academy <no-reply@academy.suhanurrahman.com>` |
+
+এখন `SSH_HOST`, `GHCR_USER`, `GHCR_TOKEN`, `SMTP_URL`, `MAIL_FROM` যোগ করুন। বাকি দুটো ধাপ 4-এর পরে।
+
+প্রতিটি মান এক লাইনে হবে। শুরুতে বা শেষে ফাঁকা জায়গা রাখবেন না।
+
+✅ কীভাবে বুঝবেন: `production` পরিবেশে ৫টি secret-এর নাম দেখা যাচ্ছে (মান দেখা যায় না, সেটাই ঠিক), আর Deployment branches এ `main` লেখা আছে।
+
+---
+
+## ধাপ 4: সার্ভারে `bootstrap-root.sh` চালান আর কী কপি করুন
+
+এই ধাপে সার্ভারে `academy` নামে একটি আলাদা ইউজার, তার Docker, নতুন nginx সাইট ও সার্টিফিকেট বসে। আগের কোনো কিছু মুছে না বা বদলায় না। একবার চালালে আবার চালালেও ক্ষতি নেই।
+
+1. Claude আপনাকে `deploy/bootstrap-root.sh` ফাইলের পুরো লেখা আর তার `sha256sum` মান চ্যাটে দেবে।
+2. হোস্টিং কোম্পানির ওয়েব টার্মিনাল খুলুন (root হিসেবে)।
+3. এটা লিখে Enter চাপুন:
+
+   ```
+   cat > /root/academy-bootstrap.sh <<'ACADEMY_BOOTSTRAP_EOF'
+   ```
+
+4. এবার Claude-এর দেওয়া পুরো ফাইলের লেখা পেস্ট করুন। তারপর নতুন লাইনে এটা লিখে Enter চাপুন:
+
+   ```
+   ACADEMY_BOOTSTRAP_EOF
+   ```
+
+5. পেস্ট ঠিক হয়েছে কিনা মিলিয়ে নিন:
+
+   ```
+   sha256sum /root/academy-bootstrap.sh
+   ```
+
+   যে সংখ্যা-অক্ষরের লম্বা লেখা আসবে, সেটা Claude-এর দেওয়া মানের সঙ্গে অক্ষরে অক্ষরে এক হতে হবে। এক না হলে চালাবেন না। টার্মিনালে পেস্ট করলে অনেক সময় অক্ষর নষ্ট হয়। আবার পেস্ট করে মেলান।
+6. আগে মহড়া চালান। এটা কিছু বদলায় না:
+
+   ```
+   bash /root/academy-bootstrap.sh --dry-run
+   ```
+
+   শেষে `DRY RUN: nothing was changed.` দেখাবে। কোনো লাইনে `ERROR` বা `abort` এলে থামুন এবং Claude-কে পুরো লেখা দেখান।
+7. এবার আসল চালান। ইমেইল দিলে সার্টিফিকেট নবায়নের নোটিশ পাবেন (ঐচ্ছিক):
+
+   ```
+   ACADEMY_CERT_EMAIL=আপনার-ইমেইল bash /root/academy-bootstrap.sh
+   ```
+
+   (`আপনার-ইমেইল` এর জায়গায় আসল ঠিকানা লিখুন। না চাইলে শুধু `bash /root/academy-bootstrap.sh` চালান।)
+8. শেষে স্ক্রিনে তিনটি জিনিস ছাপা হবে। এগুলো GitHub-এ Settings → Environments → `production` → secret-এ বসান (ধাপ ৩.২ এর পাতায় একই জায়গা):
+   - `SSH_KNOWN_HOSTS`: "GitHub secret SSH_KNOWN_HOSTS" লেখার নিচের একটি লাইন (`200.234.46.56 ssh-ed25519 AAAA...`)। এক লাইনে, হুবহু কপি করুন।
+   - `SSH_HOST`: ধাপ 3-এ বসানো আছে। মান `200.234.46.56` কিনা মিলিয়ে নিন।
+   - `SSH_PRIVATE_KEY`: ড্যাশ (`-----`) দিয়ে ঘেরা প্রথম লাইন (যেখানে OPENSSH PRIVATE KEY লেখা) থেকে ড্যাশ দিয়ে ঘেরা শেষ লাইন পর্যন্ত সব লাইন, দুটো লাইনসহ। `====` দিয়ে শুরু হওয়া লাইনগুলো নেবেন না।
+9. কপি করার পর টার্মিনালে `clear` লিখুন। এই প্রাইভেট কী আর কোথাও রাখবেন না, চ্যাটেও দেবেন না। সার্ভারেও এটা থাকে না। হারালে `bash /root/academy-bootstrap.sh --rotate-key` চালালে নতুন কী পাবেন।
+
+✅ কীভাবে বুঝবেন: শেষে "Next steps for the owner" দেখা গেছে এবং `production` পরিবেশে এখন ৭টি secret আছে। ব্রাউজারে https://academy.suhanurrahman.com খুললে `502` ধরনের পাতা আসতে পারে। অ্যাপ এখনো চালু হয়নি, তাই এটা ঠিক। সার্টিফিকেটের সতর্কবার্তা আসলে ধাপ 1 আবার দেখুন।
+
+---
+
+## ধাপ 5: `Ops` → `provision` চালান
+
+এটা সার্ভারে `academy` ইউজারের Docker চালু করে আর আপনার secrets দিয়ে কনফিগ লেখে।
+
+1. GitHub-এ রিপো → **Actions** → বাঁ দিকে **Ops** → **Run workflow**।
+2. **Use workflow from:** `main` বেছে নিন। (`Ops` শুধু `main` থেকে চলে।)
+3. `action` এ `provision` বেছে **Run workflow** চাপুন। বাকি ঘর ফাঁকা রাখুন।
+4. চলা লাইনে চাপুন এবং শেষ পর্যন্ত দেখুন।
+
+**যদি `Ops` তালিকায় না থাকে:** এর মানে `ops.yml` এখনো `main`-এ পৌঁছায়নি। তাহলে আগে ধাপ 6 (merge) করুন। সার্ভার তৈরি না থাকায় প্রথম `Deploy` লাল হবে, সেটা স্বাভাবিক। তারপর ধাপ 5 করুন, এবং ফেল হওয়া Deploy-এ **Re-run all jobs** চাপুন।
+
+✅ কীভাবে বুঝবেন: রান সবুজ, আর লগের শেষে `provision: done` লেখা আছে। `status` চালালে (action = `status`) সার্ভারের হাল দেখতে পাবেন।
+
+---
+
+## ধাপ 6: `main`-এ merge করুন আর `Deploy` দেখুন
+
+1. Claude যে কাজের শাখা (pull request) বানিয়েছে, GitHub-এ সেই **Pull request** খুলুন।
+2. নিচে **Merge pull request** → **Confirm merge** চাপুন।
+3. **Actions** → **Deploy** এ যান। নতুন রান দেখবেন। এতে ধাপগুলো: `ci` (পরীক্ষা), `build` (ইমেইজ বানানো), `deploy` (সার্ভারে পাঠানো)।
+4. প্রথমবার ১০ থেকে ২০ মিনিট লাগে। পরের বার কম।
+
+`deploy` ধাপে সার্ভারে ডাটাবেস মাইগ্রেশন চলে, অ্যাপ চালু হয় আর সার্ভার নিজেই স্বাস্থ্য পরীক্ষা করে। অ্যাপ ঠিকমতো না চললে পুরোনো সংস্করণ নিজে থেকে ফিরে আসে (কিছু না থাকলে অ্যাপ বন্ধ থাকে)।
+
+✅ কীভাবে বুঝবেন: সব ধাপ সবুজ, লগে `Deployed ghcr.io/suhanr/academy:...` আছে, আর ব্রাউজারে https://academy.suhanurrahman.com/api/health খুললে `{"status":"ok"}` আসে।
+
+---
+
+## ধাপ 7: প্রথম অ্যাডমিন বানান (`Ops` → `create-admin`)
+
+পাসওয়ার্ড workflow-এর ঘরে লেখা যাবে না (ওখানে সবাই দেখতে পায়)। তাই একটি অস্থায়ী secret-এ রাখবেন।
+
+1. Settings → **Environments** → `production` → **Add environment secret**।
+   - Name: `ADMIN_PASSWORD`
+   - Value: আপনার পছন্দের পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর, এক লাইনে)।
+2. **Actions** → **Ops** → **Run workflow**: Use workflow from `main`, `action` = `create-admin`, `admin_name` = আপনার নাম, `admin_email` = আপনার ইমেইল। **Run workflow** চাপুন।
+3. রান শেষ হলে **সঙ্গে সঙ্গে** `ADMIN_PASSWORD` secret মুছে দিন (Settings → Environments → `production` → secret-এর পাশে ডাস্টবিন)।
+
+✅ কীভাবে বুঝবেন: লগে `Admin ready: <আপনার ইমেইল>` দেখা যাচ্ছে। https://academy.suhanurrahman.com/login এ ওই ইমেইল-পাসওয়ার্ডে ঢুকতে পারছেন, আর secret তালিকায় `ADMIN_PASSWORD` নেই।
+
+---
+
+## ধাপ 8: রিপোর ডিফল্ট শাখা `main` করুন
+
+1. রিপো → **Settings** → **General** (বা **Branches**) → **Default branch**।
+2. পাশের তীর/বদল বোতামে চাপুন, `main` বেছে **Update** চাপুন, তারপর নিশ্চিত করুন।
+
+✅ কীভাবে বুঝবেন: রিপোর প্রথম পাতায় শাখার নাম `main` দেখাচ্ছে।
+
+---
+
+## ধাপ 9: বিনামূল্যের আপটাইম মনিটর
+
+সাইট বন্ধ হলে ইমেইলে জানতে একটি ফ্রি মনিটর বসান। উদাহরণ UptimeRobot:
+
+1. https://uptimerobot.com এ ফ্রি অ্যাকাউন্ট খুলুন।
+2. **Add New Monitor** → Monitor Type: **HTTP(s)**।
+3. Friendly Name: `Academy`। URL: `https://academy.suhanurrahman.com/api/health`। Interval: ৫ মিনিট।
+4. Alert contact এ আপনার ইমেইল দিন। **Create Monitor** চাপুন।
+
+`/api/health` সাইট ঠিক থাকলে `200` দেয়। ডাটাবেস বা অ্যাপে সমস্যা থাকলে `503` দেয়।
+
+✅ কীভাবে বুঝবেন: মনিটরের পাশে সবুজ **Up** দেখাচ্ছে। (পরে Cloudflare-এর Bot Fight Mode চালু করার পর যদি মনিটর ভুল করে Down দেখায়, Claude-কে বলুন।)
+
+---
+
+## ধাপ 10: নিরাপত্তা সেটিংস (আপনি নিজে চালু করবেন)
+
+### Cloudflare
+
+`suhanurrahman.com` → বাঁ দিকের মেনুতে:
+
+1. **SSL/TLS** → **Edge Certificates** → **Always Use HTTPS** চালু। **Minimum TLS Version** = `TLS 1.2`।
+2. **Security** → **WAF** → **Managed rules**: Cloudflare Managed Ruleset চালু (**Deploy**)। প্ল্যান অনুযায়ী যেটা পাওয়া যায় সেটা।
+3. **Security** → **Bots** (বা Settings): **Bot Fight Mode** চালু।
+4. **Security** → **WAF** → **Rate limiting rules** → **Create rule** (একটি নিয়ম):
+   - Name: `login-register-limit`
+   - If incoming requests match: URI Path **is in** `/login` এবং `/register`
+   - Same characteristics: **IP**
+   - Requests: প্ল্যানে যেটুকু দেয় সেটুকু। যেমন ১০ সেকেন্ডে ১০টি।
+   - Action: **Block**
+
+### GitHub
+
+1. আপনার অ্যাকাউন্ট: Settings → **Password and authentication** → **Two-factor authentication** চালু।
+2. রিপো: Settings → **Branches** (বা **Rules** → **Rulesets**) → `main` এর জন্য নিয়ম:
+   - **Require a pull request before merging** এবং **Require status checks to pass** (`test` চেকটা বেছে নিন)।
+   - **Block force pushes** চালু। শাখা মোছা বন্ধ রাখুন।
+3. রিপো: Settings → **Code security** → **Secret scanning** (আর থাকলে **Push protection**) চালু। প্রাইভেট রিপোতে এটা পাওয়া নাও যেতে পারে।
+
+### ব্যাকআপ
+
+**ডাটাবেসের ব্যাকআপ এখনো বানানো হয়নি।** চূড়ান্ত ডেপ্লয়ের সময় আপনি চাইলে Claude এটা যোগ করবে। তার আগে সার্ভার নষ্ট হলে ডাটা ফেরানো যাবে না। এটা মাথায় রাখুন।
+
+✅ কীভাবে বুঝবেন: Cloudflare-এ http://academy.suhanurrahman.com খুললে নিজে থেকে https-এ চলে যায়। GitHub-এ `main`-এ সরাসরি push করতে গেলে আটকায়।
+
+---
+
+## ধাপ 11: সার্ভার শক্ত করার পরামর্শ (ঐচ্ছিক, আমরা করিনি)
+
+**এগুলো আমরা করিনি। এগুলো এই সার্ভারের সব সাইটকে প্রভাবিত করে। শুধু যদি চান, তবেই করবেন, আর আগে হোস্টিং কোম্পানি বা Claude-এর সঙ্গে কথা বলে নেবেন।**
+
+- **Firewall:** শুধু ২২ (SSH), ৮০, ৪৪৩ খোলা রাখা। (৩১০০ পোর্ট আগে থেকেই বাইরে থেকে বন্ধ।)
+- **`fail2ban`:** বারবার ভুল SSH পাসওয়ার্ড দিলে আইপি আটকে দেয়।
+- **SSH নীতি:** পাসওয়ার্ড লগইন বন্ধ করে শুধু SSH key চালানো। root লগইন বন্ধ করা।
+- **Swap:** RAM কম হলে কিছুটা swap যোগ করা।
+- **বাকি রিবুট:** সার্ভার "reboot required" বললে একটা সুবিধাজনক সময়ে রিবুট করা। (সব সাইট কয়েক মিনিট বন্ধ থাকবে।)
+
+✅ কীভাবে বুঝবেন: এই ধাপ ঐচ্ছিক। না করলেও কিছু ভাঙে না।
+
+---
+
+## কী ছুঁবেন না
+
+- অন্য সাইটের nginx ফাইল, `banglachoti24.com`, `dietexa.digital`, আর সার্ভারে চলা `dietexa-app` কনটেইনার।
+- Cloudflare-এর `academy` রেকর্ডের কমলা মেঘ আর SSL মোড `Full (strict)`।
+- সার্ভারে `academy` ইউজারের ফোল্ডার (`/home/academy`) আর তার `.env`।
+- `production` পরিবেশের secrets (নিজে থেকে মুছবেন না বা বদলাবেন না, যতক্ষণ না Claude বলে)।
+- `bootstrap-root.sh` বারবার চালাবেন না। শুধু Claude বললে চালান।
+- নিজে সার্ভারে `docker` কমান্ড চালিয়ে কিছু মুছবেন না।
+
+---
+
+## কিছু ভুল হলে (সমস্যা হলে কী করবেন)
+
+**সবচেয়ে আগে:** Actions-এ সংশ্লিষ্ট রান খুলে লাল ধাপের লগ পড়ুন। লাল বার্তার একটা শিরোনাম থাকে। না বুঝলে লগের লেখাটা Claude-কে দেখান (পাসওয়ার্ড বা কী কখনো পাঠাবেন না)।
+
+- **`Deploy` ফেল, "rolled back":** নতুন সংস্করণ চালু হয়নি। আগের সংস্করণ আবার চলছে। সাইট চালু আছে। Claude-কে বলুন।
+- **"nothing changed":** নতুন ইমেজ নামানো বা মাইগ্রেশন ব্যর্থ। সাইট যেমন ছিল তেমনই আছে।
+- **"Rollback failed":** সাইট বন্ধ থাকতে পারে। `Ops` → `status`, তারপর `logs` চালান। Claude-কে জানান।
+- **আগের সংস্করণে ফিরে যাওয়া (rollback):** `Ops` → **Run workflow**, `action` = `rollback`, `tag` = সেই সংস্করণের commit SHA (সম্পূর্ণ ৪০ অক্ষর, অথবা `status` তালিকায় দেখানো ছোট ৭ অক্ষর)। আগের সফল `Deploy` রানে **Re-run jobs** চাপাও একই কাজ করে (আগের সংস্করণ ফিরে আসে)।
+- **লগ দেখা:** `Ops` → `action` = `logs`, `lines` = `200` (সর্বোচ্চ ১০০০)। অ্যাপের লগ সরাসরি রানের লগে আসে।
+- **হাল দেখা:** `Ops` → `action` = `status`।
+- **ডেটাবেস মাইগ্রেশন "P3009" বলে ফেল:** আগের একটা মাইগ্রেশন অর্ধেক ফেল করেছে। পরের ডেপ্লয় আটকে থাকবে। এটা Ops থেকে ঠিক হয় না। Claude-কে বলুন, সে ঠিক করার পথ দেখাবে।
+- **Cloudflare ত্রুটি:** `521`/`522`/`523` মানে সার্ভার বা অ্যাপ সাড়া দিচ্ছে না। `525`/`526` মানে TLS সমস্যা। `Full (strict)` আর কমলা মেঘ ঠিক আছে কিনা দেখুন।
+- **ডেটা ফেরানো (restore):** ব্যাকআপ এখনো নেই (ধাপ 10 দেখুন)। তাই ফেরানোর কিছু নেই।
+- **ডেপ্লয় কী চুরি গেছে সন্দেহ হলে:** `production` এর `SSH_PRIVATE_KEY` secret মুছে দিন এবং এখনই Claude-কে জানান। শুধু কী বদলালে যথেষ্ট নয়, কারণ চোর `academy` ইউজারের স্ক্রিপ্ট বদলে রাখতে পারে। তাই `academy` ইউজার সার্ভারে নতুন করে বানাতে হবে (Claude ধাপে ধাপে বলবে)।
+- **নিজে সার্ভারে দেখতে চাইলে** (root টার্মিনাল থেকে, শুধু Claude বললে):
+
+  ```
+  su -s /bin/bash - academy
+  ```
+
+  এটা `academy` ইউজারের শেল দেয়। বের হতে `exit`।
+
+আরও কারিগরি তথ্য আছে `docs/ops-runbook.md`-তে (Claude আর অপারেটরের জন্য, ইংরেজিতে)।
