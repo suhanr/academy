@@ -4,6 +4,7 @@ import { ActionButton } from "@/components/admin/ActionButton";
 import { AdminField } from "@/components/admin/AdminField";
 import { AdminForm } from "@/components/admin/AdminForm";
 import { ReorderButtons } from "@/components/admin/ReorderButtons";
+import { CATEGORIES, COVER_THEMES, LEVELS } from "@/lib/catalog-meta";
 import { formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
 import {
@@ -80,6 +81,35 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
           <AdminField id="description" name="description" label={t("admin.field.description")} kind="textarea" required maxLength={20000} defaultValue={course.description} />
           <AdminField id="priceBdt" name="priceBdt" label={t("admin.field.priceBdt")} kind="number" required maxLength={8} defaultValue={course.priceBdt} hint={t("admin.field.priceHint")} />
           <AdminField id="thumbnailUrl" name="thumbnailUrl" label={t("admin.field.thumbnailUrl")} kind="url" maxLength={2048} defaultValue={course.thumbnailUrl} hint={t("admin.field.thumbnailHint")} />
+          <AdminField
+            id="category"
+            name="category"
+            label={t("admin.field.category")}
+            kind="select"
+            defaultValue={course.category}
+            options={[{ value: "", label: t("admin.field.categoryNone") }, ...CATEGORIES.map((c) => ({ value: c, label: t(`category.${c}`) }))]}
+          />
+          <AdminField
+            id="level"
+            name="level"
+            label={t("admin.field.level")}
+            kind="select"
+            defaultValue={course.level}
+            options={LEVELS.map((l) => ({ value: l, label: t(`level.${l}`) }))}
+          />
+          <AdminField id="instructorName" name="instructorName" label={t("admin.field.instructorName")} maxLength={100} defaultValue={course.instructorName} />
+          <AdminField id="instructorTitle" name="instructorTitle" label={t("admin.field.instructorTitle")} maxLength={150} defaultValue={course.instructorTitle} />
+          <AdminField id="instructorBio" name="instructorBio" label={t("admin.field.instructorBio")} kind="textarea" rows={3} maxLength={1500} defaultValue={course.instructorBio} />
+          <AdminField id="outcomes" name="outcomes" label={t("admin.field.outcomes")} kind="textarea" rows={5} maxLength={3000} defaultValue={course.outcomes} />
+          <AdminField id="requirements" name="requirements" label={t("admin.field.requirements")} kind="textarea" rows={3} maxLength={2000} defaultValue={course.requirements} />
+          <AdminField
+            id="coverTheme"
+            name="coverTheme"
+            label={t("admin.field.coverTheme")}
+            kind="select"
+            defaultValue={course.coverTheme}
+            options={Array.from({ length: COVER_THEMES }, (_, i) => ({ value: String(i), label: `${t("admin.field.coverOption")} ${formatNumber(i + 1, lang)}` }))}
+          />
         </AdminForm>
       </section>
 

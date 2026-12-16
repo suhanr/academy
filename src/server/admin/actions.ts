@@ -23,6 +23,7 @@ import {
   updateCourse,
   updateLesson,
 } from "@/server/courses/service";
+import { CATEGORIES, COVER_THEMES, LEVELS } from "@/lib/catalog-meta";
 import { enrollManually } from "@/server/enrollment/service";
 import { cancelLiveSession, createLiveSession } from "@/server/learning/live";
 import { deleteQuiz, saveQuiz } from "@/server/learning/quiz";
@@ -66,6 +67,14 @@ const updateForm = z.object({
   description: longText.optional(),
   priceBdt: wholeNumber.optional(),
   thumbnailUrl: z.string().max(2048).optional(),
+  category: z.enum(["", ...CATEGORIES]).optional(),
+  level: z.enum(LEVELS).optional(),
+  instructorName: z.string().max(100).optional(),
+  instructorTitle: z.string().max(150).optional(),
+  instructorBio: z.string().max(1500).optional(),
+  outcomes: z.string().max(3000).optional(),
+  requirements: z.string().max(2000).optional(),
+  coverTheme: wholeNumber.pipe(z.number().int().min(0).max(COVER_THEMES - 1)).optional(),
 });
 
 const moduleForm = z.object({ title: shortText });
@@ -126,9 +135,23 @@ export async function createCourseAction(form: FormData): Promise<AdminCreateRes
 export async function updateCourseAction(courseId: string, form: FormData): Promise<AdminResult> {
   const admin = await requireAdmin();
   const id = idField.safeParse(courseId);
-  const fields = pick(form, ["title", "summary", "description", "priceBdt", "thumbnailUrl"]);
+  const fields = pick(form, [
+    "title",
+    "summary",
+    "description",
+    "priceBdt",
+    "thumbnailUrl",
+    "category",
+    "level",
+    "instructorName",
+    "instructorTitle",
+    "instructorBio",
+    "outcomes",
+    "requirements",
+    "coverTheme",
+  ]);
   if (!id.success || !fields) return INVALID;
-  const parsed = updateForm.safeParse(dropEmpty(fields, ["priceBdt"]));
+  const parsed = updateForm.safeParse(dropEmpty(fields, ["priceBdt", "coverTheme"]));
   if (!parsed.success) return INVALID;
   // Known fields only: anything else in the form (status, slug, ...) is ignored.
   const { thumbnailUrl, ...rest } = parsed.data;

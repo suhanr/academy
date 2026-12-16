@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthShell } from "@/components/AuthShell";
 import { AuthForm } from "@/components/AuthForm";
 import { FormField } from "@/components/FormField";
 import { getLang, getT } from "@/lib/i18n";
@@ -8,8 +9,7 @@ import { authFormErrors } from "@/server/auth/form-messages";
 export default async function ForgotPasswordPage() {
   const t = getT(await getLang());
   return (
-    <main className="mx-auto max-w-md space-y-6 p-6">
-      <h1 className="text-2xl font-bold">{t("auth.forgotTitle")}</h1>
+    <AuthShell title={t("auth.forgotTitle")}>
       <p className="text-sm text-slate-700">{t("auth.forgotIntro")}</p>
       <AuthForm
         action={forgotPasswordAction}
@@ -21,10 +21,10 @@ export default async function ForgotPasswordPage() {
         <FormField id="email" name="email" type="email" label={t("auth.email")} autoComplete="email" maxLength={254} />
       </AuthForm>
       <p className="text-sm">
-        <Link href="/login" className="underline">
+        <Link href="/login" className="font-medium text-indigo-700 hover:underline">
           {t("auth.haveAccount")}
         </Link>
       </p>
-    </main>
+    </AuthShell>
   );
 }

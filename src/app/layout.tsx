@@ -1,23 +1,33 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getLang, getT } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Academy",
+  title: { default: "Academy", template: "%s · Academy" },
   description: "Online courses with live trainer sessions",
 };
 
+export const viewport: Viewport = { themeColor: "#4338ca" };
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
+  const t = getT(lang);
   return (
     <html lang={lang}>
       <body className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-900 antialiased">
+        <a
+          href="#main"
+          className="no-print sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-medium focus:text-indigo-700 focus:shadow-lg"
+        >
+          {t("nav.skip")}
+        </a>
         <SiteHeader />
-        <div className="flex-1">{children}</div>
-        <footer className="border-t border-slate-200 bg-white py-6 text-center text-sm text-slate-600">
-          © {new Date().getFullYear()} {getT(lang)("brand.name")}
-        </footer>
+        <div id="main" className="flex-1">
+          {children}
+        </div>
+        <SiteFooter />
       </body>
     </html>
   );

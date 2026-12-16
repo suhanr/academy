@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AuthShell } from "@/components/AuthShell";
 import { AuthForm } from "@/components/AuthForm";
 import { FormField } from "@/components/FormField";
 import { getLang, getT } from "@/lib/i18n";
@@ -17,21 +18,19 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
 
   if (typeof token !== "string" || token.length === 0) {
     return (
-      <main className="mx-auto max-w-md space-y-6 p-6">
-        <h1 className="text-2xl font-bold">{t("auth.resetTitle")}</h1>
+      <AuthShell title={t("auth.resetTitle")}>
         <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
           {t("auth.invalidToken")}
         </p>
         <Link href="/forgot-password" className="text-sm underline">
           {t("auth.forgotPassword")}
         </Link>
-      </main>
+      </AuthShell>
     );
   }
 
   return (
-    <main className="mx-auto max-w-md space-y-6 p-6">
-      <h1 className="text-2xl font-bold">{t("auth.resetTitle")}</h1>
+    <AuthShell title={t("auth.resetTitle")}>
       <AuthForm
         action={resetPasswordAction}
         submitLabel={t("auth.resetSubmit")}
@@ -57,6 +56,6 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
           maxLength={1024}
         />
       </AuthForm>
-    </main>
+    </AuthShell>
   );
 }

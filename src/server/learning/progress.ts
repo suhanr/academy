@@ -94,3 +94,13 @@ export async function progressByCourse(
   for (const entry of out.values()) entry.percent = percentOf(entry.completed, entry.total);
   return out;
 }
+
+/** The enrolled course the student touched most recently (for "Continue learning"), or null. */
+export async function lastActiveCourseId(userId: string): Promise<string | null> {
+  const row = await db.lessonProgress.findFirst({
+    where: { userId, lesson: { module: { course: { enrollments: { some: { userId } } } } } },
+    orderBy: { updatedAt: "desc" },
+    select: { lesson: { select: { module: { select: { courseId: true } } } } },
+  });
+  return row?.lesson.module.courseId ?? null;
+}

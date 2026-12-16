@@ -104,6 +104,12 @@ describe("listEnrollments", () => {
       priceBdt: 700,
       thumbnailUrl: null,
       lessonCount: 3,
+      category: "",
+      level: "BEGINNER",
+      instructorName: "",
+      coverTheme: 0,
+      isDemo: false,
+      totalDurationSec: 0,
     });
     expect(list[0]!.enrolledAt).toBeInstanceOf(Date);
     expect(list[0]!.enrolledAt.getTime()).toBeGreaterThanOrEqual(list[1]!.enrolledAt.getTime());

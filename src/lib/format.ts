@@ -33,3 +33,14 @@ export function formatDuration(totalSec: number, lang: Lang): string {
 export function formatDate(date: Date, lang: Lang): string {
   return new Intl.DateTimeFormat(LOCALES[lang], { dateStyle: "medium", timeZone: "Asia/Dhaka" }).format(date);
 }
+
+/** Total course length such as "2h 30m" (en) or "২ ঘণ্টা ৩০ মিনিট" (bn); empty string when unknown. */
+export function formatTotalDuration(totalSec: number, lang: Lang): string {
+  if (totalSec <= 0) return "";
+  const totalMin = Math.max(1, Math.round(totalSec / 60));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  const n = (v: number) => new Intl.NumberFormat(LOCALES[lang]).format(v);
+  if (lang === "bn") return [h > 0 ? `${n(h)} ঘণ্টা` : "", m > 0 ? `${n(m)} মিনিট` : ""].filter(Boolean).join(" ");
+  return [h > 0 ? `${n(h)}h` : "", m > 0 ? `${n(m)}m` : ""].filter(Boolean).join(" ");
+}

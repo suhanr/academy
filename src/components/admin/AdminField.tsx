@@ -7,6 +7,7 @@ type Common = {
   defaultValue?: string | number | null;
   maxLength?: number;
   rows?: number;
+  options?: Array<{ value: string; label: string }>;
 };
 
 const inputClass =
@@ -22,8 +23,9 @@ export function AdminField({
   defaultValue,
   maxLength,
   rows,
+  options,
   kind = "text",
-}: Common & { kind?: "text" | "email" | "textarea" | "number" | "url" | "datetime" }) {
+}: Common & { kind?: "text" | "email" | "textarea" | "number" | "url" | "datetime" | "select" }) {
   const hintId = hint ? `${id}-hint` : undefined;
   const value = defaultValue === null || defaultValue === undefined ? undefined : String(defaultValue);
   return (
@@ -31,14 +33,22 @@ export function AdminField({
       <label htmlFor={id} className="block text-sm font-medium">
         {label}
       </label>
-      {kind === "textarea" ? (
+      {kind === "select" ? (
+        <select id={id} name={name} defaultValue={value ?? ""} aria-describedby={hintId} className={inputClass}>
+          {(options ?? []).map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      ) : kind === "textarea" ? (
         <textarea
           id={id}
           name={name}
           required={required}
           defaultValue={value}
           maxLength={maxLength}
-          rows={Math.max(5, rows ?? 5)}
+          rows={Math.max(3, rows ?? 5)}
           aria-describedby={hintId}
           className={inputClass}
         />

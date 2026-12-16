@@ -67,7 +67,10 @@ describe("getCourseForEdit", () => {
     const got = await getCourseForEdit(course.id);
     expect(got).not.toBeNull();
     expect(keys(got!)).toEqual(
-      ["createdAt", "description", "id", "modules", "priceBdt", "slug", "status", "summary", "thumbnailUrl", "title", "updatedAt"].sort(),
+      [
+        "category", "coverTheme", "createdAt", "description", "id", "instructorBio", "instructorName", "instructorTitle", "level",
+        "modules", "outcomes", "priceBdt", "requirements", "slug", "status", "summary", "thumbnailUrl", "title", "updatedAt",
+      ].sort(),
     );
     const mods = got!.modules.filter((m) => m.id === m1.id || m.id === m2.id);
     expect(mods.map((m) => m.title)).toEqual(["First", "Second"]);

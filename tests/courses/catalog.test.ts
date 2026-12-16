@@ -42,6 +42,12 @@ describe("listPublishedCourses", () => {
       priceBdt: 2500,
       thumbnailUrl: null,
       lessonCount: 3,
+      category: "",
+      level: "BEGINNER",
+      instructorName: "",
+      coverTheme: 0,
+      isDemo: false,
+      totalDurationSec: 0,
     });
   });
 
@@ -149,16 +155,27 @@ describe("getPublishedCourseBySlug", () => {
       priceBdt: 1000,
       thumbnailUrl: "https://example.com/t.png",
       lessonCount: 3,
+      category: "",
+      level: "BEGINNER",
+      instructorName: "",
+      coverTheme: 0,
+      isDemo: false,
+      totalDurationSec: 120,
+      instructorTitle: "",
+      instructorBio: "",
+      outcomes: [],
+      requirements: [],
+      quizCount: 0,
       modules: [
         {
           id: m1.id,
           title: "First",
           lessons: [
-            { id: expect.any(String), title: "1.1", durationSec: null },
-            { id: expect.any(String), title: "1.2", durationSec: 90 },
+            { id: expect.any(String), title: "1.1", durationSec: null, hasQuiz: false },
+            { id: expect.any(String), title: "1.2", durationSec: 90, hasQuiz: false },
           ],
         },
-        { id: m2.id, title: "Second", lessons: [{ id: expect.any(String), title: "2.1", durationSec: 30 }] },
+        { id: m2.id, title: "Second", lessons: [{ id: expect.any(String), title: "2.1", durationSec: 30, hasQuiz: false }] },
       ],
     });
   });

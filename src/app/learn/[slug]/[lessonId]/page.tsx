@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icon } from "@/components/ui/Icon";
 import { LearnActionButton } from "@/components/learn/CompleteButton";
 import { LessonPlayer } from "@/components/learn/LessonPlayer";
 import { QuizRunner } from "@/components/learn/QuizRunner";
@@ -38,14 +39,23 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
 
   return (
     <main className="space-y-6">
-      <header className="space-y-1">
-        <p className="text-sm text-slate-600">
-          {formatNumber(index + 1, lang)} / {formatNumber(flat.length, lang)}
+      <header className="space-y-2">
+        <p className="flex items-center gap-1.5 text-sm text-slate-600">
+          <Link href={`/courses/${encodeURIComponent(course.slug)}`} className="hover:text-indigo-700 hover:underline">
+            {course.title}
+          </Link>
+          <Icon name="chevronRight" className="h-3.5 w-3.5" />
+          <span>
+            {t("learn.lessonOf")} {formatNumber(index + 1, lang)} / {formatNumber(flat.length, lang)}
+          </span>
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">{lesson.title}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{lesson.title}</h1>
           {lesson.completed ? (
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">✓ {t("learn.completed")}</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+              <Icon name="check" className="h-3.5 w-3.5" />
+              {t("learn.completed")}
+            </span>
           ) : null}
         </div>
       </header>
@@ -60,12 +70,18 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
           labels={{ fullscreen: t("learn.fullscreen"), error: t("learn.videoError") }}
         />
       ) : (
-        <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-slate-600">
-          {lesson.video?.status === "PROCESSING" || lesson.video?.status === "UPLOADING" ? t("learn.videoPreparing") : t("learn.noVideo")}
-        </div>
+        lesson.video || !lesson.description ? (
+          <div className="flex aspect-video items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-slate-600">
+            {lesson.video?.status === "PROCESSING" || lesson.video?.status === "UPLOADING" ? t("learn.videoPreparing") : t("learn.noVideo")}
+          </div>
+        ) : null
       )}
 
-      {lesson.description ? <p className="whitespace-pre-wrap break-words text-slate-800">{lesson.description}</p> : null}
+      {lesson.description ? (
+        <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+          <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">{lesson.description}</p>
+        </article>
+      ) : null}
 
       {lesson.quiz ? (
         <QuizRunner
@@ -99,17 +115,34 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
         />
       ) : null}
 
-      <nav aria-label={t("learn.lessonNav")} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+      {course.progress.total > 0 && course.progress.percent === 100 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <p className="flex items-center gap-2 font-semibold text-emerald-900">
+            <Icon name="award" className="h-5 w-5" />
+            {t("learn.courseDone")}
+          </p>
+          <Link
+            href={`/certificate/${encodeURIComponent(course.slug)}`}
+            className="inline-flex min-h-11 items-center rounded-xl bg-emerald-600 px-5 font-semibold text-white hover:bg-emerald-700"
+          >
+            {t("learn.certificate")}
+          </Link>
+        </div>
+      ) : null}
+
+      <nav aria-label={t("learn.lessonNav")} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
         {prev ? (
-          <Link href={`${base}/${encodeURIComponent(prev.id)}`} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50">
-            ← {t("learn.prev")}
+          <Link href={`${base}/${encodeURIComponent(prev.id)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold hover:bg-slate-50">
+            <Icon name="arrowLeft" className="h-4 w-4" />
+            {t("learn.prev")}
           </Link>
         ) : (
           <span />
         )}
         {next ? (
-          <Link href={`${base}/${encodeURIComponent(next.id)}`} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-            {t("learn.next")} →
+          <Link href={`${base}/${encodeURIComponent(next.id)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 hover:bg-indigo-700">
+            {t("learn.next")}
+            <Icon name="arrowRight" className="h-4 w-4" />
           </Link>
         ) : null}
       </nav>

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma, type Course, type Lesson, type Module } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { CATEGORIES, COVER_THEMES, LEVELS } from "@/lib/catalog-meta";
 import { slugify } from "@/lib/slug";
 import { recordAudit } from "@/server/audit";
 import { removeVideoFiles } from "@/server/video/storage";
@@ -38,8 +39,18 @@ const thumbnailUrl = z
   .nullable();
 
 const createSchema = z.object({ title, summary, description, priceBdt });
+const metaFields = {
+  category: z.enum(["", ...CATEGORIES]),
+  level: z.enum(LEVELS),
+  instructorName: z.string().trim().max(100),
+  instructorTitle: z.string().trim().max(150),
+  instructorBio: z.string().trim().max(1500),
+  outcomes: z.string().max(3000),
+  requirements: z.string().max(2000),
+  coverTheme: z.number().int().min(0).max(COVER_THEMES - 1),
+};
 const patchSchema = z
-  .object({ title, summary, description, priceBdt, thumbnailUrl })
+  .object({ title, summary, description, priceBdt, thumbnailUrl, ...metaFields })
   .partial()
   .strict();
 const lessonSchema = z.object({
@@ -128,6 +139,14 @@ export async function updateCourse(
     description: string;
     priceBdt: number;
     thumbnailUrl: string | null;
+    category: string;
+    level: (typeof LEVELS)[number];
+    instructorName: string;
+    instructorTitle: string;
+    instructorBio: string;
+    outcomes: string;
+    requirements: string;
+    coverTheme: number;
   }>,
   actorId: string,
 ): Promise<Course> {

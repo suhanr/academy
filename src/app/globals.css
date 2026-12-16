@@ -1,21 +1,72 @@
 @import "tailwindcss";
+/* Self-hosted fonts (npm packages, served from our own origin; the CSP allows no external fonts).
+   Inter covers Latin; Hind Siliguri covers Bangla. The browser downloads only the files it needs. */
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource/hind-siliguri/bengali-400.css";
+@import "@fontsource/hind-siliguri/bengali-500.css";
+@import "@fontsource/hind-siliguri/bengali-600.css";
+@import "@fontsource/hind-siliguri/bengali-700.css";
 
 @theme {
-  /* System fonts only (CSP allows no external fonts); Bengali falls back to the device's own font. */
-  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", "Hind Siliguri", "Kohinoor Bangla", "Nirmala UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", "Kohinoor Bangla", "Nirmala UI", Roboto, sans-serif;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 16px rgb(15 23 42 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.06), 0 16px 40px rgb(15 23 42 / 0.12);
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
 }
 
 body {
   line-height: 1.65;
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* Bangla needs more line height than Latin to keep its matras readable. */
+:lang(bn) body,
+html:lang(bn) {
+  line-height: 1.75;
 }
 
 :focus-visible {
   outline: 2px solid var(--color-indigo-600);
   outline-offset: 2px;
+}
+
+/* Disclosure widgets (<details>) used for the curriculum, FAQ and menus: no default marker. */
+summary {
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details[open] > summary .chevron {
+  transform: rotate(180deg);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.fade-up {
+  animation: fade-up 0.5s ease-out both;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

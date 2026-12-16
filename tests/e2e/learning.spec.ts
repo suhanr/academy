@@ -138,7 +138,7 @@ test("an enrolled student streams the encrypted video, passes the quiz and sees 
   await shot(page, "student-quiz-passed");
 
   await page.goto("/dashboard");
-  await expect(page.getByText("1 / 2 lessons completed (50%)")).toBeVisible();
+  await expect(page.getByText("1 / 2 lessons completed (50%)").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue learning" })).toBeVisible();
   await shot(page, "student-dashboard");
 

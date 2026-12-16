@@ -78,13 +78,22 @@ export async function listEnrollments(userId: string): Promise<Array<{ course: C
           summary: true,
           priceBdt: true,
           thumbnailUrl: true,
-          modules: { select: { _count: { select: { lessons: true } } } },
+          category: true,
+          level: true,
+          instructorName: true,
+          coverTheme: true,
+          isDemo: true,
+          modules: { select: { lessons: { select: { durationSec: true } } } },
         },
       },
     },
   });
   return rows.map(({ createdAt, course: { modules, ...card } }) => ({
     enrolledAt: createdAt,
-    course: { ...card, lessonCount: modules.reduce((sum, m) => sum + m._count.lessons, 0) },
+    course: {
+      ...card,
+      lessonCount: modules.reduce((sum, m) => sum + m.lessons.length, 0),
+      totalDurationSec: modules.reduce((sum, m) => sum + m.lessons.reduce((s, l) => s + (l.durationSec ?? 0), 0), 0),
+    },
   }));
 }

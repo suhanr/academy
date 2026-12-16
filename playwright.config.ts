@@ -73,6 +73,7 @@ export default defineConfig({
       ALLOW_CONSOLE_MAIL: "1",
       MAIL_FROM: process.env.MAIL_FROM ?? "Academy <no-reply@example.com>",
       VIDEO_DIR,
+      DEMO_SEED: "0",
     },
   },
 });

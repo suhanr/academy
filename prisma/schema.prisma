@@ -27,6 +27,13 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  ALL
+}
+
 enum VideoStatus {
   UPLOADING
   PROCESSING
@@ -46,14 +53,14 @@ enum EnrollmentSource {
 }
 
 model User {
-  id              String       @id @default(cuid())
-  email           String       @unique // stored lowercase and trimmed
+  id              String           @id @default(cuid())
+  email           String           @unique // stored lowercase and trimmed
   name            String
   passwordHash    String
-  role            Role         @default(STUDENT)
+  role            Role             @default(STUDENT)
   emailVerifiedAt DateTime?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
   sessions        Session[]
   emailTokens     EmailToken[]
   orders          Order[]
@@ -61,6 +68,7 @@ model User {
   progress        LessonProgress[]
   quizAttempts    QuizAttempt[]
   liveBookings    LiveBooking[]
+  certificates    Certificate[]
 }
 
 model Session {
@@ -90,20 +98,32 @@ model EmailToken {
 }
 
 model Course {
-  id           String       @id @default(cuid())
-  slug         String       @unique
-  title        String
-  summary      String
-  description  String
-  priceBdt     Int
-  thumbnailUrl String?
-  status       CourseStatus @default(DRAFT)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  modules      Module[]
-  orders       Order[]
-  enrollments  Enrollment[]
-  liveSessions LiveSession[]
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  title           String
+  summary         String
+  description     String
+  priceBdt        Int
+  thumbnailUrl    String?
+  // Catalog metadata. category is one of src/lib/catalog-meta.ts CATEGORIES; outcomes and
+  // requirements are plain text, one item per line. coverTheme picks the generated cover artwork.
+  category        String        @default("")
+  level           CourseLevel   @default(BEGINNER)
+  instructorName  String        @default("")
+  instructorTitle String        @default("")
+  instructorBio   String        @default("")
+  outcomes        String        @default("")
+  requirements    String        @default("")
+  coverTheme      Int           @default(0)
+  isDemo          Boolean       @default(false)
+  status          CourseStatus  @default(DRAFT)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  modules         Module[]
+  orders          Order[]
+  enrollments     Enrollment[]
+  liveSessions    LiveSession[]
+  certificates    Certificate[]
 
   @@index([status])
 }
@@ -124,15 +144,15 @@ model Module {
 }
 
 model Lesson {
-  id          String   @id @default(cuid())
+  id          String           @id @default(cuid())
   moduleId    String
-  module      Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module      Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   title       String
   description String?
   durationSec Int?
   position    Int
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
   video       Video?
   quiz        Quiz?
   progress    LessonProgress[]
@@ -292,4 +312,25 @@ model LiveBooking {
 
   @@unique([sessionId, userId])
   @@index([userId])
+}
+
+// Issued the first time a student who finished every lesson opens their certificate.
+// `code` is the public verification code (/verify/<code>).
+model Certificate {
+  id       String   @id @default(cuid())
+  code     String   @unique
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  issuedAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+}
+
+// One-row-per-key markers, e.g. "demo-content" so the demo courses are seeded only once and
+// stay deleted after the owner removes them.
+model SiteFlag {
+  key       String   @id
+  createdAt DateTime @default(now())
 }

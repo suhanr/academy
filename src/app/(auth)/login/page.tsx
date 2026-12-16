@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthShell } from "@/components/AuthShell";
 import { AuthForm } from "@/components/AuthForm";
 import { FormField } from "@/components/FormField";
 import { getLang, getT } from "@/lib/i18n";
@@ -15,8 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const notice = params.reset ? t("auth.resetDone") : params.verified ? t("auth.verifyDone") : null;
 
   return (
-    <main className="mx-auto max-w-md space-y-6 p-6">
-      <h1 className="text-2xl font-bold">{t("auth.loginTitle")}</h1>
+    <AuthShell title={t("auth.loginTitle")}>
       {notice ? (
         <p role="status" className="rounded border border-green-300 bg-green-50 p-3 text-sm text-green-800">
           {notice}
@@ -40,13 +40,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         />
       </AuthForm>
       <p className="flex flex-col gap-2 text-sm">
-        <Link href="/forgot-password" className="underline">
+        <Link href="/forgot-password" className="font-medium text-indigo-700 hover:underline">
           {t("auth.forgotPassword")}
         </Link>
-        <Link href="/register" className="underline">
+        <Link href="/register" className="font-medium text-indigo-700 hover:underline">
           {t("auth.noAccount")}
         </Link>
       </p>
-    </main>
+    </AuthShell>
   );
 }

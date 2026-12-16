@@ -254,3 +254,36 @@ test("the malformed-escape 404 carries the CSP and the other security headers", 
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
 });
+
+test("public information pages, catalog filters and the 404 page work for visitors", async ({ page }) => {
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { level: 1, name: "About Academy" })).toBeVisible();
+  await page.goto("/faq");
+  await expect(page.getByRole("heading", { level: 1, name: "Frequently asked questions" })).toBeVisible();
+  await page.getByText("How do I get started?").click();
+  await expect(page.getByText("Create a free account, pick a course")).toBeVisible();
+  for (const path of ["/terms", "/privacy", "/refund"]) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+
+  // Catalog: the free course is found by free-text search and the paid one is filtered out.
+  await page.goto("/courses?q=" + encodeURIComponent(FREE_TITLE));
+  await expect(page.getByRole("heading", { level: 3, name: FREE_TITLE })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: PAID_TITLE })).toHaveCount(0);
+  await page.goto("/courses?price=paid");
+  await expect(page.getByRole("heading", { level: 3, name: PAID_TITLE })).toBeVisible();
+  await page.goto("/courses?q=zzzzzz-no-match");
+  await expect(page.getByText("No course matches your search")).toBeVisible();
+
+  // Certificates: an unknown code is rejected without leaking anything.
+  await page.goto("/verify/ACD-NOPE0-NOPE0");
+  await expect(page.getByText("No certificate was found for this code.")).toBeVisible();
+  await page.goto("/certificate/anything");
+  await expect(page).toHaveURL(/\/login/);
+
+  const missing = await page.goto("/this-page-does-not-exist");
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});

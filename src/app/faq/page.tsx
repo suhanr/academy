@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { Faq } from "@/components/Faq";
+import { getLang, getT } from "@/lib/i18n";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getT(await getLang())("faq.title") };
+}
+
+export default async function FaqPage() {
+  const t = getT(await getLang());
+  return (
+    <main>
+      <section className="bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 text-white">
+        <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t("faq.title")}</h1>
+          <p className="mt-3 text-indigo-100">{t("faq.intro")}</p>
+        </div>
+      </section>
+      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+        <Faq t={t} />
+      </div>
+    </main>
+  );
+}

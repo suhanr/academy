@@ -62,6 +62,14 @@ export type CourseForEdit = {
   description: string;
   priceBdt: number;
   thumbnailUrl: string | null;
+  category: string;
+  level: string;
+  instructorName: string;
+  instructorTitle: string;
+  instructorBio: string;
+  outcomes: string;
+  requirements: string;
+  coverTheme: number;
   status: CourseStatusValue;
   createdAt: Date;
   updatedAt: Date;
@@ -95,6 +103,14 @@ export async function getCourseForEdit(id: string): Promise<CourseForEdit | null
       description: true,
       priceBdt: true,
       thumbnailUrl: true,
+      category: true,
+      level: true,
+      instructorName: true,
+      instructorTitle: true,
+      instructorBio: true,
+      outcomes: true,
+      requirements: true,
+      coverTheme: true,
       status: true,
       createdAt: true,
       updatedAt: true,

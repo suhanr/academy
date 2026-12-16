@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AuthShell } from "@/components/AuthShell";
 import { getLang, getT } from "@/lib/i18n";
 import { verifyEmailAction } from "@/server/auth/actions";
 
@@ -16,8 +17,7 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
   const canConfirm = typeof token === "string" && token.length > 0 && !error;
 
   return (
-    <main className="mx-auto max-w-md space-y-6 p-6">
-      <h1 className="text-2xl font-bold">{t("auth.verifyTitle")}</h1>
+    <AuthShell title={t("auth.verifyTitle")}>
       {canConfirm ? (
         <form action={verifyEmailAction} className="space-y-4">
           <p className="text-sm text-slate-700">{t("auth.verifyPrompt")}</p>
@@ -44,6 +44,6 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
           </p>
         </>
       )}
-    </main>
+    </AuthShell>
   );
 }

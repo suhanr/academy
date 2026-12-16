@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthShell } from "@/components/AuthShell";
 import { AuthForm } from "@/components/AuthForm";
 import { FormField } from "@/components/FormField";
 import { getLang, getT } from "@/lib/i18n";
@@ -8,8 +9,7 @@ import { authFormErrors } from "@/server/auth/form-messages";
 export default async function RegisterPage() {
   const t = getT(await getLang());
   return (
-    <main className="mx-auto max-w-md space-y-6 p-6">
-      <h1 className="text-2xl font-bold">{t("auth.registerTitle")}</h1>
+    <AuthShell title={t("auth.registerTitle")}>
       <AuthForm
         action={registerAction}
         submitLabel={t("auth.submitRegister")}
@@ -38,10 +38,10 @@ export default async function RegisterPage() {
         />
       </AuthForm>
       <p className="text-sm">
-        <Link href="/login" className="underline">
+        <Link href="/login" className="font-medium text-indigo-700 hover:underline">
           {t("auth.haveAccount")}
         </Link>
       </p>
-    </main>
+    </AuthShell>
   );
 }
