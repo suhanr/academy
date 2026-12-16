@@ -23,6 +23,7 @@ export const en = {
   "auth.emailTaken": "An account with this email already exists.",
   "auth.tooManyAttempts": "Too many attempts. Please try again later.",
   "auth.verifyEmailSent": "We sent a verification link to your email.",
+  "auth.mailUnavailable": "The email service is not available right now. Please try again later.",
   "auth.invalidInput": "Please check the details you entered and try again.",
   "auth.weakPassword": "Password must be at least 8 characters and not too long.",
   "auth.invalidToken": "This link is invalid or has expired. Please request a new one.",

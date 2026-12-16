@@ -68,11 +68,11 @@ CI gates deploys: the `security` job in `ci.yml` (Trivy image scan, `npm audit -
 | `SSH_KNOWN_HOSTS` | deploy, ops | one line printed by the bootstrap (server ed25519 host key); host checking is strict |
 | `GHCR_USER` | provision | GitHub user that owns the token (`suhanr`) |
 | `GHCR_TOKEN` | provision | classic PAT with `read:packages` only |
-| `SMTP_URL` | provision | `smtp://LOGIN:KEY@smtp-relay.brevo.com:587`, special characters URL-encoded; no quote, backslash, backtick or `#` |
-| `MAIL_FROM` | provision | `Academy <no-reply@academy.suhanurrahman.com>` |
+| `SMTP_URL` | provision (optional) | `smtp://LOGIN:KEY@smtp-relay.brevo.com:587`, special characters URL-encoded; no quote, backslash, backtick or `#`. Unset or empty: `.env` gets `MAIL_TRANSPORT=disabled` and no `SMTP_URL` |
+| `MAIL_FROM` | provision (optional) | `Academy <no-reply@academy.suhanurrahman.com>` (this is also the default when unset) |
 | `ADMIN_PASSWORD` | create-admin | set just before the run, deleted right after; never a workflow input (inputs are visible in the run page) |
 
-`GITHUB_TOKEN` (automatic) pushes the images in `build`. `provision` rewrites `.env` on the server; the app only reads it at the next deploy (the app container is not restarted by provision). Mail: SPF, DKIM and DMARC are set for the sub-domain `academy.suhanurrahman.com` (DNS-only records, not proxied).
+`GITHUB_TOKEN` (automatic) pushes the images in `build`. `provision` rewrites `.env` on the server; the app only reads it at the next deploy (the app container is not restarted by provision). Mail: while the site is under development email is OFF (`SMTP_URL` secret unset, `.env` has `MAIL_TRANSPORT=disabled`). Registration then answers "email service is not available" (no account is left behind), password reset stays generic and sends nothing, and admins created by `create-admin` (already verified) log in normally. To turn email on: set up the provider (SPF, DKIM, DMARC for the sub-domain `academy.suhanurrahman.com`, DNS-only records), add the `SMTP_URL` and `MAIL_FROM` secrets, run Ops `provision`, then redeploy the current release (Ops `rollback` with `tag` = the current SHA from `status`, or the next normal Deploy) because the app only reads `.env` when its container is recreated.
 
 ## Logs and status
 
@@ -96,8 +96,8 @@ CI gates deploys: the `security` job in `ci.yml` (Trivy image scan, `npm audit -
 - Deploy key: as root run `bash /root/academy-bootstrap.sh --rotate-key` (replaces only the `academy-deploy` line), copy the printed key into `SSH_PRIVATE_KEY`, run Ops `status` to confirm. `SSH_KNOWN_HOSTS` changes only if the server host key changes.
 - Key theft or a modified `~/app`: rotate is not enough, because the thief could have synced scripts that run as `academy`. Rebuild the `academy` user: stop its containers, remove the user and home (this destroys the database volume, so restore from backup once backups exist), re-run the bootstrap, `provision`, deploy.
 - `GHCR_TOKEN`: create a new classic token (`read:packages`), update the secret, run Ops `provision` (it rewrites `.env` and logs in again). Token expiry shows up as a failed pull in Deploy.
-- `SMTP_URL`, `MAIL_FROM`: update the secrets, run Ops `provision`, then deploy so the app reads the new `.env`.
-- Admin password: `create-admin` on an existing email is refused by the app; use the app's own password reset.
+- `SMTP_URL`, `MAIL_FROM`: update the secrets (both optional; removing `SMTP_URL` switches email off again), run Ops `provision`, then redeploy so the app reads the new `.env`.
+- Admin password: `create-admin` on an existing email is refused by the app; use the app's own password reset. That needs email on: while mail is disabled there is no reset, so keep the `create-admin` password safe.
 
 ## Renewing the Cloudflare IP list
 

@@ -9,6 +9,7 @@ const KEYS: Record<AuthErrorCode, MessageKey> = {
   INVALID_CREDENTIALS: "auth.invalidCredentials",
   EMAIL_NOT_VERIFIED: "auth.emailNotVerified",
   RATE_LIMITED: "auth.tooManyAttempts",
+  MAIL_UNAVAILABLE: "auth.mailUnavailable",
 };
 
 /** Maps any thrown value to a translatable message key; unknown errors become the generic one. */

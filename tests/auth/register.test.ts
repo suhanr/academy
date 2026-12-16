@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import { sha256 } from "@/lib/tokens";
 import { AuthError } from "@/server/auth/errors";
 import { normalizeEmail, registerUser, verifyEmail, type AuthDeps } from "@/server/auth/service";
-import type { Mailer } from "@/server/mail/mailer";
+import { DisabledMailer, type Mailer } from "@/server/mail/mailer";
 import { resetDb } from "../helpers/db";
 import { InMemoryMailer } from "../helpers/mailer";
 
@@ -159,6 +159,26 @@ describe("registerUser when the verification mail fails", () => {
     await registerUser(valid, deps);
     await expectAuthError(registerUser(valid, { mailer: failing, now: () => clock }), "EMAIL_TAKEN");
     expect(await db.user.count()).toBe(1);
+  });
+});
+
+describe("registerUser when mail is disabled", () => {
+  it("rolls back and reports MAIL_UNAVAILABLE without logging recipient details", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expectAuthError(
+        registerUser(valid, { mailer: new DisabledMailer(), now: () => clock }),
+        "MAIL_UNAVAILABLE",
+      );
+      expect(await db.user.count()).toBe(0);
+      expect(await db.emailToken.count()).toBe(0);
+      const logged = [...warn.mock.calls, ...err.mock.calls].flat().join(" ");
+      expect(logged).not.toContain(valid.email);
+    } finally {
+      warn.mockRestore();
+      err.mockRestore();
+    }
   });
 });
 

@@ -12,6 +12,7 @@ const MESSAGES: Record<AuthError["code"], string> = {
   INVALID_CREDENTIALS: "Unexpected credentials error.",
   EMAIL_NOT_VERIFIED: "Unexpected verification error.",
   RATE_LIMITED: "Unexpected rate limit error.",
+  MAIL_UNAVAILABLE: "Unexpected mail error.",
 };
 
 async function main(): Promise<number> {

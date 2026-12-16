@@ -4,7 +4,7 @@
 
 কোড, কমান্ড আর ফাইলের নাম ইংরেজিতেই থাকবে। যা পেস্ট করতে বলা হয়েছে, ঠিক সেটাই পেস্ট করবেন।
 
-**যা লাগবে:** Cloudflare লগইন, GitHub লগইন (রিপো `suhanr/academy`), হোস্টিং কোম্পানির ওয়েব টার্মিনাল (root হিসেবে), একটি ইমেইল ঠিকানা।
+**যা লাগবে:** Cloudflare লগইন, GitHub লগইন (রিপো `suhanr/academy`), হোস্টিং কোম্পানির ওয়েব টার্মিনাল (root হিসেবে), একটি ইমেইল ঠিকানা (অ্যাডমিন অ্যাকাউন্টের জন্য)। ইমেইল পাঠানোর সার্ভিস এখন লাগবে না।
 
 **সময়:** প্রায় ১ থেকে ২ ঘণ্টা। প্রথম ডেপ্লয়ে বিল্ড হতে ১০ থেকে ২০ মিনিট লাগে।
 
@@ -31,34 +31,28 @@
 
 ---
 
-## ধাপ 2: ইমেইল পাঠানোর অ্যাকাউন্ট (Brevo) আর DNS রেকর্ড
+## ধাপ 2: ইমেইল পরে চালু করব (এখন কিছু করার নেই)
 
-সাইট থেকে ভেরিফিকেশন ইমেইল যাবে। তার জন্য একটি মেইল সার্ভিস লাগে। আমরা Brevo-র ফ্রি প্ল্যান ধরছি। অন্য সার্ভিস নিলে Claude-কে বলুন।
+সাইট এখনো তৈরির অবস্থায়। তাই এখন ইমেইল সেটআপ করছি না। Brevo, SPF, DKIM, `SMTP_URL`, `MAIL_FROM` কিছুই এখন লাগবে না। এই ধাপে আপনার কিছু করার নেই। শুধু নিচেরটুকু জেনে রাখুন।
 
-1. https://www.brevo.com এ ফ্রি অ্যাকাউন্ট খুলুন এবং ইমেইল ভেরিফাই করুন।
-2. **Senders, Domains & Dedicated IPs** → **Domains** → **Add a domain** এ যান।
-3. ডোমেইন লিখুন: `academy.suhanurrahman.com` (পুরো `suhanurrahman.com` নয়, শুধু `academy` সাবডোমেইন। তাহলে অন্য সাইটের মেইল সেটিং ছোঁয়া হয় না)।
-4. Brevo আপনাকে কয়েকটি DNS রেকর্ড দেখাবে: একটি verification (`TXT`), DKIM, আর SPF-এর তথ্য। Cloudflare-এ **DNS** → **Records** → **Add record** দিয়ে ঠিক Brevo যেমন দেখায় তেমন বসান।
-   - **SPF:** `academy` নামে `TXT`। Brevo যে মান দেয় সেটাই বসান (সাধারণত `v=spf1 include:spf.brevo.com ~all`)। এই সাবডোমেইনে আগে থেকে SPF থাকলে একটাই রাখুন, দুটো নয়।
-   - **DKIM:** Brevo যেভাবে দেখায় (`CNAME` বা `TXT`)।
-   - **DMARC:** নাম `_dmarc.academy`, Type `TXT`, মান `v=DMARC1; p=none;`
-   - মেইলের সব রেকর্ডে Proxy status হবে **DNS only** (ধূসর মেঘ)। এগুলোর জন্য কমলা মেঘ চলে না।
-5. Brevo-তে ফিরে **Authenticate** চাপুন। কয়েক মিনিট থেকে কয়েক ঘণ্টা লাগতে পারে।
-6. **SMTP & API** → **SMTP** ট্যাবে যান। সেখানে Server (`smtp-relay.brevo.com`), Port (`587`) আর Login দেখবেন। **Generate a new SMTP key** চাপুন এবং কীটা কপি করুন।
-7. এখন `SMTP_URL` বানান:
+**ইমেইল বন্ধ থাকলে কী হবে:**
 
-   ```
-   smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587
-   ```
+- ছাত্ররা নতুন অ্যাকাউন্ট খুলতে পারবে না। (নিবন্ধনে ইমেইল যাচাই লাগে।) চেষ্টা করলে "ইমেইল সেবা এখন চালু নেই" লেখা দেখাবে। কোনো অর্ধেক অ্যাকাউন্ট থেকে যাবে না।
+- পাসওয়ার্ড ভুলে গেলে রিসেট করা যাবে না। (রিসেটেও ইমেইল লাগে।) পাতায় সাধারণ বার্তাই আসবে, কিন্তু কোনো ইমেইল যাবে না।
+- অ্যাডমিন লগইন ঠিক কাজ করবে। ধাপ 7-এ `create-admin` দিয়ে যে অ্যাডমিন বানাবেন, সে আগে থেকেই যাচাই করা। সে লগইন করে অ্যাডমিন পোর্টাল ব্যবহার করতে পারবে।
+- সাইটের বাকি সব (কোর্স দেখা, অ্যাডমিন কাজ) আগের মতোই চলবে।
 
-   - **LOGIN** আর **SMTP_KEY** এর জায়গায় আসল মান বসান।
-   - মানের মধ্যে `@` থাকলে `%40` লিখুন। `:` থাকলে `%3A`। `#` থাকলে `%23`। কোটেশন, ব্যাকস্ল্যাশ বা ব্যাকটিক থাকলে সেগুলোও এনকোড করুন।
-   - ফলাফলে কোনো স্পেস থাকবে না।
-8. `MAIL_FROM` হবে: `Academy <no-reply@academy.suhanurrahman.com>`
+**পরে ইমেইল চালু করতে (যখন আপনি বলবেন):**
 
-এই দুটো মান এখন নোটপ্যাডে রাখুন (ধাপ 3-এ লাগবে)। কাজ শেষে নোটপ্যাড মুছে ফেলবেন।
+1. Claude আপনাকে Brevo আর DNS-এর ধাপ দেবে। শেষে আপনি একটি `SMTP_URL` (যেমন `smtp://LOGIN:KEY@smtp-relay.brevo.com:587`) আর `MAIL_FROM` (`Academy <no-reply@academy.suhanurrahman.com>`) পাবেন।
+2. Settings → **Environments** → `production` → **Add environment secret** দিয়ে `SMTP_URL` আর `MAIL_FROM` যোগ করুন।
+3. **Actions** → **Ops** → **Run workflow**: `main` বেছে `action` = `provision` চালান। এটা সার্ভারের `.env` নতুন করে লেখে (`MAIL_TRANSPORT=smtp`)।
+4. অ্যাপ `.env` পড়ে শুধু নতুন করে চালু হওয়ার সময়। তাই এবার একই সংস্করণ আবার চালু করুন: **Ops** → `status` চালিয়ে `current image` এর শেষের কমিট কোড (SHA) দেখুন। তারপর **Ops** → `action` = `rollback`, `tag` = ওই কোড দিয়ে চালান। (নাম rollback, কিন্তু একই সংস্করণ দিলে শুধু অ্যাপ নতুন সেটিং নিয়ে আবার চালু হয়।) অথবা পরের যেকোনো নতুন `Deploy` এটা নিজেই করে দেবে।
+5. পরীক্ষা: https://academy.suhanurrahman.com/register এ নতুন অ্যাকাউন্ট খুলে দেখুন ইমেইল আসে কিনা।
 
-✅ কীভাবে বুঝবেন: Brevo-র Domains পাতায় `academy.suhanurrahman.com` এর পাশে সবুজ "Authenticated" দেখাচ্ছে।
+আবার বন্ধ করতে চাইলে secrets দুটো মুছে `provision` চালান, তারপর উপরের ৪ নম্বর কাজ করুন।
+
+✅ কীভাবে বুঝবেন: এই ধাপে কিছু করার নেই। ধাপ 6-এ provision-এর লগে `mail: DISABLED` দেখালে বুঝবেন ইমেইল বন্ধ আছে, আর সেটাই এখন ঠিক।
 
 ---
 
@@ -81,7 +75,7 @@
 
 ### ৩.৩ Secrets যোগ করুন
 
-একই পাতার **Environment secrets** অংশে **Add environment secret** চাপুন। সাতটা secret লাগবে (Repository secrets নয়, Environment secrets):
+একই পাতার **Environment secrets** অংশে **Add environment secret** চাপুন। পাঁচটা secret লাগবে (Repository secrets নয়, Environment secrets)। ইমেইলের `SMTP_URL` আর `MAIL_FROM` এখন লাগবে না (ধাপ 2 দেখুন):
 
 | Name | Value |
 |---|---|
@@ -90,14 +84,12 @@
 | `SSH_KNOWN_HOSTS` | ধাপ 4 থেকে পাবেন (এখন বাদ দিন) |
 | `GHCR_USER` | `suhanr` |
 | `GHCR_TOKEN` | ধাপ ৩.১ এর টোকেন |
-| `SMTP_URL` | ধাপ 2 এর `smtp://...` |
-| `MAIL_FROM` | `Academy <no-reply@academy.suhanurrahman.com>` |
 
-এখন `SSH_HOST`, `GHCR_USER`, `GHCR_TOKEN`, `SMTP_URL`, `MAIL_FROM` যোগ করুন। বাকি দুটো ধাপ 4-এর পরে।
+এখন `SSH_HOST`, `GHCR_USER`, `GHCR_TOKEN` যোগ করুন। বাকি দুটো ধাপ 4-এর পরে।
 
 প্রতিটি মান এক লাইনে হবে। শুরুতে বা শেষে ফাঁকা জায়গা রাখবেন না।
 
-✅ কীভাবে বুঝবেন: `production` পরিবেশে ৫টি secret-এর নাম দেখা যাচ্ছে (মান দেখা যায় না, সেটাই ঠিক), আর Deployment branches এ `main` লেখা আছে।
+✅ কীভাবে বুঝবেন: `production` পরিবেশে ৩টি secret-এর নাম দেখা যাচ্ছে (মান দেখা যায় না, সেটাই ঠিক), আর Deployment branches এ `main` লেখা আছে।
 
 ---
 
@@ -165,7 +157,7 @@
 - সার্ভারের পোর্ট 80 বাইরে থেকে খোলা কিনা দেখুন।
 - তারপর আবার `bash /root/academy-bootstrap.sh` চালান। আবার চালানো নিরাপদ। কিছু ভেঙে না, আর আগের কাজ আবার করে না। অনেকবার ব্যর্থ হলে এক ঘণ্টা অপেক্ষা করুন।
 
-✅ কীভাবে বুঝবেন: শেষে "Next steps for the owner" দেখা গেছে এবং `production` পরিবেশে এখন ৭টি secret আছে। Cloudflare-এ `academy` রেকর্ড কমলা মেঘ (Proxied), আর SSL/TLS পাতায় `Full (strict)`। `certbot renew ... --dry-run` সফল। ব্রাউজারে https://academy.suhanurrahman.com খুললে `502` ধরনের পাতা আসতে পারে। অ্যাপ এখনো চালু হয়নি, তাই এটা ঠিক। সার্টিফিকেটের সতর্কবার্তা আসলে ধাপ 1 আবার দেখুন।
+✅ কীভাবে বুঝবেন: শেষে "Next steps for the owner" দেখা গেছে এবং `production` পরিবেশে এখন ৫টি secret আছে। Cloudflare-এ `academy` রেকর্ড কমলা মেঘ (Proxied), আর SSL/TLS পাতায় `Full (strict)`। `certbot renew ... --dry-run` সফল। ব্রাউজারে https://academy.suhanurrahman.com খুললে `502` ধরনের পাতা আসতে পারে। অ্যাপ এখনো চালু হয়নি, তাই এটা ঠিক। সার্টিফিকেটের সতর্কবার্তা আসলে ধাপ 1 আবার দেখুন।
 
 ---
 
@@ -184,7 +176,7 @@
 
 ## ধাপ 6: `Ops` → `provision` চালান আর `Deploy` দেখুন
 
-এটা সার্ভারে `academy` ইউজারের Docker চালু করে আর আপনার secrets দিয়ে কনফিগ (`.env`) লেখে। অ্যাপ `.env` পড়ে পরের ডেপ্লয়ের সময়। provision নিজে অ্যাপ বদলায় না।
+এটা সার্ভারে `academy` ইউজারের Docker চালু করে আর আপনার secrets দিয়ে কনফিগ (`.env`) লেখে। `SMTP_URL` না থাকলে লগে `mail: DISABLED` লেখা আসে। এটা ঠিক আছে। অ্যাপ `.env` পড়ে পরের ডেপ্লয়ের সময়। provision নিজে অ্যাপ বদলায় না।
 
 1. GitHub-এ রিপো → **Actions** → বাঁ দিকে **Ops** → **Run workflow**।
 2. **Use workflow from:** `main` বেছে নিন। (`Ops` শুধু `main` থেকে চলে।)
@@ -210,7 +202,8 @@
    - Name: `ADMIN_PASSWORD`
    - Value: আপনার পছন্দের পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর, এক লাইনে)।
 2. **Actions** → **Ops** → **Run workflow**: Use workflow from `main`, `action` = `create-admin`, `admin_name` = আপনার নাম, `admin_email` = আপনার ইমেইল। **Run workflow** চাপুন।
-3. রান শেষ হলে **সঙ্গে সঙ্গে** `ADMIN_PASSWORD` secret মুছে দিন (Settings → Environments → `production` → secret-এর পাশে ডাস্টবিন)।
+3. ইমেইল এখন বন্ধ, তবু এই অ্যাডমিন সরাসরি লগইন করতে পারবে (আগে থেকেই যাচাই করা)।
+4. রান শেষ হলে **সঙ্গে সঙ্গে** `ADMIN_PASSWORD` secret মুছে দিন (Settings → Environments → `production` → secret-এর পাশে ডাস্টবিন)।
 
 ✅ কীভাবে বুঝবেন: লগে `Admin ready: <আপনার ইমেইল>` দেখা যাচ্ছে। https://academy.suhanurrahman.com/login এ ওই ইমেইল-পাসওয়ার্ডে ঢুকতে পারছেন, আর secret তালিকায় `ADMIN_PASSWORD` নেই।
 

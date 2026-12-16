@@ -55,7 +55,7 @@ checks="$(grep -c '^✅' "$GUIDE" || true)"
 need() {
   grep -qF -- "$1" "$GUIDE" || fail "guide does not mention: $1"
 }
-for term in 200.234.46.56 'Full (strict)' SPF DKIM DMARC read:packages bootstrap-root.sh sha256sum \
+for term in 200.234.46.56 'Full (strict)' read:packages bootstrap-root.sh sha256sum \
   '/api/health' 'Always Use HTTPS' 'Bot Fight Mode' '/login' '/register' fail2ban \
   'su -s /bin/bash - academy' 'Settings' 'Environments' 'production' 'main' \
   'DNS only' 'certbot renew --cert-name academy.suhanurrahman.com --dry-run' '/.well-known/acme-challenge/' \
@@ -86,10 +86,20 @@ for s in "${workflow_secrets[@]}"; do
   grep -qF -- "$s" "$GUIDE" || fail "guide does not name the secret $s that the workflows read"
   grep -qF -- "$s" "$RUNBOOK" || fail "runbook does not name the secret $s that the workflows read"
 done
-# The brief's list must still be what the workflows read.
+# The brief's list must still be what the workflows read. SMTP_URL and MAIL_FROM are optional
+# (email is off until the owner turns it on), so they are checked separately below.
 for s in SSH_HOST SSH_PRIVATE_KEY SSH_KNOWN_HOSTS GHCR_USER GHCR_TOKEN SMTP_URL MAIL_FROM ADMIN_PASSWORD; do
   grep -qx "$s" <<<"$(printf '%s\n' "${workflow_secrets[@]}")" || fail "workflows no longer read the secret $s"
 done
+# Optional mail secrets: the guide must say how to turn email on later, and must not list them as
+# required rows in the secrets table.
+grep -q '^## ধাপ 2:.*ইমেইল পরে চালু' "$GUIDE" || fail "guide step 2 must be the 'ইমেইল পরে চালু করব' section"
+for s in SMTP_URL MAIL_FROM; do
+  ! grep -q "^| \`$s\` |" "$GUIDE" || fail "guide lists the optional secret $s in the required secrets table"
+  grep -qF -- "$s" "$GUIDE" || fail "guide does not explain the optional secret $s"
+done
+grep -q 'MAIL_TRANSPORT=disabled' "$ROOT/deploy/provision.sh" || fail "provision.sh no longer writes MAIL_TRANSPORT=disabled"
+grep -q '(optional)' <(grep -E '^\| `(SMTP_URL|MAIL_FROM)`' "$RUNBOOK") || fail "runbook must mark SMTP_URL/MAIL_FROM as optional"
 
 # Every UPPER_SNAKE name in backticks must exist in deploy/ or .github/ (typo guard).
 for doc in "$GUIDE" "$RUNBOOK"; do

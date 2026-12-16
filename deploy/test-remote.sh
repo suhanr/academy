@@ -305,7 +305,11 @@ NL=$'\n' CR=$'\r' TAB=$'\t' ESC=$'\e' DQ='"' SQ="'" BS="\\" BT='`'
 subst() { printf '%s' "${good_lines/"$1"/"$2"}"; }
 reject_provision "no input" ""
 reject_provision "an argument" "$good_lines" extra
-reject_provision "a missing key" "$(printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=smtp://h:25\n' "$TOKEN")"
+reject_provision "a missing key" "$(printf 'GHCR_USER=suhanr\nSMTP_URL=smtp://h:25\nMAIL_FROM=a@b.c\n')"
+reject_provision "a missing GHCR_TOKEN even with empty SMTP_URL" "$(printf 'GHCR_USER=suhanr\nSMTP_URL=\n')"
+reject_provision "an invalid MAIL_FROM without SMTP_URL" "$(printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nMAIL_FROM=no-at-sign\n' "$TOKEN")"
+reject_provision "a quote in MAIL_FROM without SMTP_URL" "$(printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nMAIL_FROM=a@b.c"x\n' "$TOKEN")"
+reject_provision "a repeated empty SMTP_URL" "$(printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=\nSMTP_URL=\n' "$TOKEN")"
 reject_provision "an unknown key" "$good_lines${NL}POSTGRES_PASSWORD=evil"
 reject_provision "a repeated key" "$good_lines${NL}MAIL_FROM=x@y.z"
 reject_provision "an injected DATABASE_URL line" "$(subst "MAIL_FROM=" "MAIL_FROM=a@b.c${NL}DATABASE_URL=postgresql://evil@x/y${NL}X=")"
@@ -442,6 +446,51 @@ log "the container sees SMTP_URL with literal '\$', '\${HOME}' and '\$(id)', and
 seen="$(cd "$APP" && APP_IMAGE="$GOOD" docker compose --project-directory "$APP" -p "$ID" -f docker-compose.yml \
   --env-file .env --profile tools run --rm -T --no-deps --pull never migrate printenv SMTP_URL MAIL_FROM 2>/dev/null)"
 [ "$seen" = "$SMTP_VALUE$NL$MAIL_FROM_VALUE" ] || fail "container sees '$seen', expected '$SMTP_VALUE' and '$MAIL_FROM_VALUE'"
+
+log "provision without SMTP_URL: email disabled, .env mode 600, app healthy with MAIL_TRANSPORT=disabled"
+run provision.sh < <(printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=\n' "$TOKEN")
+expect_rc 0 "provision without SMTP_URL"
+grep -q 'mail: DISABLED' "$OUT" || fail "provision did not say that mail is disabled"
+[ "$(stat -c %a "$APP/.env")" = 600 ] || fail ".env mode is not 600 without SMTP_URL"
+[ "$(sed -n 's/^POSTGRES_PASSWORD=//p' "$APP/.env")" = "$PG_PASS" ] || fail "POSTGRES_PASSWORD changed"
+expected_env="$(cat <<ENVEND
+POSTGRES_PASSWORD=$PG_PASS
+DATABASE_URL=postgresql://academy:$PG_PASS@db:5432/academy
+APP_URL=https://academy.suhanurrahman.com
+MAIL_TRANSPORT=disabled
+MAIL_FROM=$MAIL_FROM_VALUE
+NODE_ENV=production
+ENVEND
+)"
+[ "$(grep -v '^#' "$APP/.env")" = "$expected_env" ] || fail "disabled-mail .env content differs:
+$(cat "$APP/.env")"
+grep -q '^SMTP_URL=' "$APP/.env" && fail "disabled-mail .env still has SMTP_URL"
+# Providing only a custom MAIL_FROM keeps mail disabled and uses that sender.
+run provision.sh < <(printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nMAIL_FROM=Site <a@b.example>\n' "$TOKEN")
+expect_rc 0 "provision with only MAIL_FROM"
+grep -qx 'MAIL_TRANSPORT=disabled' "$APP/.env" || fail "MAIL_TRANSPORT is not disabled with only MAIL_FROM"
+grep -qx 'MAIL_FROM=Site <a@b.example>' "$APP/.env" || fail "custom MAIL_FROM not written"
+run provision.sh < <(printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\n' "$TOKEN")
+expect_rc 0 "provision with neither SMTP_URL nor MAIL_FROM"
+grep -qx "MAIL_FROM=$MAIL_FROM_VALUE" "$APP/.env" || fail "default MAIL_FROM not written"
+# Redeploying the same release recreates the app with the new .env; production env validation must accept it.
+run remote-deploy.sh "$GOOD"
+expect_rc 0 "redeploy of the good release with mail disabled"
+ensure_tags
+[ "$(health "$PORT")" = 200 ] || fail "health is not 200 with MAIL_TRANSPORT=disabled"
+[ "$(app_image "$ID")" = "$GOOD" ] || fail "app does not run the good release after the redeploy"
+seen="$(docker exec "$(service_id "$ID" app)" printenv MAIL_TRANSPORT)"
+[ "$seen" = disabled ] || fail "the app container sees MAIL_TRANSPORT='$seen', expected 'disabled'"
+docker exec "$(service_id "$ID" app)" printenv SMTP_URL >/dev/null 2>&1 && fail "the app container has SMTP_URL set while mail is disabled"
+# Back to the SMTP mode for the rest of the test.
+run provision.sh < <(provision_input)
+expect_rc 0 "provision with SMTP_URL again"
+grep -qx 'MAIL_TRANSPORT=smtp' "$APP/.env" || fail "MAIL_TRANSPORT is not smtp after re-provisioning with SMTP_URL"
+run remote-deploy.sh "$GOOD"
+expect_rc 0 "redeploy of the good release with smtp"
+ensure_tags
+[ "$(health "$PORT")" = 200 ] || fail "health is not 200 with MAIL_TRANSPORT=smtp"
+[ "$(docker exec "$(service_id "$ID" app)" printenv MAIL_TRANSPORT)" = smtp ] || fail "the app container does not see MAIL_TRANSPORT=smtp"
 
 log "ops: status and logs are read-only"
 before="$(snapshot)"

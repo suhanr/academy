@@ -15,6 +15,22 @@ export class ConsoleMailer implements Mailer {
   }
 }
 
+/** Thrown by DisabledMailer.send: email is switched off (MAIL_TRANSPORT=disabled). */
+export class MailDisabledError extends Error {
+  constructor() {
+    super("mail is disabled");
+    this.name = "MailDisabledError";
+  }
+}
+
+// Production without an email provider yet: never sends, never prints recipients, links or bodies.
+export class DisabledMailer implements Mailer {
+  async send(msg: MailMessage): Promise<void> {
+    console.warn(`[mail] disabled: not sending "${msg.subject}"`);
+    throw new MailDisabledError();
+  }
+}
+
 export class SmtpMailer implements Mailer {
   private readonly transport: Transporter;
 
@@ -37,5 +53,6 @@ export function getMailer(): Mailer {
     // env validation guarantees SMTP_URL when the transport is smtp.
     return new SmtpMailer(env.SMTP_URL as string, env.MAIL_FROM);
   }
+  if (env.MAIL_TRANSPORT === "disabled") return new DisabledMailer();
   return new ConsoleMailer();
 }

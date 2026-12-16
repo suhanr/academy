@@ -4,7 +4,7 @@ const schema = z
   .object({
     DATABASE_URL: z.string().min(1),
     APP_URL: z.string().url(),
-    MAIL_TRANSPORT: z.enum(["console", "smtp"]).default("console"),
+    MAIL_TRANSPORT: z.enum(["console", "smtp", "disabled"]).default("console"),
     SMTP_URL: z.string().min(1).optional(),
     MAIL_FROM: z.string().min(1),
     NODE_ENV: z.string().default("development"),
@@ -18,11 +18,18 @@ const schema = z
     path: ["SMTP_URL"],
     message: "SMTP_URL is required when MAIL_TRANSPORT=smtp",
   })
-  .refine((v) => v.NODE_ENV !== "production" || v.MAIL_TRANSPORT === "smtp" || v.ALLOW_CONSOLE_MAIL, {
-    path: ["MAIL_TRANSPORT"],
-    message:
-      "MAIL_TRANSPORT must be smtp in production (set ALLOW_CONSOLE_MAIL=1 only for local builds/e2e)",
-  });
+  .refine(
+    (v) =>
+      v.NODE_ENV !== "production" ||
+      v.MAIL_TRANSPORT === "smtp" ||
+      v.MAIL_TRANSPORT === "disabled" ||
+      v.ALLOW_CONSOLE_MAIL,
+    {
+      path: ["MAIL_TRANSPORT"],
+      message:
+        "MAIL_TRANSPORT must be smtp or disabled in production (set ALLOW_CONSOLE_MAIL=1 only for local builds/e2e)",
+    },
+  );
 
 export type Env = z.infer<typeof schema>;
 

@@ -7,8 +7,10 @@
 # Input: KEY=value lines on stdin, exactly these keys, each once (values are never printed):
 #   GHCR_USER    GitHub user that owns the read-only package token
 #   GHCR_TOKEN   token with read:packages only
-#   SMTP_URL     smtp://user:pass@host:port or smtps://...  (special characters URL-encoded)
-#   MAIL_FROM    e.g. Academy <no-reply@academy.suhanurrahman.com>
+#   SMTP_URL     OPTIONAL. smtp://user:pass@host:port or smtps://...  (special characters
+#                URL-encoded). Absent or empty: email is off (MAIL_TRANSPORT=disabled, no SMTP_URL
+#                line in .env); registration and password reset then show "email is not available".
+#   MAIL_FROM    OPTIONAL. Default: Academy <no-reply@academy.suhanurrahman.com>
 # Anything else on stdin (unknown or repeated keys, control characters, quotes, '#', backslash,
 # backtick, surrounding spaces) is refused with exit 64 before any change.
 #
@@ -30,6 +32,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 readonly APP_URL_VALUE="https://academy.suhanurrahman.com"
 readonly REGISTRY="ghcr.io"
+readonly MAIL_FROM_DEFAULT="Academy <no-reply@academy.suhanurrahman.com>"
 
 # Characters a value may never contain in .env: quotes and backslash change compose's dotenv
 # parsing, '#' can start a comment, backtick is never needed.
@@ -38,20 +41,24 @@ has_unsafe_chars() {
 }
 
 validate_input() {
-  read_input GHCR_USER GHCR_TOKEN SMTP_URL MAIL_FROM
+  read_input GHCR_USER GHCR_TOKEN "?SMTP_URL" "?MAIL_FROM"
   local v
   [[ ${INPUT[GHCR_USER]} =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,38})$ ]] ||
     die "$EX_USAGE" "GHCR_USER is not a valid GitHub user name"
   [[ ${INPUT[GHCR_TOKEN]} =~ ^[A-Za-z0-9_]{20,255}$ ]] ||
     die "$EX_USAGE" "GHCR_TOKEN does not look like a GitHub token"
-  v="${INPUT[SMTP_URL]}"
-  [[ $v =~ ^smtps?://[^[:space:]]+$ && ${#v} -le 1000 ]] ||
-    die "$EX_USAGE" "SMTP_URL must be smtp://... or smtps://... without spaces"
-  ! has_unsafe_chars "$v" || die "$EX_USAGE" "SMTP_URL contains a quote, backslash, backtick or '#' (URL-encode it)"
-  v="${INPUT[MAIL_FROM]}"
-  [[ $v == *@* && ${#v} -le 200 ]] || die "$EX_USAGE" "MAIL_FROM must contain an address and be at most 200 characters"
-  ! has_unsafe_chars "$v" ||
-    die "$EX_USAGE" "MAIL_FROM contains a quote, backslash, backtick, '#' or surrounding spaces"
+  if [[ -n ${INPUT[SMTP_URL]:-} ]]; then
+    v="${INPUT[SMTP_URL]}"
+    [[ $v =~ ^smtps?://[^[:space:]]+$ && ${#v} -le 1000 ]] ||
+      die "$EX_USAGE" "SMTP_URL must be smtp://... or smtps://... without spaces"
+    ! has_unsafe_chars "$v" || die "$EX_USAGE" "SMTP_URL contains a quote, backslash, backtick or '#' (URL-encode it)"
+  fi
+  if [[ -n ${INPUT[MAIL_FROM]:-} ]]; then
+    v="${INPUT[MAIL_FROM]}"
+    [[ $v == *@* && ${#v} -le 200 ]] || die "$EX_USAGE" "MAIL_FROM must contain an address and be at most 200 characters"
+    ! has_unsafe_chars "$v" ||
+      die "$EX_USAGE" "MAIL_FROM contains a quote, backslash, backtick, '#' or surrounding spaces"
+  fi
 }
 
 # compose interpolates .env values: a literal `$` must be written as `$$`.
@@ -143,9 +150,13 @@ write_env() {
     printf 'POSTGRES_PASSWORD=%s\n' "$password"
     printf 'DATABASE_URL=postgresql://academy:%s@db:5432/academy\n' "$password"
     printf 'APP_URL=%s\n' "$APP_URL_VALUE"
-    printf 'MAIL_TRANSPORT=smtp\n'
-    printf 'SMTP_URL=%s\n' "$(env_escape "${INPUT[SMTP_URL]}")"
-    printf 'MAIL_FROM=%s\n' "$(env_escape "${INPUT[MAIL_FROM]}")"
+    if [[ -n ${INPUT[SMTP_URL]:-} ]]; then
+      printf 'MAIL_TRANSPORT=smtp\n'
+      printf 'SMTP_URL=%s\n' "$(env_escape "${INPUT[SMTP_URL]}")"
+    else
+      printf 'MAIL_TRANSPORT=disabled\n'
+    fi
+    printf 'MAIL_FROM=%s\n' "$(env_escape "${INPUT[MAIL_FROM]:-$MAIL_FROM_DEFAULT}")"
     printf 'NODE_ENV=production\n'
   } >"$tmp"
   mv -f -T -- "$tmp" "$APP_DIR/.env"
@@ -153,6 +164,11 @@ write_env() {
     log ".env written (POSTGRES_PASSWORD kept)"
   else
     log ".env written (POSTGRES_PASSWORD generated)"
+  fi
+  if [[ -n ${INPUT[SMTP_URL]:-} ]]; then
+    log "mail: smtp transport"
+  else
+    log "mail: DISABLED (no SMTP_URL given); registration and password reset are off until you add SMTP_URL and run provision again"
   fi
 }
 
