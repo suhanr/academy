@@ -48,7 +48,16 @@ Root's own Docker (the neighbours' containers) is never touched. Everything of o
 - **Ops** (`ops.yml`): manual, only from `main`, environment `production`, group `ops-production`. Inputs: `action` (`status`, `logs`, `rollback`, `create-admin`, `provision`), `tag`, `lines`, `admin_name`, `admin_email`. Inputs are validated in the workflow and again on the server; they reach steps as env vars, never interpolated into scripts.
 - **CI** (`ci.yml`): `workflow_dispatch`, pull requests and `workflow_call`. Main-branch CI runs inside Deploy as `Deploy / ci`. Dev-branch CI: `gh workflow run ci.yml --ref <branch>`.
 
-Provision before the first merge: Ops is only listed once `ops.yml` is on the default branch and runs only from `main`. If it is not there yet, merge first; the first Deploy fails (server not provisioned) and is re-run after `provision`.
+First rollout order: merge to `main` first, then run Ops `provision` at once. Ops is only listed once `ops.yml` is on the default branch and runs only from `main`. CI and build take 10 to 20 minutes, so `provision` normally finishes before the `deploy` job reaches the server. If the first Deploy still fails with `.env is missing (run provision first)`, nothing changed (`RESULT: not-changed`): after `provision`, use "Re-run failed jobs" (not "Re-run all jobs", which repeats CI and build). Merge only when the PR checks are green; main CI runs inside Deploy as `Deploy / ci`.
+
+CI gates deploys: the `security` job in `ci.yml` (Trivy image scan, `npm audit --omit=dev --audit-level=high`, gitleaks) can block a deploy when a new HIGH advisory appears. Ops (`rollback`, `status`, `logs`, `create-admin`, `provision`) does not depend on CI. CI tests that pull from Docker Hub can occasionally flake on anonymous pull limits: re-run the failed jobs.
+
+## Cloudflare and the certificate
+
+- First bootstrap: set the `academy` DNS record to DNS only (grey cloud) for the bootstrap and certbot step. Right after the certificate is issued turn the proxy ON again, then set SSL/TLS to Full (strict). Order matters: Full (strict) needs the origin certificate and the origin lock accepts only Cloudflare.
+- If issuance fails: check the cloud is grey and port 80 is reachable from outside, then re-run `bash /root/academy-bootstrap.sh`. Re-running is safe (idempotent) but only needed after a failure or for `--rotate-key`. After several failed validations wait an hour.
+- Check renewal as root, with the proxy on: `certbot renew --cert-name academy.suhanurrahman.com --dry-run`. If Bot Fight Mode or the WAF blocks it, add a WAF custom rule with action Skip for URI Path starting with `/.well-known/acme-challenge/`.
+- Keep these OFF in Cloudflare, they rewrite or cache HTML and break the per-request CSP nonce: Rocket Loader, Web Analytics auto-injection, Email Address Obfuscation (Scrape Shield), and any "Cache Everything" rule on HTML.
 
 ## Secrets (GitHub environment `production`, restricted to branch `main`)
 
@@ -63,7 +72,7 @@ Provision before the first merge: Ops is only listed once `ops.yml` is on the de
 | `MAIL_FROM` | provision | `Academy <no-reply@academy.suhanurrahman.com>` |
 | `ADMIN_PASSWORD` | create-admin | set just before the run, deleted right after; never a workflow input (inputs are visible in the run page) |
 
-`GITHUB_TOKEN` (automatic) pushes the images in `build`. Provision writes `.env` on the server; the new values apply at the next deploy (the app container is not restarted by provision). Mail: SPF, DKIM and DMARC are set for the sub-domain `academy.suhanurrahman.com` (DNS-only records, not proxied).
+`GITHUB_TOKEN` (automatic) pushes the images in `build`. `provision` rewrites `.env` on the server; the app only reads it at the next deploy (the app container is not restarted by provision). Mail: SPF, DKIM and DMARC are set for the sub-domain `academy.suhanurrahman.com` (DNS-only records, not proxied).
 
 ## Logs and status
 
