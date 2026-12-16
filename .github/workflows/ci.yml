@@ -1,18 +1,21 @@
 name: CI
 
 on:
-  # Only main on push: a branch with an open PR is covered by the pull_request run, not twice.
-  push:
-    branches: [main]
+  # No `push` trigger: a push to main runs this workflow once, as the `ci` job of deploy.yml
+  # (workflow_call), which gates the build and deploy. A separate push run would test the same
+  # commit twice. Branches with an open PR are covered by the pull_request run.
   pull_request:
-  # Manual run on any ref (e.g. the dev branch) and reuse by the deploy workflow.
+  # Manual run on any ref (e.g. the dev branch).
   workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
-# A newer push to the same ref supersedes a run that is still going.
+# A newer push to the same ref supersedes a run that is still going. When deploy.yml calls this
+# workflow, github.workflow is the caller's ("Deploy"), so the group is ci-Deploy-refs/heads/main:
+# it never collides with a standalone CI run or with the deploy job's `deploy-production` group,
+# and a newer push to main cancels only the older push's CI (its build/deploy are then skipped).
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

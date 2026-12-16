@@ -1,0 +1,495 @@
+#!/usr/bin/env bash
+# Tests the server-side scripts (lib.sh, provision.sh, remote-deploy.sh, ops.sh) for real against
+# the local Docker daemon, with a scratch $HOME standing in for /home/academy, the production
+# docker-compose.yml (plus a test override that only moves the published port) and the Task 5
+# images. Prints OK and exits 0 only if every check holds; removes everything it made on exit.
+#
+# The scripts run as entry.sh starts them (env -i, /bin/bash <script> <args>), plus the
+# ACADEMY_TEST_* seam documented in lib.sh. Host tools that only exist on the real server
+# (dockerd-rootless-setuptool.sh, systemctl --user, loginctl) and `docker login` are replaced by
+# recording shims; every other docker call goes to the real daemon.
+#
+# Images: ACADEMY_TEST_RUNNER_IMAGE / ACADEMY_TEST_TOOLS_IMAGE reuse already built Task 5 targets;
+# otherwise both are built (BUILD_CA_CERT=/path/to/ca.pem as in deploy/test-image.sh).
+# shellcheck disable=SC2016  # single-quoted '$(id)', '${HOME}' etc. are deliberate literal attack strings
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+REPO="$PWD"
+
+log() { printf '== %s\n' "$*"; }
+fail() {
+  printf 'FAIL: %s\n' "$*" >&2
+  exit 1
+}
+
+for cmd in docker curl flock timeout od sha256sum; do
+  command -v "$cmd" >/dev/null || fail "$cmd is not installed"
+done
+for f in lib.sh remote-deploy.sh ops.sh provision.sh docker-compose.yml; do
+  [ -f "deploy/$f" ] || fail "deploy/$f is missing"
+done
+if command -v shellcheck >/dev/null; then
+  shellcheck deploy/lib.sh deploy/remote-deploy.sh deploy/ops.sh deploy/provision.sh deploy/test-remote.sh ||
+    fail "shellcheck findings"
+fi
+
+REAL_DOCKER="$(command -v docker)"
+ID="academy-test-$$"
+ID2="$ID-first"
+SCRATCH="$(mktemp -d)"
+H="$SCRATCH/home"
+APP="$H/app"
+H2="$SCRATCH/home2"
+APP2="$H2/app"
+SHIMS="$SCRATCH/shims"
+STATE="$SCRATCH/shim-state"
+OUT="$SCRATCH/out"
+ERR="$SCRATCH/err"
+BUILT_IMAGES=()
+TAGS=()
+
+hex40() { od -An -N20 -tx1 /dev/urandom | tr -d ' \n'; }
+REPO_REF="ghcr.io/suhanr/academy"
+GOOD="$REPO_REF:$(hex40)"
+GOOD2="$REPO_REF:$(hex40)"
+BAD="$REPO_REF:$(hex40)"
+BAD2="$REPO_REF:$(hex40)"
+MISSING="$REPO_REF:$(hex40)"
+
+remove_project() {
+  local label="label=com.docker.compose.project=$1"
+  docker ps -aq --filter "$label" | xargs -r docker rm -f >/dev/null 2>&1 || true
+  docker volume ls -q --filter "$label" | xargs -r docker volume rm >/dev/null 2>&1 || true
+  docker network ls -q --filter "$label" | xargs -r docker network rm >/dev/null 2>&1 || true
+}
+
+cleanup() {
+  local status=$?
+  if [ "$status" -ne 0 ] && [ -s "$ERR" ]; then
+    printf -- '--- stderr of the last script run ---\n' >&2
+    cat "$ERR" >&2 || true
+    printf -- '--- stdout of the last script run ---\n' >&2
+    cat "$OUT" >&2 || true
+  fi
+  remove_project "$ID"
+  remove_project "$ID2"
+  local t
+  for t in "${TAGS[@]}" "${BUILT_IMAGES[@]}"; do docker image rm "$t" >/dev/null 2>&1 || true; done
+  chmod -R u+rwX "$SCRATCH" 2>/dev/null || true
+  rm -rf -- "$SCRATCH"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+free_port() {
+  local p
+  for _ in $(seq 1 50); do
+    p=$((31000 + RANDOM % 8000))
+    if ! (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
+      printf '%s' "$p"
+      return 0
+    fi
+  done
+  return 1
+}
+PORT="$(free_port)" || fail "no free port"
+PORT2="$(free_port)" || fail "no free port"
+
+# --- images ----------------------------------------------------------------------------------
+RUNNER="${ACADEMY_TEST_RUNNER_IMAGE:-}"
+TOOLS="${ACADEMY_TEST_TOOLS_IMAGE:-}"
+if [ -z "$RUNNER" ] || [ -z "$TOOLS" ]; then
+  build_args=()
+  [ -z "${BUILD_CA_CERT:-}" ] || build_args+=(--secret "id=build_ca,src=$BUILD_CA_CERT")
+  RUNNER="$ID-img:runner"
+  TOOLS="$ID-img:tools"
+  BUILT_IMAGES+=("$RUNNER" "$TOOLS")
+  log "building runner and tools targets"
+  DOCKER_BUILDKIT=1 docker build "${build_args[@]}" --target runner -t "$RUNNER" . >/dev/null
+  DOCKER_BUILDKIT=1 docker build "${build_args[@]}" --target tools -t "$TOOLS" . >/dev/null
+fi
+docker image inspect "$RUNNER" "$TOOLS" >/dev/null || fail "runner/tools images not found"
+
+log "tagging releases (good, good2) and building the bad release (unreachable DATABASE_URL)"
+BAD_IMAGE="$ID-img:bad"
+BUILT_IMAGES+=("$BAD_IMAGE")
+# Same build, but the server starts with a DATABASE_URL nobody listens on: /api/health answers 503.
+DOCKER_BUILDKIT=1 docker build -q -t "$BAD_IMAGE" - >/dev/null <<EOF
+FROM $RUNNER
+ENTRYPOINT []
+CMD ["/bin/sh", "-c", "DATABASE_URL=postgresql://academy:unreachable@127.0.0.1:1/academy exec node server.js"]
+EOF
+tag() {
+  docker tag "$1" "$2"
+  TAGS+=("$2")
+}
+for r in "$GOOD" "$GOOD2"; do
+  tag "$RUNNER" "$r"
+  tag "$TOOLS" "$r-tools"
+done
+for r in "$BAD" "$BAD2"; do
+  tag "$BAD_IMAGE" "$r"
+  tag "$TOOLS" "$r-tools"
+done
+docker image inspect "$MISSING" >/dev/null 2>&1 && fail "random tag $MISSING unexpectedly exists"
+
+# --- scratch home, shims ---------------------------------------------------------------------
+mkdir -p "$APP" "$APP2" "$SHIMS" "$STATE"
+chmod 700 "$H" "$H2"
+
+# What the workflow's `tar -C deploy -c .` | sync does: deploy/ contents land flat in ~/app.
+install_app() {
+  tar -C "$REPO/deploy" -c . | tar -C "$1" -x
+  cat >"$1/docker-compose.test.yml" <<EOF
+# Test-only override (never synced): moves the published port so the test cannot collide.
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:$2:3000"
+EOF
+}
+install_app "$APP" "$PORT"
+install_app "$APP2" "$PORT2"
+
+cat >"$SHIMS/docker" <<EOF
+#!/bin/bash
+# Records 'docker login' (argv and stdin) instead of contacting the registry. 'docker info' fails
+# until the rootless setup shim ran, like a server whose user daemon is not installed yet.
+if [ "\${1:-}" = login ]; then
+  printf '%s\n' "\$*" >>"$STATE/login.args"
+  cat >"$STATE/login.stdin"
+  exit 0
+fi
+if [ "\${1:-}" = info ] && [ ! -e "$STATE/rootless-installed" ]; then
+  echo "Cannot connect to the Docker daemon" >&2
+  exit 1
+fi
+exec "$REAL_DOCKER" "\$@"
+EOF
+cat >"$SHIMS/dockerd-rootless-setuptool.sh" <<EOF
+#!/bin/bash
+printf '%s\n' "\$*" >>"$STATE/setuptool.log"
+touch "$STATE/rootless-installed"
+EOF
+cat >"$SHIMS/systemctl" <<EOF
+#!/bin/bash
+printf '%s\n' "\$*" >>"$STATE/systemctl.log"
+exit 0
+EOF
+cat >"$SHIMS/loginctl" <<EOF
+#!/bin/bash
+printf 'yes\n'
+EOF
+chmod 755 "$SHIMS"/*
+
+printf 'cpu io\n' >"$STATE/cgroup-undelegated"
+printf 'cpuset cpu io memory pids\n' >"$STATE/cgroup-delegated"
+CGROUP_FILE="$STATE/cgroup-undelegated"
+HEALTH_TIMEOUT=""
+
+# Runs ~/app/<script> the way entry.sh does (clean env, /bin/bash, argv words) plus the test seam.
+# stdin is passed through. Sets RC; output goes to $OUT / $ERR.
+run_in() {
+  local home="$1" project="$2" port="$3" script="$4"
+  shift 4
+  local extra=()
+  [ -z "$HEALTH_TIMEOUT" ] || extra+=("ACADEMY_TEST_HEALTH_TIMEOUT=$HEALTH_TIMEOUT")
+  [ -z "${DOCKER_HOST:-}" ] || extra+=("DOCKER_HOST=$DOCKER_HOST")
+  set +e
+  env -i HOME="$home" USER=academy LOGNAME=academy SHELL=/bin/sh \
+    PATH="$SHIMS:/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 \
+    ACADEMY_TEST_MODE=1 ACADEMY_TEST_PROJECT="$project" ACADEMY_TEST_PORT="$port" \
+    ACADEMY_TEST_CGROUP_FILE="$CGROUP_FILE" "${extra[@]}" \
+    /bin/bash "$home/app/$script" "$@" >"$OUT" 2>"$ERR"
+  RC=$?
+  set -e
+}
+run() { run_in "$H" "$ID" "$PORT" "$@"; }
+expect_rc() {
+  [ "$RC" = "$1" ] || fail "$2: exit $RC, expected $1"
+}
+
+health() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:$1/api/health" || true; }
+service_id() {
+  docker ps -aq --filter "label=com.docker.compose.project=$1" --filter "label=com.docker.compose.service=$2"
+}
+app_image() { docker inspect -f '{{.Config.Image}}' "$(service_id "$1" app)"; }
+psql_db() {
+  docker exec -i "$(service_id "$ID" db)" psql -v ON_ERROR_STOP=1 -U academy -d academy -tA -c "$1"
+}
+state_of() { if [ -f "$APP/$1" ]; then cat "$APP/$1"; else printf 'absent\n'; fi; }
+
+# Everything ops/provision could change: files under the scratch home (content, mode, size) and the
+# project's containers (id, image, state, creation time), volumes and networks.
+snapshot() {
+  (cd "$H" && find . -printf '%p %m %s\n' | sort && find . -type f -exec sha256sum {} + | sort -k2)
+  docker ps -a --filter "label=com.docker.compose.project=$ID" \
+    --format '{{.ID}} {{.Image}} {{.State}} {{.CreatedAt}}' | sort
+  docker volume ls -q --filter "label=com.docker.compose.project=$ID" | sort
+  docker network ls -q --filter "label=com.docker.compose.project=$ID" | sort
+  ls -la "$STATE"
+}
+
+TOKEN="ghp_$(hex40)"
+# A literal '$' in the SMTP password, plus '${HOME}' and '$(id)' that must stay literal text.
+SMTP_VALUE='smtp://mailer:pa$$w0rd${HOME}$(id)@smtp.example.com:587'
+MAIL_FROM_VALUE='Academy <no-reply@academy.suhanurrahman.com>'
+provision_input() {
+  printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=%s\nMAIL_FROM=%s\n' "$TOKEN" "$SMTP_VALUE" "$MAIL_FROM_VALUE"
+}
+
+# --- provision: stdin grammar ----------------------------------------------------------------
+log "provision: malformed or hostile input exits 64 before any change"
+before="$(snapshot)"
+reject_provision() {
+  local what="$1" input="$2"
+  shift 2
+  run provision.sh "$@" <<<"$input"
+  expect_rc 64 "provision with $what"
+  [ "$(snapshot)" = "$before" ] || fail "provision with $what changed something"
+}
+good_lines="$(provision_input)"
+NL=$'\n' CR=$'\r' TAB=$'\t' ESC=$'\e' DQ='"' SQ="'" BS="\\" BT='`'
+# good_lines with the first occurrence of $1 replaced by $2 (both taken literally).
+subst() { printf '%s' "${good_lines/"$1"/"$2"}"; }
+reject_provision "no input" ""
+reject_provision "an argument" "$good_lines" extra
+reject_provision "a missing key" "$(printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=smtp://h:25\n' "$TOKEN")"
+reject_provision "an unknown key" "$good_lines${NL}POSTGRES_PASSWORD=evil"
+reject_provision "a repeated key" "$good_lines${NL}MAIL_FROM=x@y.z"
+reject_provision "an injected DATABASE_URL line" "$(subst "MAIL_FROM=" "MAIL_FROM=a@b.c${NL}DATABASE_URL=postgresql://evil@x/y${NL}X=")"
+reject_provision "a lowercase key" "$(subst GHCR_USER= ghcr_user=)"
+reject_provision "a line that is not KEY=value" "$good_lines${NL}rm -rf ~"
+reject_provision "a carriage return" "$(subst MAIL_FROM= "MAIL_FROM=x$CR")"
+reject_provision "a tab" "$(subst MAIL_FROM= "MAIL_FROM=x$TAB")"
+reject_provision "an escape character" "$(subst MAIL_FROM= "MAIL_FROM=${ESC}[31m")"
+reject_provision "a double quote" "$(subst MAIL_FROM= "MAIL_FROM=$DQ")"
+reject_provision "a single quote" "$(subst MAIL_FROM= "MAIL_FROM=$SQ")"
+reject_provision "a backslash" "$(subst SMTP_URL=smtp:// "SMTP_URL=smtp://a$BS")"
+reject_provision "a backtick" "$(subst SMTP_URL=smtp:// "SMTP_URL=smtp://${BT}id$BT")"
+reject_provision "a '#' (comment)" "$(subst SMTP_URL=smtp:// "SMTP_URL=smtp://a#b")"
+reject_provision "a trailing space" "$(subst "MAIL_FROM=Academy <no-reply@academy.suhanurrahman.com>" "MAIL_FROM=a@b.c ")"
+reject_provision "a leading space" "$(subst MAIL_FROM= "MAIL_FROM= ")"
+reject_provision "an empty value" "$(subst GHCR_USER=suhanr GHCR_USER=)"
+reject_provision "a hostile GHCR_USER" "$(subst GHCR_USER=suhanr "GHCR_USER=a;id")"
+reject_provision "a hostile GHCR_TOKEN" "$(subst GHCR_TOKEN= "GHCR_TOKEN=\$(id)")"
+reject_provision "a non-smtp SMTP_URL" "$(subst SMTP_URL=smtp SMTP_URL=http)"
+reject_provision "a space in SMTP_URL" "$(subst SMTP_URL=smtp:// "SMTP_URL=smtp://a b")"
+reject_provision "oversized input" "$good_lines$NL$(head -c 17000 /dev/zero | tr '\0' 'A')"
+[ ! -e "$APP/.env" ] || fail "a rejected provision wrote .env"
+[ ! -e "$STATE/login.args" ] || fail "a rejected provision logged in"
+
+log "provision: first run installs rootless Docker, writes .env, logs in with the token on stdin"
+run provision.sh < <(provision_input)
+expect_rc 0 "first provision"
+[ "$(cat "$STATE/setuptool.log")" = install ] ||
+  fail "dockerd-rootless-setuptool.sh install was not run exactly once"
+grep -qx 'enable docker' <(sed 's/^--user //' "$STATE/systemctl.log") || fail "systemctl --user enable docker not run"
+grep -q '^--user ' "$STATE/systemctl.log" || fail "systemctl was not called with --user"
+grep -q 'WARNING: cgroup controllers not delegated to this user: memory pids' "$ERR" ||
+  fail "missing cgroup delegation was not warned about"
+[ "$(cat "$STATE/login.args")" = "login ghcr.io --username suhanr --password-stdin" ] ||
+  fail "unexpected docker login arguments: $(cat "$STATE/login.args")"
+[ "$(cat "$STATE/login.stdin")" = "$TOKEN" ] || fail "docker login did not get the token on stdin"
+grep -rqF "$TOKEN" "$OUT" "$ERR" && fail "provision printed the token"
+grep -qF 'pa$$w0rd' "$OUT" "$ERR" && fail "provision printed the SMTP password"
+[ "$(stat -c %a "$APP/.env")" = 600 ] || fail ".env mode is not 600"
+[ "$(stat -c %a "$APP")" = 700 ] || fail "app dir mode is not 700"
+PG_PASS="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$APP/.env")"
+[[ $PG_PASS =~ ^[0-9a-f]{48}$ ]] || fail "generated POSTGRES_PASSWORD is not 48 hex characters"
+expected_env="$(cat <<EOF
+POSTGRES_PASSWORD=$PG_PASS
+DATABASE_URL=postgresql://academy:$PG_PASS@db:5432/academy
+APP_URL=https://academy.suhanurrahman.com
+MAIL_TRANSPORT=smtp
+SMTP_URL=smtp://mailer:pa\$\$\$\$w0rd\$\${HOME}\$\$(id)@smtp.example.com:587
+MAIL_FROM=$MAIL_FROM_VALUE
+NODE_ENV=production
+EOF
+)"
+[ "$(grep -v '^#' "$APP/.env")" = "$expected_env" ] || fail ".env content differs:
+$(cat "$APP/.env")"
+grep -q 'compose: configuration is valid' "$OUT" || fail "provision did not run the compose self-check"
+
+log "provision: second run keeps POSTGRES_PASSWORD, does not reinstall, no warning when delegated"
+CGROUP_FILE="$STATE/cgroup-delegated"
+run provision.sh < <(provision_input)
+expect_rc 0 "second provision"
+[ "$(sed -n 's/^POSTGRES_PASSWORD=//p' "$APP/.env")" = "$PG_PASS" ] || fail "POSTGRES_PASSWORD changed on re-run"
+[ "$(grep -c '' "$STATE/setuptool.log")" = 1 ] || fail "rootless setup ran again"
+grep -q "WARNING: cgroup" "$ERR" && fail "unexpected cgroup warning with delegated controllers"
+grep -q 'POSTGRES_PASSWORD kept' "$OUT" || fail "provision did not report keeping the password"
+
+# --- deploys ---------------------------------------------------------------------------------
+log "remote-deploy: malformed references exit 64 before any change"
+before="$(snapshot)"
+for bad_ref in "" "ghcr.io/suhanr/academy:XYZ1234" "ghcr.io/evil/academy:abcdef1" "ghcr.io/suhanr/academy:abc123" \
+  "${GOOD}0" "$GOOD-tools" "$GOOD"$'\n' "$GOOD;id" "docker.io/library/alpine:3.20"; do
+  run remote-deploy.sh "$bad_ref"
+  expect_rc 64 "remote-deploy '$bad_ref'"
+done
+run remote-deploy.sh "$GOOD" "$GOOD2"
+expect_rc 64 "remote-deploy with two arguments"
+[ "$(snapshot)" = "$before" ] || fail "a rejected remote-deploy changed something"
+
+log "remote-deploy: first good release deploys, migrates and records .current-image"
+run remote-deploy.sh "$GOOD"
+expect_rc 0 "deploy of the good release"
+[ "$(state_of .current-image)" = "$GOOD" ] || fail ".current-image is not the good release"
+[ "$(state_of .previous-image)" = absent ] || fail ".previous-image exists after the first deploy"
+[ "$(health "$PORT")" = 200 ] || fail "health is not 200 after the good deploy"
+[ "$(app_image "$ID")" = "$GOOD" ] || fail "app does not run the good release"
+MIGRATIONS="$(psql_db 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL;')"
+[ "$MIGRATIONS" -ge 1 ] || fail "no migrations recorded"
+
+log "the container sees SMTP_URL with literal '\$', '\${HOME}' and '\$(id)', and MAIL_FROM unchanged"
+seen="$(cd "$APP" && APP_IMAGE="$GOOD" docker compose --project-directory "$APP" -p "$ID" -f docker-compose.yml \
+  --env-file .env --profile tools run --rm -T --no-deps --pull never migrate printenv SMTP_URL MAIL_FROM 2>/dev/null)"
+[ "$seen" = "$SMTP_VALUE$NL$MAIL_FROM_VALUE" ] || fail "container sees '$seen', expected '$SMTP_VALUE' and '$MAIL_FROM_VALUE'"
+
+log "ops: status and logs are read-only"
+before="$(snapshot)"
+run ops.sh status
+expect_rc 0 "ops status"
+grep -q "current image:  $GOOD" "$OUT" || fail "status does not show the current image"
+grep -q 'local health:   200' "$OUT" || fail "status does not show health 200"
+grep -Eq '^app +.*running' "$OUT" || fail "status does not list a running app"
+run ops.sh logs
+expect_rc 0 "ops logs"
+run ops.sh logs 5
+expect_rc 0 "ops logs 5"
+[ "$(grep -c '' "$OUT")" -le 5 ] || fail "ops logs 5 printed more than 5 lines"
+[ "$(snapshot)" = "$before" ] || fail "status/logs changed something"
+
+log "ops: unknown actions and malformed arguments exit 64 and change nothing"
+touch "$H/canary"
+before="$(snapshot)"
+reject_ops() {
+  run ops.sh "$@" </dev/null
+  expect_rc 64 "ops $(printf '%q ' "$@")"
+  # Refused by ops.sh's own grammar, not only by remote-deploy.sh's second check.
+  grep -q 'usage: ops.sh' "$ERR" || fail "ops $(printf '%q ' "$@") was not refused by ops.sh itself"
+}
+reject_ops
+reject_ops bogus
+reject_ops ""
+reject_ops "status;id"
+reject_ops STATUS
+reject_ops status extra
+reject_ops rollback
+reject_ops rollback "; rm -rf ~"
+reject_ops rollback '$(id)'
+reject_ops rollback "\`id\`"
+reject_ops rollback "abcdef1"$'\n'"id"
+reject_ops rollback "abcdef1"$'\n'
+reject_ops rollback "$(printf 'a%.0s' {1..41})"
+reject_ops rollback "abcdef"
+reject_ops rollback "ABCDEF1"
+reject_ops rollback "${GOOD##*:}" extra
+reject_ops rollback "$GOOD"
+reject_ops rollback "-abcdef1"
+reject_ops logs 0
+reject_ops logs 1001
+reject_ops logs -5
+reject_ops logs abc
+reject_ops logs "5;id"
+reject_ops logs 5 6
+reject_ops create-admin extra
+[ -f "$H/canary" ] || fail "canary file in HOME is gone"
+[ "$(snapshot)" = "$before" ] || fail "a rejected ops call changed something"
+
+log "ops create-admin: input only from stdin, validated, creates a real ADMIN row"
+admin_input() { printf 'ADMIN_NAME=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\n' "$1" "$2" "$3"; }
+reject_admin() {
+  local what="$1"
+  shift
+  run ops.sh create-admin <<<"$*"
+  expect_rc 64 "create-admin with $what"
+}
+before="$(snapshot)"
+reject_admin "no input" ""
+reject_admin "a short password" "$(admin_input 'Admin' 'admin@example.com' 'short12')"
+reject_admin "a 73-byte password" "$(admin_input 'Admin' 'admin@example.com' "$(printf 'a%.0s' {1..73})")"
+reject_admin "a 25-letter Bangla password (75 bytes)" "$(admin_input 'Admin' 'admin@example.com' "$(printf 'ক%.0s' {1..25})")"
+reject_admin "a missing password" "$(printf 'ADMIN_NAME=Admin\nADMIN_EMAIL=admin@example.com\n')"
+reject_admin "a hostile email" "$(admin_input 'Admin' 'a@b.com;id' 'long-enough-pw')"
+reject_admin "an email with \$()" "$(admin_input 'Admin' "\$(id)@example.com" 'long-enough-pw')"
+reject_admin "an email starting with -" "$(admin_input 'Admin' '-x@example.com' 'long-enough-pw')"
+reject_admin "a name starting with -" "$(admin_input '--help' 'admin@example.com' 'long-enough-pw')"
+reject_admin "a blank name" "$(admin_input '   ' 'admin@example.com' 'long-enough-pw')"
+reject_admin "a 101-character name" "$(admin_input "$(printf 'n%.0s' {1..101})" 'admin@example.com' 'long-enough-pw')"
+reject_admin "a tab in the password" "$(admin_input 'Admin' 'admin@example.com' $'long-enough\tpw')"
+reject_admin "a repeated name" "$(admin_input 'Admin' 'admin@example.com' 'long-enough-pw')"$'\nADMIN_NAME=Other'
+reject_admin "an unknown key" "$(admin_input 'Admin' 'admin@example.com' 'long-enough-pw')"$'\nDATABASE_URL=x'
+[ "$(snapshot)" = "$before" ] || fail "a rejected create-admin changed something"
+
+ADMIN_PW='Adm1n $(id) `id` ; pass'
+run ops.sh create-admin < <(admin_input 'অ্যাডমিন Test' 'admin@remote-test.example' "$ADMIN_PW")
+expect_rc 0 "create-admin"
+[ "$(psql_db "SELECT role || ' ' || name FROM \"User\" WHERE email = 'admin@remote-test.example';")" = "ADMIN অ্যাডমিন Test" ] ||
+  fail "create-admin did not create the ADMIN row with the Bangla name"
+grep -qF "$ADMIN_PW" "$OUT" "$ERR" && fail "create-admin printed the password"
+[ "$(docker ps -aq --filter "label=com.docker.compose.project=$ID" --filter "label=com.docker.compose.oneoff=True")" = "" ] ||
+  fail "create-admin left a one-off container behind"
+
+log "remote-deploy: second good release rotates .previous-image"
+run remote-deploy.sh "$GOOD2"
+expect_rc 0 "deploy of good2"
+[ "$(state_of .current-image)" = "$GOOD2" ] || fail ".current-image is not good2"
+[ "$(state_of .previous-image)" = "$GOOD" ] || fail ".previous-image is not good"
+
+log "remote-deploy: a release that cannot be pulled changes nothing"
+before_files="$(cd "$APP" && cat .current-image .previous-image)"
+run remote-deploy.sh "$MISSING"
+expect_rc 1 "deploy of an unpullable release"
+grep -q 'could not pull' "$ERR" || fail "no pull failure message"
+[ "$(cd "$APP" && cat .current-image .previous-image)" = "$before_files" ] || fail "state files changed"
+[ "$(app_image "$ID")" = "$GOOD2" ] || fail "app is no longer good2 after a failed pull"
+
+log "remote-deploy: bad release (health 503) is rolled back within the 90 s timeout -> exit 1"
+start=$SECONDS
+run remote-deploy.sh "$BAD"
+elapsed=$((SECONDS - start))
+expect_rc 1 "deploy of the bad release"
+grep -q 'ROLLED BACK' "$ERR" || fail "no ROLLED BACK message"
+grep -q 'health: 503, not 200 within 90 s' "$OUT" || fail "the bad release did not answer 503 for the whole 90 s"
+((elapsed >= 90 && elapsed < 200)) || fail "bad deploy took ${elapsed}s (expected 90 s poll plus rollback)"
+[ "$(state_of .current-image)" = "$GOOD2" ] || fail ".current-image changed after a failed deploy"
+[ "$(state_of .previous-image)" = "$GOOD" ] || fail ".previous-image changed after a failed deploy"
+[ "$(health "$PORT")" = 200 ] || fail "previous release is not serving after the rollback"
+[ "$(app_image "$ID")" = "$GOOD2" ] || fail "app does not run the previous release after the rollback"
+[ "$(psql_db 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL;')" = "$MIGRATIONS" ] ||
+  fail "migration history changed"
+log "bad deploy failed after ${elapsed}s and good2 serves again"
+
+HEALTH_TIMEOUT=20
+log "remote-deploy: rollback target also unhealthy -> exit 2, state unchanged"
+printf '%s\n' "$BAD2" >"$APP/.current-image"
+run remote-deploy.sh "$BAD"
+expect_rc 2 "deploy whose rollback fails"
+grep -q 'ROLLBACK FAILED' "$ERR" || fail "no ROLLBACK FAILED message"
+[ "$(state_of .current-image)" = "$BAD2" ] || fail ".current-image changed after a failed rollback"
+
+log "ops rollback <tag>: redeploys through remote-deploy.sh"
+run ops.sh rollback "${GOOD##*:}"
+expect_rc 0 "ops rollback to good"
+[ "$(state_of .current-image)" = "$GOOD" ] || fail ".current-image is not good after ops rollback"
+[ "$(state_of .previous-image)" = "$BAD2" ] || fail ".previous-image is not the replaced release"
+[ "$(health "$PORT")" = 200 ] || fail "health is not 200 after ops rollback"
+[ "$(app_image "$ID")" = "$GOOD" ] || fail "app does not run good after ops rollback"
+run ops.sh rollback "${BAD##*:}"
+expect_rc 1 "ops rollback to a bad release"
+[ "$(app_image "$ID")" = "$GOOD" ] || fail "ops rollback to a bad release did not restore good"
+
+log "remote-deploy: first-ever deploy that is unhealthy exits 1, app stopped, db left running"
+cp "$APP/.env" "$APP2/.env"
+run_in "$H2" "$ID2" "$PORT2" remote-deploy.sh "$BAD"
+expect_rc 1 "first deploy of the bad release"
+grep -q 'no previous version to roll back to' "$ERR" || fail "no first-deploy message"
+[ ! -e "$APP2/.current-image" ] || fail ".current-image written by a failed first deploy"
+[ "$(docker inspect -f '{{.State.Running}}' "$(service_id "$ID2" db)")" = true ] || fail "db is not running"
+[ "$(docker inspect -f '{{.State.Running}}' "$(service_id "$ID2" app)")" = false ] || fail "app is still running"
+
+printf 'OK\n'

@@ -1,0 +1,228 @@
+name: Ops
+
+# Manual operations on the server, through the deploy key's forced command (deploy/entry.sh), which
+# only accepts `sync`, `provision`, `deploy <ref>` and `ops <action> [arg]`; deploy/ops.sh holds
+# the ops allow-list. Inputs are validated here, again on the server, and never interpolated into
+# a script: they reach the steps as environment variables. Secrets and the admin's details go to
+# the server on stdin, never on a command line.
+#
+#   provision     sync deploy/ then provision.sh with secrets GHCR_USER, GHCR_TOKEN, SMTP_URL, MAIL_FROM
+#   status        containers, current/previous image, local health
+#   logs          last `lines` app log lines (1-1000)
+#   rollback      redeploy the release `tag` (a commit SHA that was built) with the usual health check
+#   create-admin  `admin_name`, `admin_email`; the password is the production environment secret
+#                 ADMIN_PASSWORD (set it just before the run, delete it afterwards). It is never a
+#                 workflow input, because inputs are shown in the run's page.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        required: true
+        options:
+          - status
+          - logs
+          - rollback
+          - create-admin
+          - provision
+      tag:
+        description: "rollback: full commit SHA of the release to go back to"
+        type: string
+        required: false
+        default: ""
+      lines:
+        description: "logs: number of lines (1-1000)"
+        type: string
+        required: false
+        default: "200"
+      admin_name:
+        description: "create-admin: display name"
+        type: string
+        required: false
+        default: ""
+      admin_email:
+        description: "create-admin: email (password = environment secret ADMIN_PASSWORD)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# One ops run at a time. Not the deploy group: a queued ops run would replace a pending deploy
+# there. The server serialises deploy, rollback and provision with a lock of its own.
+concurrency:
+  group: ops-production
+  cancel-in-progress: false
+
+jobs:
+  ops:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Validate inputs
+        env:
+          ACTION: ${{ inputs.action }}
+          TAG: ${{ inputs.tag }}
+          LINES: ${{ inputs.lines }}
+          ADMIN_NAME: ${{ inputs.admin_name }}
+          ADMIN_EMAIL: ${{ inputs.admin_email }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C.UTF-8
+          bad() {
+            echo "::error::$1"
+            exit 1
+          }
+          case "$ACTION" in
+            status) cmd="ops status" ;;
+            logs)
+              [[ $LINES =~ ^[1-9][0-9]{0,3}$ ]] || bad "lines must be a number from 1 to 1000"
+              ((LINES <= 1000)) || bad "lines must be a number from 1 to 1000"
+              cmd="ops logs $LINES"
+              ;;
+            rollback)
+              [[ $TAG =~ ^[0-9a-f]{7,40}$ ]] || bad "tag must be a commit SHA (7-40 lowercase hex characters)"
+              cmd="ops rollback $TAG"
+              ;;
+            create-admin)
+              [[ -n ${ADMIN_NAME//[[:space:]]/} && ${#ADMIN_NAME} -le 100 ]] || bad "admin_name must be 1-100 characters"
+              [[ $ADMIN_NAME != *[[:cntrl:]]* && $ADMIN_NAME != -* ]] || bad "admin_name has a control character or starts with '-'"
+              [[ ${#ADMIN_EMAIL} -le 254 && $ADMIN_EMAIL =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ && $ADMIN_EMAIL != -* ]] ||
+                bad "admin_email is not a valid email address"
+              cmd="ops create-admin"
+              ;;
+            provision) cmd="provision" ;;
+            *) bad "unknown action" ;;
+          esac
+          echo "ACADEMY_COMMAND=$cmd" >>"$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: inputs.action == 'provision'
+        with:
+          persist-credentials: false
+
+      - name: Set up SSH (deploy key, pinned host key)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [[ ! $SSH_HOST =~ ^[A-Za-z0-9.-]{1,253}$ ]]; then
+            echo "::error::secret SSH_HOST is missing or not a plain host name / IPv4 address"
+            exit 1
+          fi
+          if [[ -z $SSH_PRIVATE_KEY || -z $SSH_KNOWN_HOSTS ]]; then
+            echo "::error::secrets SSH_PRIVATE_KEY and SSH_KNOWN_HOSTS must be set"
+            exit 1
+          fi
+          dir="$RUNNER_TEMP/academy-ssh"
+          mkdir -m 700 "$dir"
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" >"$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" >"$dir/known_hosts"
+          cat >"$dir/config" <<EOF
+          Host academy
+            HostName $SSH_HOST
+            User academy
+            IdentityFile $dir/key
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $dir/known_hosts
+            GlobalKnownHostsFile /dev/null
+            RequestTTY no
+            ForwardAgent no
+            ClearAllForwardings yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
+          EOF
+          echo "ACADEMY_SSH_CONFIG=$dir/config" >>"$GITHUB_ENV"
+
+      - name: Sync deploy files to the server
+        if: inputs.action == 'provision'
+        run: |
+          set -euo pipefail
+          tar -C deploy -c . | ssh -F "$ACADEMY_SSH_CONFIG" academy sync
+
+      - name: Run ${{ inputs.action }} on the server
+        env:
+          ACTION: ${{ inputs.action }}
+          ADMIN_NAME: ${{ inputs.admin_name }}
+          ADMIN_EMAIL: ${{ inputs.admin_email }}
+          # Each secret is only handed to the action that needs it.
+          ADMIN_PASSWORD: ${{ inputs.action == 'create-admin' && secrets.ADMIN_PASSWORD || '' }}
+          GHCR_USER: ${{ inputs.action == 'provision' && secrets.GHCR_USER || '' }}
+          GHCR_TOKEN: ${{ inputs.action == 'provision' && secrets.GHCR_TOKEN || '' }}
+          SMTP_URL: ${{ inputs.action == 'provision' && secrets.SMTP_URL || '' }}
+          MAIL_FROM: ${{ inputs.action == 'provision' && secrets.MAIL_FROM || '' }}
+        run: |
+          set -uo pipefail
+          one_line() {
+            [[ -n $2 && $2 != *$'\n'* && $2 != *$'\r'* ]] || {
+              echo "::error::$1 is empty or spans more than one line"
+              exit 1
+            }
+          }
+          rc=0
+          case "$ACTION" in
+            provision)
+              one_line "secret GHCR_USER" "$GHCR_USER"
+              one_line "secret GHCR_TOKEN" "$GHCR_TOKEN"
+              one_line "secret SMTP_URL" "$SMTP_URL"
+              one_line "secret MAIL_FROM" "$MAIL_FROM"
+              printf 'GHCR_USER=%s\nGHCR_TOKEN=%s\nSMTP_URL=%s\nMAIL_FROM=%s\n' \
+                "$GHCR_USER" "$GHCR_TOKEN" "$SMTP_URL" "$MAIL_FROM" |
+                ssh -F "$ACADEMY_SSH_CONFIG" academy "$ACADEMY_COMMAND" || rc=$?
+              ;;
+            create-admin)
+              one_line "environment secret ADMIN_PASSWORD (set it in Settings > Environments > production)" "$ADMIN_PASSWORD"
+              printf 'ADMIN_NAME=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\n' "$ADMIN_NAME" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" |
+                ssh -F "$ACADEMY_SSH_CONFIG" academy "$ACADEMY_COMMAND" || rc=$?
+              ;;
+            *)
+              ssh -F "$ACADEMY_SSH_CONFIG" academy "$ACADEMY_COMMAND" </dev/null || rc=$?
+              ;;
+          esac
+          case $rc in
+            0) echo "$ACTION: done" ;;
+            1)
+              if [[ $ACTION == rollback ]]; then
+                echo "::error title=Rollback not applied::the requested release could not be pulled or migrated, or did not become healthy; the version that was running before is serving again."
+              else
+                echo "::error::$ACTION failed on the server; see the log above."
+              fi
+              exit 1
+              ;;
+            2)
+              echo "::error title=Rollback failed::the requested release was unhealthy AND the previous version did not come back. The site may be down: run status and logs."
+              exit 1
+              ;;
+            64)
+              echo "::error::the server refused the command or its input (see the log above)"
+              exit 1
+              ;;
+            69)
+              echo "::error::the scripts are not installed on the server; run the provision action (it syncs first)"
+              exit 1
+              ;;
+            255)
+              echo "::error::SSH connection failed (host, key or pinned host key)"
+              exit 1
+              ;;
+            *)
+              echo "::error::$ACTION exited with status $rc"
+              exit 1
+              ;;
+          esac
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/academy-ssh"
