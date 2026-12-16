@@ -525,11 +525,13 @@ same_snap "sync through a symlink" "$TMP/k0" "$TMP/k1"
 dx "$M" rm /home/academy/app/lnk
 
 # A directory member with mode 000 is normalised (no stuck work dir); nothing is left behind.
-mkdir -p "$TMP/h/m0/locked"
-echo x >"$TMP/h/m0/locked/f"
-chmod 000 "$TMP/h/m0/locked"
-tar -C "$TMP/h/m0" -cf "$TMP/mode000.tar" .
-chmod 700 "$TMP/h/m0/locked"
+# Built with python's tarfile so the test also works as a non-root user (tar(1) cannot open a mode-000 directory).
+python3 - "$TMP/mode000.tar" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w", format=tarfile.USTAR_FORMAT) as t:
+    d = tarfile.TarInfo("locked"); d.type = tarfile.DIRTYPE; d.mode = 0o000; t.addfile(d)
+    f = tarfile.TarInfo("locked/f"); f.size = 2; f.mode = 0o644; t.addfile(f, io.BytesIO(b"x\n"))
+PY
 sshc key1 sync <"$TMP/mode000.tar"
 expect_rc 0 "sync with a mode-000 directory member"
 [ "$(dx "$M" stat -c %a /home/academy/app/locked)" = 700 ] || fail "mode-000 dir member not normalised"
