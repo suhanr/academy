@@ -144,10 +144,21 @@ test("paid course: the order stays pending until the admin marks it paid, then t
   await admin.goto("/admin/orders");
   await ready(admin);
   const row = admin.getByRole("row").filter({ hasText: PAID_TITLE });
-  await expect(row).toContainText("Pending");
+  // Columns: date, student, course, amount, status, gateway, actions. Match the status cell
+  // exactly so the course title ("Paid Masterclass") can never satisfy a status assertion.
+  const statusCell = row.getByRole("cell").nth(4);
+  await expect(statusCell).toHaveText("Pending");
   await row.getByRole("button", { name: /^Mark paid/ }).click();
   await row.getByRole("button", { name: "Yes, confirm" }).click();
-  await expect(row).toContainText("Paid");
+  await expect(statusCell).toHaveText("Paid");
+  await expect(statusCell).not.toHaveText("Pending");
+  // Do not close the admin context (which could abort the request) until the server has stored it.
+  const student = await db.user.findUniqueOrThrow({ where: { email: STUDENT.email } });
+  await expect
+    .poll(async () => (await db.order.findFirst({ where: { userId: student.id, course: { title: PAID_TITLE } } }))?.status, {
+      timeout: 10_000,
+    })
+    .toBe("PAID");
   await admin.context().close();
 
   await page.goto("/dashboard");
