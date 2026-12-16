@@ -139,6 +139,8 @@ model Order {
   @@index([userId])
   @@index([courseId])
   @@index([status])
+  @@index([userId, courseId, status])
+  @@index([gatewayRef])
 }
 
 model Enrollment {
