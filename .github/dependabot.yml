@@ -6,6 +6,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # typescript 7 conflicts with eslint-config-next (peer range < 6.1) and breaks `npm ci`;
+      # @types/node must stay on the Node 22 runtime major.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       # Minor and patch updates arrive as one pull request; majors stay separate.
       npm-minor-patch:
