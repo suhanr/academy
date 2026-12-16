@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { SiteHeader } from "@/components/SiteHeader";
+import { getLang } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -6,10 +8,14 @@ export const metadata: Metadata = {
   description: "Online courses with live trainer sessions",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang();
   return (
-    <html lang="bn">
-      <body className="min-h-screen bg-white text-slate-900 antialiased">{children}</body>
+    <html lang={lang}>
+      <body className="min-h-screen bg-white text-slate-900 antialiased">
+        <SiteHeader />
+        {children}
+      </body>
     </html>
   );
 }
