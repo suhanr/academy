@@ -22,6 +22,7 @@ export function normalizeEmail(email: string): string {
 }
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_TTL_MS = 60 * 60 * 1000;
 const PASSWORD_MIN_CHARS = 8;
 // bcrypt silently ignores everything past 72 BYTES (Bangla characters are 3 bytes each).
 const PASSWORD_MAX_BYTES = 72;
@@ -135,9 +136,16 @@ function newLoginLimiter() {
 }
 let loginLimiter = newLoginLimiter();
 
-/** Forgets all login attempt history. Intended for tests. */
+// At most 3 password-reset mails per normalized email per hour (also in-memory).
+function newResetRequestLimiter() {
+  return createRateLimiter({ max: 3, windowMs: 60 * 60 * 1000 });
+}
+let resetRequestLimiter = newResetRequestLimiter();
+
+/** Forgets all login and password-reset request history. Intended for tests. */
 export function resetAuthRateLimits(): void {
   loginLimiter = newLoginLimiter();
+  resetRequestLimiter = newResetRequestLimiter();
 }
 
 // A real bcrypt hash at the configured cost, compared against when the email is unknown so
@@ -174,4 +182,91 @@ export async function login(
 
   const sessionToken = await createSession(user.id, { ip: input.ip, userAgent: input.userAgent }, deps.now());
   return { sessionToken, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
+}
+
+/**
+ * Emails a password-reset link if the account exists. Always resolves the same way, whether
+ * the address is unknown, unverified, rate limited or the mail fails, so it cannot be used
+ * to discover which emails have accounts.
+ */
+export async function requestPasswordReset(email: string, deps: AuthDeps = defaultAuthDeps()): Promise<void> {
+  if (typeof email !== "string") return;
+  const normalized = normalizeEmail(email);
+
+  // Reserve a slot synchronously (no await before this line), like login does.
+  if (!resetRequestLimiter.hit(normalized).allowed) return;
+
+  const user = await db.user.findUnique({ where: { email: normalized }, select: { id: true, email: true } });
+  if (!user) return;
+
+  const rawToken = randomToken();
+  const row = await db.emailToken.create({
+    data: {
+      userId: user.id,
+      type: "RESET",
+      tokenHash: sha256(rawToken),
+      expiresAt: new Date(deps.now().getTime() + RESET_TTL_MS),
+    },
+    select: { id: true, createdAt: true },
+  });
+
+  const link = `${env.APP_URL}/reset-password?token=${rawToken}`;
+  try {
+    await deps.mailer.send({
+      to: user.email,
+      subject: "Reset your password / পাসওয়ার্ড রিসেট করুন",
+      text:
+        `Reset your password: ${link}\n\n` +
+        `This link expires in 1 hour. If you did not ask for this, ignore this email.\n\n` +
+        `পাসওয়ার্ড রিসেট করতে লিংকটি খুলুন (১ ঘণ্টার মধ্যে): ${link}\n` +
+        `আপনি অনুরোধ না করে থাকলে এই ইমেইলটি উপেক্ষা করুন।\n`,
+    });
+  } catch (mailError) {
+    // Log only the message: never the link, token or mail body. Drop the unusable token.
+    console.error(
+      "requestPasswordReset: failed to send mail:",
+      mailError instanceof Error ? mailError.message : "unknown error",
+    );
+    try {
+      await db.emailToken.deleteMany({ where: { id: row.id } });
+    } catch (cleanupError) {
+      console.error(
+        "requestPasswordReset: failed to remove token after mail failure:",
+        cleanupError instanceof Error ? cleanupError.message : "unknown error",
+      );
+    }
+    return;
+  }
+
+  // The new link is out; retire earlier unused ones so only the newest works. Comparing
+  // createdAt means two concurrent requests cannot delete each other's (newest) token.
+  await db.emailToken.deleteMany({
+    where: { userId: user.id, type: "RESET", usedAt: null, createdAt: { lt: row.createdAt } },
+  });
+}
+
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+  deps: AuthDeps = defaultAuthDeps(),
+): Promise<void> {
+  if (typeof token !== "string" || token.length === 0) throw new AuthError("INVALID_TOKEN");
+  // Validate first so a weak password does not burn the (single-use) token.
+  assertPasswordStrength(newPassword);
+  const now = deps.now();
+  const tokenHash = sha256(token);
+  const passwordHash = await hashPassword(newPassword);
+
+  await db.$transaction(async (tx) => {
+    // Conditional update: only one of several concurrent callers can flip usedAt.
+    const claimed = await tx.emailToken.updateMany({
+      where: { tokenHash, type: "RESET", usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    });
+    if (claimed.count !== 1) throw new AuthError("INVALID_TOKEN");
+    const row = await tx.emailToken.findUniqueOrThrow({ where: { tokenHash }, select: { userId: true } });
+    await tx.user.update({ where: { id: row.userId }, data: { passwordHash } });
+    // Same effect as destroyAllSessions(userId), but atomic with the password change.
+    await tx.session.deleteMany({ where: { userId: row.userId } });
+  });
 }

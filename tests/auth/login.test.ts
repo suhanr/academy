@@ -114,7 +114,10 @@ describe("login", () => {
     await makeUser({ email: "alice@example.com", password: "password123" });
     const wrong = Array.from({ length: 5 }, () => login({ email: "alice@example.com", password: "wrong-wrong", ip }, deps));
     const right = login({ email: "alice@example.com", password: "password123", ip }, deps);
+    // `right` rejects before it is awaited below; observe it now to avoid an unhandled rejection.
+    const rightOutcome = Promise.allSettled([right]);
     await Promise.allSettled(wrong);
+    await rightOutcome;
     await expectAuthError(right, "RATE_LIMITED");
     expect(await db.session.count()).toBe(0);
   });
