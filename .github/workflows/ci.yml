@@ -108,3 +108,70 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Deployment checks. None of them needs a secret, so they run for pull requests from the same
+  # repository too. The Docker-based tests are split over three jobs that run in parallel with
+  # each other and with `test`, which keeps the slowest path (test-remote.sh, about 4 minutes
+  # plus two image builds) well under 15 minutes. The Deploy workflow calls this workflow, so a
+  # failure in any of them stops the deploy.
+  deploy-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install shellcheck and actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          # From actionlint_1.7.12_checksums.txt of the release.
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          command -v shellcheck >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck; }
+          shellcheck --version
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/actionlint" actionlint
+          echo "$RUNNER_TEMP/actionlint" >>"$GITHUB_PATH"
+      - name: shellcheck
+        run: shellcheck deploy/*.sh
+      - name: actionlint
+        run: actionlint
+      - name: Compose file
+        run: bash deploy/test-compose.sh
+      - name: nginx vhost
+        run: bash deploy/test-nginx.sh
+      - name: Bootstrap and forced command
+        run: bash deploy/test-bootstrap.sh
+      # The owner guide and its consistency checks, once deploy/test-docs.sh exists.
+      - name: Documentation checks
+        run: |
+          if [ -f deploy/test-docs.sh ]; then
+            bash deploy/test-docs.sh
+          else
+            echo "deploy/test-docs.sh not present; skipped"
+          fi
+
+  deploy-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Production image (build, migrate, run, harden checks)
+        run: bash deploy/test-image.sh
+
+  deploy-remote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Server scripts (provision, deploy, rollback, ops) against local Docker
+        run: bash deploy/test-remote.sh
