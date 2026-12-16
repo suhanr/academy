@@ -24,16 +24,39 @@ describe("GET /api/health", () => {
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
-  it("returns 503 {status:\"error\"} when the environment is invalid", async () => {
-    vi.stubEnv("APP_URL", "not-a-url");
+  it("returns 503 {status:\"error\"} when the environment is invalid and logs only variable names", async () => {
+    vi.stubEnv("APP_URL", "not-a-url-xyz123");
+    vi.resetModules();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { GET: freshGet } = await import("@/app/api/health/route");
+      const res = await freshGet();
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ status: "error" });
+      expect(logged).toHaveBeenCalledWith("health: invalid environment: APP_URL");
+      expect(JSON.stringify(logged.mock.calls)).not.toContain("xyz123");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
+  it("returns 503 {status:\"error\"} when DATABASE_URL is missing", async () => {
+    vi.stubEnv("DATABASE_URL", "");
     vi.resetModules();
     vi.spyOn(console, "error").mockImplementation(() => {});
+    // `@/lib/db` reuses a client cached on globalThis in tests; drop it so the fresh import
+    // behaves like a cold start of the server.
+    const g = globalThis as unknown as { __academyDb?: unknown };
+    const cached = g.__academyDb;
+    delete g.__academyDb;
     try {
       const { GET: freshGet } = await import("@/app/api/health/route");
       const res = await freshGet();
       expect(res.status).toBe(503);
       expect(await res.json()).toEqual({ status: "error" });
     } finally {
+      g.__academyDb = cached;
       vi.unstubAllEnvs();
       vi.resetModules();
     }
