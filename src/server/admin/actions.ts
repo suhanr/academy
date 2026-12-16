@@ -13,13 +13,21 @@ import {
   addModule,
   createCourse,
   deleteCourse,
+  deleteLesson,
+  deleteModule,
   publishCourse,
   reorderLessons,
   reorderModules,
+  renameModule,
   unpublishCourse,
   updateCourse,
+  updateLesson,
 } from "@/server/courses/service";
 import { enrollManually } from "@/server/enrollment/service";
+import { cancelLiveSession, createLiveSession } from "@/server/learning/live";
+import { deleteQuiz, saveQuiz } from "@/server/learning/quiz";
+import { parseQuizText } from "@/server/learning/quiz-text";
+import { deleteVideo, retryVideo } from "@/server/video/upload";
 import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
 import type { AdminCreateResult, AdminResult } from "./result";
 import { runAdminAction } from "./run";
@@ -65,6 +73,18 @@ const lessonForm = z.object({
   title: shortText,
   description: longText.optional(),
   durationMinutes: wholeNumber.optional(),
+});
+const quizForm = z.object({
+  passPercent: wholeNumber.pipe(z.number().int().min(1).max(100)),
+  questions: z.string().max(60_000),
+});
+const liveForm = z.object({
+  title: shortText.pipe(z.string().trim().min(1)),
+  description: z.string().max(2000).optional(),
+  startsAt: z.string().max(40),
+  durationMin: wholeNumber,
+  capacity: wholeNumber,
+  meetingUrl: z.string().max(2048),
 });
 const enrollForm = z.object({ email: z.string().max(254), courseId: idField });
 
@@ -245,6 +265,156 @@ export async function enrollManuallyAction(form: FormData): Promise<AdminResult>
   if (!parsed.success) return INVALID;
   return runAdminAction("enrollManuallyAction", async () => {
     await enrollManually(parsed.data.email, parsed.data.courseId, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function saveQuizAction(lessonId: string, form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(lessonId);
+  const parsed = quizForm.safeParse(pick(form, ["passPercent", "questions"]));
+  if (!id.success || !parsed.success) return INVALID;
+  const questions = parseQuizText(parsed.data.questions);
+  if (!questions) return { ok: false, error: "admin.error.quizFormat" };
+  return runAdminAction("saveQuizAction", async () => {
+    await saveQuiz(id.data, { passPercent: parsed.data.passPercent, questions }, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function deleteQuizAction(lessonId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(lessonId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteQuizAction", async () => {
+    await deleteQuiz(id.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function deleteVideoAction(lessonId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(lessonId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteVideoAction", async () => {
+    await deleteVideo(id.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function retryVideoAction(lessonId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(lessonId);
+  if (!id.success) return INVALID;
+  return runAdminAction("retryVideoAction", async () => {
+    await retryVideo(id.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+/** "2026-03-02T19:30" typed by the trainer is Bangladesh time (UTC+6, no daylight saving). */
+function parseDhakaLocal(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}:00+06:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export async function createLiveSessionAction(courseId: string, form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(courseId);
+  const fields = pick(form, ["title", "description", "startsAt", "durationMin", "capacity", "meetingUrl"]);
+  if (!id.success || !fields) return INVALID;
+  const parsed = liveForm.safeParse(dropEmpty(fields, ["description"]));
+  const startsAt = parsed.success ? parseDhakaLocal(parsed.data.startsAt) : null;
+  if (!parsed.success || !startsAt) return INVALID;
+  const { title, description, durationMin, capacity, meetingUrl } = parsed.data;
+  return runAdminAction("createLiveSessionAction", async () => {
+    await createLiveSession(
+      id.data,
+      { title, ...(description !== undefined ? { description } : {}), startsAt, durationMin, capacity, meetingUrl },
+      admin.id,
+    );
+    refreshAdmin();
+    revalidatePath("/live");
+    return { ok: true as const };
+  });
+}
+
+export async function cancelLiveSessionAction(sessionId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(sessionId);
+  if (!id.success) return INVALID;
+  return runAdminAction("cancelLiveSessionAction", async () => {
+    await cancelLiveSession(id.data, admin.id);
+    refreshAdmin();
+    revalidatePath("/live");
+    return { ok: true as const };
+  });
+}
+
+const lessonEditForm = z.object({
+  title: shortText.pipe(z.string().trim().min(1)),
+  description: longText.optional(),
+  durationMinutes: wholeNumber.optional(),
+});
+
+export async function updateLessonAction(lessonId: string, form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(lessonId);
+  const fields = pick(form, ["title", "description", "durationMinutes"]);
+  if (!id.success || !fields) return INVALID;
+  const parsed = lessonEditForm.safeParse(dropEmpty(fields, ["durationMinutes"]));
+  if (!parsed.success) return INVALID;
+  const { title, description, durationMinutes } = parsed.data;
+  return runAdminAction("updateLessonAction", async () => {
+    await updateLesson(
+      id.data,
+      {
+        title,
+        description: description?.trim() ? description : null,
+        durationSec: durationMinutes !== undefined ? durationMinutes * 60 : null,
+      },
+      admin.id,
+    );
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function deleteLessonAction(lessonId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(lessonId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteLessonAction", async () => {
+    await deleteLesson(id.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function renameModuleAction(moduleId: string, form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(moduleId);
+  const parsed = moduleForm.safeParse(pick(form, ["title"]));
+  if (!id.success || !parsed.success) return INVALID;
+  return runAdminAction("renameModuleAction", async () => {
+    await renameModule(id.data, parsed.data.title, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function deleteModuleAction(moduleId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(moduleId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteModuleAction", async () => {
+    await deleteModule(id.data, admin.id);
     refreshAdmin();
     return { ok: true as const };
   });

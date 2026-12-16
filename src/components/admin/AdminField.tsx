@@ -6,10 +6,11 @@ type Common = {
   hint?: string;
   defaultValue?: string | number | null;
   maxLength?: number;
+  rows?: number;
 };
 
 const inputClass =
-  "block w-full rounded border border-slate-300 px-3 py-2 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900";
+  "block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600";
 
 /** A labelled input or textarea for the admin forms. Server-component safe (no hooks). */
 export function AdminField({
@@ -20,8 +21,9 @@ export function AdminField({
   hint,
   defaultValue,
   maxLength,
+  rows,
   kind = "text",
-}: Common & { kind?: "text" | "email" | "textarea" | "number" | "url" }) {
+}: Common & { kind?: "text" | "email" | "textarea" | "number" | "url" | "datetime" }) {
   const hintId = hint ? `${id}-hint` : undefined;
   const value = defaultValue === null || defaultValue === undefined ? undefined : String(defaultValue);
   return (
@@ -36,7 +38,7 @@ export function AdminField({
           required={required}
           defaultValue={value}
           maxLength={maxLength}
-          rows={5}
+          rows={Math.max(5, rows ?? 5)}
           aria-describedby={hintId}
           className={inputClass}
         />
@@ -45,7 +47,7 @@ export function AdminField({
           id={id}
           name={name}
           // Prices and minutes are text so that Bangla digits can be typed; the server converts them.
-          type={kind === "email" ? "email" : "text"}
+          type={kind === "email" ? "email" : kind === "datetime" ? "datetime-local" : "text"}
           inputMode={kind === "number" ? "numeric" : kind === "email" ? "email" : kind === "url" ? "url" : undefined}
           pattern={kind === "number" ? "[0-9০-৯]*" : undefined}
           autoComplete="off"

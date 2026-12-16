@@ -17,7 +17,7 @@ export default async function AdminStudentsPage() {
     <main className="space-y-10">
       <h1 className="text-2xl font-bold">{t("admin.students.title")}</h1>
 
-      <section aria-labelledby="enroll-heading" className="max-w-xl space-y-3 rounded-lg border border-slate-200 p-4">
+      <section aria-labelledby="enroll-heading" className="max-w-xl space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 id="enroll-heading" className="text-xl font-semibold">
           {t("admin.students.enrollTitle")}
         </h2>
@@ -40,7 +40,7 @@ export default async function AdminStudentsPage() {
               name="courseId"
               required
               defaultValue=""
-              className="block w-full rounded border border-slate-300 px-3 py-2 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              className="block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
             >
               <option value="" disabled>
                 {t("admin.students.enrollSelectCourse")}

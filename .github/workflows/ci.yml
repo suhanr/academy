@@ -47,6 +47,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The video tests make a short clip and run the real transcoder.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: npm ci
       - name: Apply database migrations
         run: npx prisma migrate deploy
@@ -90,6 +93,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The video tests make a short clip and run the real transcoder.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: npm ci
       - name: Apply database migrations
         run: npx prisma migrate deploy

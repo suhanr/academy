@@ -26,7 +26,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const pendingOrder = user && !enrolled ? await getPendingOrder(user.id, course.id) : null;
   const coursePath = `/courses/${encodeURIComponent(course.slug)}`;
   const buttonClass =
-    "inline-block rounded bg-slate-900 px-5 py-2.5 font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2";
+    "inline-block rounded-lg bg-indigo-600 px-5 py-2.5 font-medium text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2";
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
@@ -51,7 +51,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
             </h2>
             <ol className="mt-4 space-y-4">
               {course.modules.map((m) => (
-                <li key={m.id} className="rounded-lg border border-slate-200">
+                <li key={m.id} className="rounded-xl border border-slate-200 bg-white">
                   <h3 className="border-b border-slate-200 bg-slate-50 px-4 py-2 font-semibold">{m.title}</h3>
                   <ul className="divide-y divide-slate-100">
                     {m.lessons.map((l) => (
@@ -70,7 +70,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         </div>
 
         <aside className="lg:col-span-1">
-          <div className="space-y-4 rounded-lg border border-slate-200 p-5 lg:sticky lg:top-6">
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-6">
             <p className="text-3xl font-bold">{priceLabel(course.priceBdt, lang, t)}</p>
             <p className="text-sm text-slate-600">
               {t("course.lessons")}: {formatNumber(course.lessonCount, lang)}
@@ -85,8 +85,8 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                 <p role="status" className="rounded border border-green-300 bg-green-50 p-3 text-sm text-green-800">
                   {t("enroll.alreadyEnrolled")}
                 </p>
-                <Link href="/dashboard" className={buttonClass}>
-                  {t("course.goToMyCourses")}
+                <Link href={`/learn/${encodeURIComponent(course.slug)}`} className={buttonClass}>
+                  {t("course.startLearning")}
                 </Link>
               </div>
             ) : showPendingNotice(pendingOrder !== null, course.priceBdt) ? (

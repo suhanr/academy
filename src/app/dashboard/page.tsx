@@ -4,6 +4,7 @@ import { getLang, getT } from "@/lib/i18n";
 import { requireUser } from "@/server/auth/guards";
 import { listPendingOrders } from "@/server/enrollment/queries";
 import { listEnrollments } from "@/server/enrollment/service";
+import { progressByCourse } from "@/server/learning/progress";
 
 // Per-user page: never cached or indexed.
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function DashboardPage() {
   const lang = await getLang();
   const t = getT(lang);
   const [enrollments, pending] = await Promise.all([listEnrollments(user.id), listPendingOrders(user.id)]);
+  const progress = await progressByCourse(user.id, enrollments.map((e) => e.course.id));
 
   return (
     <main className="mx-auto max-w-5xl space-y-10 px-4 py-8">
@@ -32,8 +34,10 @@ export default async function DashboardPage() {
           </div>
         ) : (
           <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-            {enrollments.map(({ course, enrolledAt }) => (
-              <li key={course.id} className="rounded-lg border border-slate-200 p-4">
+            {enrollments.map(({ course, enrolledAt }) => {
+              const p = progress.get(course.id) ?? { total: 0, completed: 0, percent: 0 };
+              return (
+              <li key={course.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h3 className="text-lg font-semibold">
                   <Link href={`/courses/${encodeURIComponent(course.slug)}`} className="hover:underline">
                     {course.title}
@@ -45,9 +49,21 @@ export default async function DashboardPage() {
                 <p className="text-sm text-slate-600">
                   {t("dashboard.enrolledOn")}: {formatDate(enrolledAt, lang)}
                 </p>
-                <p className="mt-3 text-sm italic text-slate-600">{t("dashboard.progressSoon")}</p>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full bg-emerald-500" style={{ width: `${p.percent}%` }} />
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  {formatNumber(p.completed, lang)} / {formatNumber(p.total, lang)} {t("learn.lessonsDone")} ({formatNumber(p.percent, lang)}%)
+                </p>
+                <Link
+                  href={`/learn/${encodeURIComponent(course.slug)}`}
+                  className="mt-3 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                >
+                  {p.completed > 0 ? t("dashboard.continue") : t("course.startLearning")}
+                </Link>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>

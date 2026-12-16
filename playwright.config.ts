@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { config } from "dotenv";
 import { defineConfig, devices } from "@playwright/test";
 
@@ -8,6 +10,8 @@ config({ path: ".env.test", quiet: true });
 // Fixed port; override with E2E_PORT when something else already listens on 3100.
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const BASE_URL = `http://localhost:${PORT}`;
+// Lesson videos of the e2e run (the learning spec reads the same folder through the server).
+const VIDEO_DIR = process.env.E2E_VIDEO_DIR ?? path.join(os.tmpdir(), "academy-e2e-videos");
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -68,6 +72,7 @@ export default defineConfig({
       MAIL_TRANSPORT: "console",
       ALLOW_CONSOLE_MAIL: "1",
       MAIL_FROM: process.env.MAIL_FROM ?? "Academy <no-reply@example.com>",
+      VIDEO_DIR,
     },
   },
 });

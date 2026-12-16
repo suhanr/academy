@@ -43,7 +43,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
               key={f.label}
               href={f.href}
               aria-current={active ? "page" : undefined}
-              className={`rounded-full border px-3 py-1 ${active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 hover:bg-slate-100"}`}
+              className={`rounded-full border px-3 py-1 ${active ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 hover:bg-slate-100"}`}
             >
               {f.label}
             </Link>

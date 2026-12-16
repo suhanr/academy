@@ -75,8 +75,10 @@ assert "no service may bind-mount a host path (only named volumes and tmpfs)" \
   '[.services[] | (.volumes // [])[] | select(.type == "bind")] | length == 0'
 
 # Resource limits, restart policy, logging.
-assert "app must have a memory limit of at most 768m" \
-  '.services.app.mem_limit != null and (.services.app.mem_limit | tonumber) <= 805306368'
+assert "app must have a memory limit of at most 1536m (ffmpeg runs inside it) and a cpu cap" \
+  '.services.app.mem_limit != null and (.services.app.mem_limit | tonumber) <= 1610612736 and (.services.app.cpus != null)'
+assert "app stores lesson videos on the named volume mounted at /data/videos" \
+  '[.services.app.volumes // [] | .[] | select(.type == "volume" and .source == "videos" and .target == "/data/videos")] | length == 1'
 assert "db must have a memory limit" '.services.db.mem_limit != null'
 assert "migrate must have a memory limit" '.services.migrate.mem_limit != null'
 assert "app must restart unless-stopped" '.services.app.restart == "unless-stopped"'

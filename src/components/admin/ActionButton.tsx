@@ -6,7 +6,7 @@ import type { AdminResult } from "@/server/admin/result";
 
 const VARIANTS = {
   default: "border-slate-300 bg-white text-slate-900 hover:bg-slate-100",
-  primary: "border-slate-900 bg-slate-900 text-white hover:bg-slate-700",
+  primary: "border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700",
   danger: "border-red-700 bg-red-700 text-white hover:bg-red-800",
 } as const;
 

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slug";
 import { recordAudit } from "@/server/audit";
+import { removeVideoFiles } from "@/server/video/storage";
 import { CourseError } from "./errors";
 
 export { CourseError } from "./errors";
@@ -283,4 +284,78 @@ export async function deleteCourse(courseId: string, actorId: string): Promise<v
       tx,
     );
   });
+}
+
+const lessonPatchSchema = z
+  .object({
+    title,
+    description: description.nullable(),
+    durationSec: z.number().int().min(0).max(MAX_LESSON_SECONDS).nullable(),
+  })
+  .partial()
+  .strict();
+
+/** Edits a lesson's title, description or length. Only the keys given are changed. */
+export async function updateLesson(
+  lessonId: string,
+  patch: Partial<{ title: string; description: string | null; durationSec: number | null }>,
+  actorId: string,
+): Promise<Lesson> {
+  const parsed = parse(lessonPatchSchema, patch);
+  const data = Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== undefined));
+  const fields = Object.keys(data);
+  if (fields.length === 0) throw new CourseError("INVALID_INPUT", "empty patch");
+  return db.$transaction(async (tx) => {
+    const existing = await tx.lesson.findUnique({ where: { id: lessonId }, select: { id: true } });
+    if (!existing) throw notFound("lesson");
+    const lesson = await tx.lesson.update({ where: { id: lessonId }, data });
+    await recordAudit({ actorId, action: "lesson.update", entityType: "Lesson", entityId: lessonId, meta: { fields } }, tx);
+    return lesson;
+  });
+}
+
+/** Deletes a lesson with its video, quiz and the students' progress on it. */
+export async function deleteLesson(lessonId: string, actorId: string): Promise<void> {
+  const videoIds = await db.$transaction(async (tx) => {
+    const lesson = await tx.lesson.findUnique({
+      where: { id: lessonId },
+      select: { id: true, module: { select: { courseId: true } }, video: { select: { id: true } } },
+    });
+    if (!lesson) throw notFound("lesson");
+    await tx.lesson.delete({ where: { id: lessonId } });
+    await recordAudit(
+      { actorId, action: "lesson.delete", entityType: "Lesson", entityId: lessonId, meta: { courseId: lesson.module.courseId } },
+      tx,
+    );
+    return lesson.video ? [lesson.video.id] : [];
+  });
+  await Promise.all(videoIds.map((id) => removeVideoFiles(id)));
+}
+
+export async function renameModule(moduleId: string, moduleTitle: string, actorId: string): Promise<Module> {
+  const t = parse(title, moduleTitle);
+  return db.$transaction(async (tx) => {
+    if (!(await lockModule(tx, moduleId))) throw notFound("module");
+    const mod = await tx.module.update({ where: { id: moduleId }, data: { title: t } });
+    await recordAudit({ actorId, action: "module.rename", entityType: "Module", entityId: moduleId }, tx);
+    return mod;
+  });
+}
+
+/** Deletes a module with all its lessons (and their videos, quizzes and progress). */
+export async function deleteModule(moduleId: string, actorId: string): Promise<void> {
+  const videoIds = await db.$transaction(async (tx) => {
+    if (!(await lockModule(tx, moduleId))) throw notFound("module");
+    const mod = await tx.module.findUniqueOrThrow({
+      where: { id: moduleId },
+      select: { courseId: true, lessons: { select: { video: { select: { id: true } } } } },
+    });
+    await tx.module.delete({ where: { id: moduleId } });
+    await recordAudit(
+      { actorId, action: "module.delete", entityType: "Module", entityId: moduleId, meta: { courseId: mod.courseId } },
+      tx,
+    );
+    return mod.lessons.flatMap((l) => (l.video ? [l.video.id] : []));
+  });
+  await Promise.all(videoIds.map((id) => removeVideoFiles(id)));
 }

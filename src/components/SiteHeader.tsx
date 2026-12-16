@@ -8,13 +8,14 @@ export async function SiteHeader() {
   const t = getT(lang);
   const user = await getCurrentUser();
   const otherLang = lang === "bn" ? "en" : "bn";
-  const linkClass = "rounded px-2 py-1 hover:bg-slate-100";
-  const buttonClass = "rounded px-2 py-1 hover:bg-slate-100";
+  const linkClass = "rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700";
+  const buttonClass = "rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-slate-100";
 
   return (
-    <header className="border-b border-slate-200">
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 p-3">
-        <Link href="/" className="text-lg font-bold">
+        <Link href="/" className="flex items-center gap-2 text-lg font-bold text-indigo-700">
+          <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white">A</span>
           {t("brand.name")}
         </Link>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-1 text-sm">
@@ -24,6 +25,11 @@ export async function SiteHeader() {
           {user ? (
             <Link href="/dashboard" className={linkClass}>
               {t("nav.dashboard")}
+            </Link>
+          ) : null}
+          {user ? (
+            <Link href="/live" className={linkClass}>
+              {t("nav.live")}
             </Link>
           ) : null}
           {user?.role === "ADMIN" ? (
@@ -52,7 +58,7 @@ export async function SiteHeader() {
               <Link href="/login" className={linkClass}>
                 {t("nav.login")}
               </Link>
-              <Link href="/register" className="rounded bg-slate-900 px-3 py-1 text-white hover:bg-slate-700">
+              <Link href="/register" className="rounded-lg bg-indigo-600 px-3.5 py-1.5 font-medium text-white hover:bg-indigo-700">
                 {t("nav.register")}
               </Link>
             </>

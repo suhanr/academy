@@ -17,13 +17,13 @@ export default async function HomePage() {
 
   return (
     <main>
-      <section className="bg-slate-50">
-        <div className="mx-auto max-w-5xl px-4 py-12 sm:py-20">
-          <h1 className="text-3xl font-bold sm:text-5xl">{t("brand.name")}</h1>
-          <p className="mt-4 max-w-2xl text-lg text-slate-700">{t("home.tagline")}</p>
+      <section className="bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 text-white">
+        <div className="mx-auto max-w-5xl px-4 py-16 sm:py-24">
+          <h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl">{t("brand.name")}</h1>
+          <p className="mt-5 max-w-2xl text-lg text-indigo-100 sm:text-xl">{t("home.tagline")}</p>
           <Link
             href="/courses"
-            className="mt-6 inline-block rounded bg-slate-900 px-5 py-2.5 font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+            className="mt-8 inline-block rounded-lg bg-white px-6 py-3 font-semibold text-indigo-700 shadow hover:bg-indigo-50"
           >
             {t("home.browse")}
           </Link>
@@ -36,8 +36,8 @@ export default async function HomePage() {
         </h2>
         <ol className="mt-6 grid gap-4 sm:grid-cols-3">
           {steps.map((s) => (
-            <li key={s.title} className="rounded-lg border border-slate-200 p-4">
-              <h3 className="font-semibold">{s.title}</h3>
+            <li key={s.title} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="font-semibold text-indigo-700">{s.title}</h3>
               <p className="mt-2 text-sm text-slate-700">{s.body}</p>
             </li>
           ))}
@@ -58,7 +58,7 @@ export default async function HomePage() {
               ))}
             </ul>
             <p className="mt-6">
-              <Link href="/courses" className="font-medium underline">
+              <Link href="/courses" className="font-medium text-indigo-700 underline">
                 {t("home.viewAll")}
               </Link>
             </p>

@@ -75,6 +75,8 @@ export type CourseForEdit = {
       description: string | null;
       durationSec: number | null;
       position: number;
+      hasVideo: boolean;
+      hasQuiz: boolean;
     }>;
   }>;
 };
@@ -83,7 +85,7 @@ const byPositionThenId = [{ position: "asc" }, { id: "asc" }] as const;
 
 export async function getCourseForEdit(id: string): Promise<CourseForEdit | null> {
   if (typeof id !== "string" || id === "") return null;
-  return db.course.findUnique({
+  const course = await db.course.findUnique({
     where: { id },
     select: {
       id: true,
@@ -104,12 +106,28 @@ export async function getCourseForEdit(id: string): Promise<CourseForEdit | null
           position: true,
           lessons: {
             orderBy: [...byPositionThenId],
-            select: { id: true, title: true, description: true, durationSec: true, position: true },
+            select: {
+              id: true,
+              title: true,
+              description: true,
+              durationSec: true,
+              position: true,
+              video: { select: { id: true } },
+              quiz: { select: { id: true } },
+            },
           },
         },
       },
     },
   });
+  if (!course) return null;
+  return {
+    ...course,
+    modules: course.modules.map((m) => ({
+      ...m,
+      lessons: m.lessons.map(({ video, quiz, ...l }) => ({ ...l, hasVideo: video !== null, hasQuiz: quiz !== null })),
+    })),
+  };
 }
 
 export type AdminOrderRow = {
