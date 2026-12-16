@@ -554,8 +554,8 @@ grep -q "remote-deploy.sh $GOOD2 finished with exit 0" "$APP/deploy.log" || fail
 log "remote-deploy: a third release removes the first one's images and nothing else"
 DECOY_OTHER_REPO="ghcr.io/suhanr/academy-decoy:$(hex40)"
 DECOY_NON_HEX="$REPO_REF:latest-decoy"
-tag alpine:3.20 "$DECOY_OTHER_REPO"
-tag alpine:3.20 "$DECOY_NON_HEX"
+tag "$RUNNER" "$DECOY_OTHER_REPO"
+tag "$RUNNER" "$DECOY_NON_HEX"
 ensure_tags
 PG_ID="$(docker image inspect -f '{{.Id}}' postgres:16)"
 run remote-deploy.sh "$GOOD3"
@@ -679,8 +679,8 @@ log "ops rollback <short tag>: unique prefix resolves, unknown and ambiguous pre
 PREFIX="$(hex40 | cut -c1-7)"
 AMBIG1="$REPO_REF:$PREFIX$(hex40 | cut -c1-33)"
 AMBIG2="$REPO_REF:$PREFIX$(hex40 | cut -c1-33)"
-tag alpine:3.20 "$AMBIG1"
-tag alpine:3.20 "$AMBIG2"
+tag "$RUNNER" "$AMBIG1"
+tag "$RUNNER" "$AMBIG2"
 run ops.sh status
 expect_rc 0 "ops status with several releases"
 for r in "$GOOD" "$GOOD2" "$AMBIG1"; do
