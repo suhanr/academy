@@ -1,46 +1,73 @@
 import Link from "next/link";
-import { formatNumber } from "@/lib/format";
+import { ComboChart } from "@/components/portal/Charts";
+import { StatTile, Panel } from "@/components/portal/Shell";
+import { Icon } from "@/components/ui/Icon";
+import { formatBdt, formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
-import { getAdminStats } from "@/server/admin/queries";
 import { requireAdminPage } from "@/server/admin/page-guard";
+import { getAdminOverview } from "@/server/admin/queries";
 
 export default async function AdminDashboardPage() {
   await requireAdminPage();
   const lang = await getLang();
   const t = getT(lang);
-  const stats = await getAdminStats();
-  const cards = [
-    { label: t("admin.stats.courses"), value: stats.courses, href: "/admin/courses" },
-    { label: t("admin.stats.publishedCourses"), value: stats.publishedCourses, href: "/admin/courses" },
-    { label: t("admin.stats.students"), value: stats.students, href: "/admin/students" },
-    { label: t("admin.stats.pendingOrders"), value: stats.pendingOrders, href: "/admin/orders?status=PENDING" },
-  ];
-
+  const ov = await getAdminOverview();
+  const n = (v: number) => formatNumber(v, lang);
+  const monthName = new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { month: "long", timeZone: "UTC" });
   const quick = [
-    { label: t("admin.courses.new"), href: "/admin/courses/new", primary: true },
-    { label: t("admin.nav.media"), href: "/admin/media", primary: false },
-    { label: t("admin.nav.settings"), href: "/admin/settings", primary: false },
+    { label: t("admin.courses.new"), href: "/admin/courses/new", icon: "plus" as const },
+    { label: t("admin.notices.new"), href: "/admin/notices", icon: "megaphone" as const },
+    { label: t("admin.cp.new"), href: "/admin/coupons", icon: "ticket" as const },
+    { label: t("admin.asg.new"), href: "/admin/assignments", icon: "file" as const },
   ];
 
   return (
-    <main className="space-y-8">
-      <h1 className="text-3xl">{t("admin.dashboard.title")}</h1>
-      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => (
-          <li key={card.label}>
-            <Link href={card.href} className="sheet block p-5 focus-visible:outline focus-visible:outline-2">
-              <span className="block text-sm text-slate-600">{card.label}</span>
-              <span className="mt-1 block font-display text-4xl">{formatNumber(card.value, lang)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap gap-3">
-        {quick.map((q) => (
-          <Link key={q.href} href={q.href} className={q.primary ? "btn-gloss" : "inline-flex min-h-12 items-center rounded-[0.875rem] border border-slate-300 bg-white px-6 font-semibold transition-colors hover:bg-slate-50"}>
-            {q.label}
+    <main className="space-y-5">
+      <h1 className="sr-only">{t("admin.dashboard.title")}</h1>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatTile label={t("admin.ov.revenue")} value={formatBdt(ov.revenueBdt, lang)} tone="blue" />
+        <StatTile label={t("admin.ov.students")} value={n(ov.students)} />
+        <StatTile label={t("admin.ov.content")} value={`${n(ov.courses)} / ${n(ov.lessons)}`} tone="amber" />
+        <StatTile label={t("admin.ov.grading")} value={n(ov.pendingGrading)} tone="rose" />
+      </div>
+
+      <Panel title={t("admin.ov.chart")}>
+        <ComboChart
+          summary={t("admin.ov.chartSummary")}
+          barLegend={t("admin.ov.chartBar")}
+          lineLegend={t("admin.ov.chartLine")}
+          formatBar={(v) => n(Math.round(v))}
+          formatLine={(v) => n(Math.round(v * 10) / 10)}
+          data={ov.months.map((m) => ({
+            label: monthName.format(m.month),
+            bar: m.revenueBdt,
+            line: m.enrollments,
+            barDisplay: formatBdt(m.revenueBdt, lang),
+            lineDisplay: n(m.enrollments),
+          }))}
+        />
+      </Panel>
+
+      <div className="grid gap-5 lg:grid-cols-[2fr_3fr]">
+        <Panel title={t("admin.ov.pendingOrders")}>
+          <p className="font-[family-name:var(--font-display)] text-5xl">{n(ov.pendingOrders)}</p>
+          <Link href="/admin/orders?status=PENDING" className="btn-ink mt-5">
+            {t("admin.nav.orders")}
+            <Icon name="arrowRight" className="h-4 w-4" />
           </Link>
-        ))}
+        </Panel>
+        <Panel title={t("admin.ov.quick")}>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {quick.map((q) => (
+              <li key={q.href + q.label}>
+                <Link href={q.href} className="flex min-h-14 items-center gap-3 rounded-sm border border-slate-200 px-4 transition-colors hover:border-brand-600 hover:text-brand-700">
+                  <Icon name={q.icon} className="h-4 w-4 text-brand-600" />
+                  {q.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
     </main>
   );

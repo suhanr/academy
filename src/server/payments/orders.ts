@@ -2,6 +2,7 @@ import type { Order, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/server/audit";
 import { lockUser } from "@/server/enrollment/service";
+import { resolveCoupon } from "./coupons";
 import { OrderError } from "./errors";
 
 export { OrderError } from "./errors";
@@ -27,9 +28,11 @@ export async function getPendingOrder(userId: string, courseId: string): Promise
  * calls never create two PENDING orders for one course: later callers get the
  * first one back. A free course is enrolled immediately via an already-PAID
  * order (gateway "free"). An existing PENDING order keeps its original price
- * snapshot even if the course price changed since.
+ * snapshot even if the course price changed since, unless a coupon code is given: then the pending
+ * order is re-priced with the coupon. A coupon that brings the price to zero enrolls at once
+ * (gateway "coupon").
  */
-export async function createOrder(userId: string, courseId: string): Promise<Order> {
+export async function createOrder(userId: string, courseId: string, couponCode?: string): Promise<Order> {
   return db.$transaction(async (tx) => {
     if (!(await lockUser(tx, userId))) throw new OrderError("NOT_FOUND", "user not found");
 
@@ -44,6 +47,21 @@ export async function createOrder(userId: string, courseId: string): Promise<Ord
       select: { id: true },
     });
     if (enrolled) throw new OrderError("ALREADY_ENROLLED");
+
+    const coupon = couponCode && course.priceBdt > 0 ? await resolveCoupon(tx, couponCode, course) : null;
+    const amountBdt = course.priceBdt - (coupon?.discountBdt ?? 0);
+
+    if (coupon && amountBdt === 0) {
+      await tx.order.updateMany({
+        where: { userId, courseId, status: "PENDING" },
+        data: { status: "CANCELLED" },
+      });
+      const order = await tx.order.create({
+        data: { userId, courseId, amountBdt: 0, status: "PAID", gateway: "coupon", paidAt: new Date(), couponId: coupon.couponId, discountBdt: coupon.discountBdt },
+      });
+      await tx.enrollment.create({ data: { userId, courseId, source: "PAID", orderId: order.id } });
+      return order;
+    }
 
     if (course.priceBdt === 0) {
       // A PENDING order left over from when the course still cost money is
@@ -63,10 +81,23 @@ export async function createOrder(userId: string, courseId: string): Promise<Ord
       where: { userId, courseId, status: "PENDING" },
       orderBy: { createdAt: "desc" },
     });
-    if (pending) return pending;
+    if (pending && !coupon) return pending;
+    if (pending && coupon) {
+      return tx.order.update({
+        where: { id: pending.id },
+        data: { amountBdt, couponId: coupon.couponId, discountBdt: coupon.discountBdt },
+      });
+    }
 
     return tx.order.create({
-      data: { userId, courseId, amountBdt: course.priceBdt, status: "PENDING", gateway: "manual" },
+      data: {
+        userId,
+        courseId,
+        amountBdt,
+        status: "PENDING",
+        gateway: "manual",
+        ...(coupon ? { couponId: coupon.couponId, discountBdt: coupon.discountBdt } : {}),
+      },
     });
   });
 }

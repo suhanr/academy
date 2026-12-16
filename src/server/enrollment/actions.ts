@@ -27,13 +27,16 @@ function revalidate(): void {
  * existing one reused) and the trainer confirms payment manually until a payment
  * gateway is added.
  */
-export async function enrollAction(courseId: string): Promise<EnrollResult> {
+export async function enrollAction(courseId: string, couponCode?: string): Promise<EnrollResult> {
   const user = await requireUser();
   if (typeof courseId !== "string" || courseId.length === 0 || courseId.length > 64) {
     return { ok: false, error: "enroll.error.invalid" };
   }
+  if (couponCode !== undefined && (typeof couponCode !== "string" || couponCode.length > 40)) {
+    return { ok: false, error: "enroll.error.coupon" };
+  }
   try {
-    const order = await createOrder(user.id, courseId);
+    const order = await createOrder(user.id, courseId, couponCode?.trim() || undefined);
     revalidate();
     return { ok: true, status: order.status === "PAID" ? "ENROLLED" : "PENDING_PAYMENT" };
   } catch (e) {

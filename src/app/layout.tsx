@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Online courses with live trainer sessions",
 };
 
-export const viewport: Viewport = { themeColor: "#0a6357" };
+export const viewport: Viewport = { themeColor: "#010916" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
@@ -23,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {t("nav.skip")}
         </a>
-        <div aria-hidden="true" className="scroll-progress no-print pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] origin-left bg-gradient-to-r from-brand-400 to-amber-300" />
+        <div aria-hidden="true" className="scroll-progress no-print pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] origin-left bg-brand-500" />
         <SiteHeader />
         <div id="main" className="flex-1">
           {children}

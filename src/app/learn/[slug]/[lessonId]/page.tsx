@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { LearnActionButton } from "@/components/learn/CompleteButton";
 import { LessonPlayer } from "@/components/learn/LessonPlayer";
+import { StudyTimer } from "@/components/learn/StudyTimer";
 import { QuizRunner } from "@/components/learn/QuizRunner";
 import { formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
@@ -39,6 +40,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
 
   return (
     <main className="space-y-6">
+      <StudyTimer lessonId={lessonId} />
       <header className="space-y-2">
         <p className="flex items-center gap-1.5 text-sm text-slate-600">
           <Link href={`/courses/${encodeURIComponent(course.slug)}`} className="hover:text-brand-700 hover:underline">
