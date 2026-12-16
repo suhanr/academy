@@ -5,11 +5,17 @@
 #                     (`npx prisma migrate deploy`, `npm run create-admin`).
 # No application env is baked in: everything comes from the container's environment at run time.
 
-ARG NODE_IMAGE=node:22-bookworm-slim
+# Pinned by digest (multi-arch index); Dependabot (docker ecosystem) proposes new digests.
+ARG NODE_IMAGE=node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 FROM ${NODE_IMAGE} AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+# Debian security fixes published since the pinned base image was built (Trivy in CI fails the
+# build on fixable HIGH/CRITICAL findings, so this keeps a digest-pinned base from going stale).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 
 # Prisma's CLI (schema engine, used by `prisma generate` and `migrate deploy`) picks its binary by
 # the system OpenSSL version; the slim image has none. The runner does not need it (the generated
@@ -18,6 +24,14 @@ FROM base AS prisma-base
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
+# The npm bundled with the pinned base image carries packages with known HIGH advisories; the
+# `tools` image keeps npm (it runs `npx prisma` and `npm run`), so it gets a newer one. Bump
+# deliberately; Trivy in CI shows when this goes stale. The optional extra CA is as for `deps`.
+ARG NPM_VERSION=11.21.3
+RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
+    npm install -g --no-audit --no-fund "npm@${NPM_VERSION}" \
+    && npm cache clean --force
 
 # All dependencies (dev included); `postinstall` runs `prisma generate`, so the schema and the
 # Prisma config must be present. An optional extra CA (BuildKit secret `build_ca`) is only for
@@ -56,6 +70,9 @@ FROM base AS runner
 ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000
+# The server only needs `node`; npm, npx and corepack (and the packages bundled with them, which
+# scanners flag) have no use at run time.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 # The only path Next writes to at run time; compose mounts a tmpfs here when read_only.

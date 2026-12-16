@@ -1,0 +1,26 @@
+# Weekly dependency update pull requests. Security updates are proposed by GitHub separately.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates arrive as one pull request; majors stay separate.
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The Dockerfile base image (pinned by digest in the NODE_IMAGE argument).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

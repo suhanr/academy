@@ -1,0 +1,9 @@
+# Default gitleaks rules plus one narrow allow-list entry.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "deploy/test-bootstrap.sh greps and sed-ranges for the PEM BEGIN/END marker lines; it contains no key"
+condition = "AND"
+paths = ['''^deploy/test-bootstrap\.sh$''']
+regexes = ['''-----BEGIN OPENSSH PRIVATE KEY-----''']
