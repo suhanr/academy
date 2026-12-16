@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { PortalShell } from "@/components/portal/Shell";
+import type { SideNavItem } from "@/components/portal/SideNav";
+import { db } from "@/lib/db";
 import { getLang, getT } from "@/lib/i18n";
 import { requireAdminPage } from "@/server/admin/page-guard";
 
@@ -9,30 +11,34 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdminPage();
   const t = getT(await getLang());
-  const linkClass = "whitespace-nowrap rounded-xl px-3.5 py-2 transition-colors hover:bg-white";
+  const [pendingOrders, pendingGrading] = await Promise.all([
+    db.order.count({ where: { status: "PENDING" } }),
+    db.assignmentSubmission.count({ where: { status: "SUBMITTED" } }),
+  ]);
+  const items: SideNavItem[] = [
+    { href: "/admin", label: t("admin.nav.dashboard"), icon: "chart", exact: true },
+    { href: "/admin/courses", label: t("admin.nav.courses"), icon: "book" },
+    { href: "/admin/students", label: t("admin.nav.students"), icon: "users" },
+    { href: "/admin/orders", label: t("admin.nav.orders"), icon: "card", badge: pendingOrders },
+    { href: "/admin/coupons", label: t("admin.nav.coupons"), icon: "ticket" },
+    { href: "/admin/assignments", label: t("admin.nav.assignments"), icon: "file", badge: pendingGrading },
+    { href: "/admin/notices", label: t("admin.nav.notices"), icon: "megaphone" },
+    { href: "/admin/media", label: t("admin.nav.media"), icon: "image" },
+    { href: "/admin/settings", label: t("admin.nav.settings"), icon: "settings" },
+  ];
   return (
-    <div className="mx-auto max-w-6xl p-3 sm:p-6">
-      <nav aria-label={t("admin.menuLabel")} className="glass mb-8 flex gap-1 overflow-x-auto rounded-2xl p-1.5 text-sm font-medium">
-        <Link href="/admin" className={linkClass}>
-          {t("admin.nav.dashboard")}
-        </Link>
-        <Link href="/admin/courses" className={linkClass}>
-          {t("admin.nav.courses")}
-        </Link>
-        <Link href="/admin/orders" className={linkClass}>
-          {t("admin.nav.orders")}
-        </Link>
-        <Link href="/admin/students" className={linkClass}>
-          {t("admin.nav.students")}
-        </Link>
-        <Link href="/admin/media" className={linkClass}>
-          {t("admin.nav.media")}
-        </Link>
-        <Link href="/admin/settings" className={linkClass}>
-          {t("admin.nav.settings")}
-        </Link>
-      </nav>
+    <PortalShell
+      navLabel={t("admin.menuLabel")}
+      items={items}
+      head={
+        <div>
+          <p className="mono text-amber-400">{t("admin.panelSub")}</p>
+          <p className="mt-1 font-[family-name:var(--font-display)] text-2xl">{t("admin.panel")}</p>
+        </div>
+      }
+      foot={<p className="rounded-sm border border-white/10 p-3 text-xs leading-relaxed text-slate-400">{t("admin.panelNote")}</p>}
+    >
       {children}
-    </div>
+    </PortalShell>
   );
 }

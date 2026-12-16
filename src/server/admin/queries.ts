@@ -213,3 +213,51 @@ export async function listStudents(): Promise<AdminStudentRow[]> {
     enrollmentCount: _count.enrollments,
   }));
 }
+
+export type MonthPoint = { month: Date; revenueBdt: number; enrollments: number };
+export type AdminOverview = {
+  revenueBdt: number;
+  students: number;
+  courses: number;
+  lessons: number;
+  pendingOrders: number;
+  pendingGrading: number;
+  months: MonthPoint[];
+};
+
+/**
+ * Figures for the admin overview. Months are calendar months in Bangladesh time, oldest first,
+ * ending with the current month; revenue counts PAID orders by the day they were paid.
+ */
+export async function getAdminOverview(monthCount = 6, now: Date = new Date()): Promise<AdminOverview> {
+  const dhaka = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+  const firstMonth = new Date(Date.UTC(dhaka.getUTCFullYear(), dhaka.getUTCMonth() - (monthCount - 1), 1));
+  // Start of that month in Dhaka, as an instant.
+  const since = new Date(firstMonth.getTime() - 6 * 60 * 60 * 1000);
+  const [revenue, students, courses, lessons, pendingOrders, pendingGrading, revRows, enrolRows] = await Promise.all([
+    db.order.aggregate({ where: { status: "PAID" }, _sum: { amountBdt: true } }),
+    db.user.count({ where: { role: "STUDENT" } }),
+    db.course.count(),
+    db.lesson.count(),
+    db.order.count({ where: { status: "PENDING" } }),
+    db.assignmentSubmission.count({ where: { status: "SUBMITTED" } }),
+    db.$queryRaw<{ m: Date; total: bigint }[]>`
+      SELECT date_trunc('month', ("paidAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Dhaka') AS m, COALESCE(SUM("amountBdt"), 0)::bigint AS total
+      FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${since} GROUP BY 1`,
+    db.$queryRaw<{ m: Date; total: bigint }[]>`
+      SELECT date_trunc('month', ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Dhaka') AS m, COUNT(*)::bigint AS total
+      FROM "Enrollment" WHERE "createdAt" >= ${since} GROUP BY 1`,
+  ]);
+  const key = (d: Date) => `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
+  const rev = new Map(revRows.map((r) => [key(new Date(r.m)), Number(r.total)]));
+  const enr = new Map(enrolRows.map((r) => [key(new Date(r.m)), Number(r.total)]));
+  const months = Array.from({ length: monthCount }, (_, i) => {
+    const month = new Date(Date.UTC(firstMonth.getUTCFullYear(), firstMonth.getUTCMonth() + i, 1));
+    return { month, revenueBdt: rev.get(key(month)) ?? 0, enrollments: enr.get(key(month)) ?? 0 };
+  });
+  return { revenueBdt: revenue._sum.amountBdt ?? 0, students, courses, lessons, pendingOrders, pendingGrading, months };
+}
+
+export async function listCourseOptions(): Promise<Array<{ id: string; title: string; status: CourseStatusValue }>> {
+  return db.course.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, title: true, status: true } });
+}

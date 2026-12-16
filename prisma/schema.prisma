@@ -52,6 +52,17 @@ enum EnrollmentSource {
   ADMIN
 }
 
+enum NoticeKind {
+  GENERAL
+  LIVE
+  UPDATE
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  GRADED
+}
+
 model User {
   id              String           @id @default(cuid())
   email           String           @unique // stored lowercase and trimmed
@@ -69,6 +80,8 @@ model User {
   quizAttempts    QuizAttempt[]
   liveBookings    LiveBooking[]
   certificates    Certificate[]
+  learningDays    LearningDay[]
+  submissions     AssignmentSubmission[]
 }
 
 model Session {
@@ -126,6 +139,9 @@ model Course {
   enrollments     Enrollment[]
   liveSessions    LiveSession[]
   certificates    Certificate[]
+  notices         Notice[]
+  assignments     Assignment[]
+  coupons         Coupon[]
 
   @@index([status])
 }
@@ -172,6 +188,10 @@ model Order {
   status      OrderStatus  @default(PENDING)
   gateway     String
   gatewayRef  String?
+  // Set when a coupon lowered the price; amountBdt is what is left to pay.
+  couponId    String?
+  coupon      Coupon?      @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  discountBdt Int          @default(0)
   paidAt      DateTime?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -182,6 +202,7 @@ model Order {
   @@index([status])
   @@index([userId, courseId, status])
   @@index([gatewayRef])
+  @@index([couponId])
 }
 
 model Enrollment {
@@ -360,4 +381,80 @@ model Media {
   updatedAt  DateTime @updatedAt
 
   @@index([createdAt])
+}
+
+// Seconds a student spent on lesson pages, one row per user per calendar day (Asia/Dhaka).
+// Feeds the weekly chart and the learning streak on the student dashboard.
+model LearningDay {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  seconds   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day])
+}
+
+// An announcement from the trainer. courseId null = every student sees it.
+model Notice {
+  id          String     @id @default(cuid())
+  title       String
+  body        String     @default("")
+  kind        NoticeKind @default(GENERAL)
+  courseId    String?
+  course      Course?    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  publishedAt DateTime   @default(now())
+  createdAt   DateTime   @default(now())
+
+  @@index([publishedAt])
+}
+
+model Assignment {
+  id           String                 @id @default(cuid())
+  courseId     String
+  course       Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title        String
+  instructions String                 @default("")
+  maxScore     Int                    @default(100)
+  dueAt        DateTime?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  submissions  AssignmentSubmission[]
+
+  @@index([courseId])
+}
+
+// One answer per student per assignment. The student may edit it until it is graded.
+model AssignmentSubmission {
+  id           String           @id @default(cuid())
+  assignmentId String
+  assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body         String
+  status       SubmissionStatus @default(SUBMITTED)
+  score        Int?
+  feedback     String           @default("")
+  submittedAt  DateTime         @default(now())
+  gradedAt     DateTime?
+
+  @@unique([assignmentId, userId])
+  @@index([status])
+}
+
+// A discount code. Exactly one of percentOff / amountOffBdt is set. courseId null = any course.
+// Uses are counted from orders that are not cancelled, so a cancelled order frees its use.
+model Coupon {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  percentOff   Int?
+  amountOffBdt Int?
+  courseId     String?
+  course       Course?   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  maxUses      Int?
+  expiresAt    DateTime?
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  orders       Order[]
 }

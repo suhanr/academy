@@ -3,7 +3,9 @@ export type OrderErrorCode =
   | "ALREADY_ENROLLED"
   | "COURSE_UNAVAILABLE"
   | "ORDER_CANCELLED"
-  | "ALREADY_PAID";
+  | "ALREADY_PAID"
+  | "COUPON_INVALID"
+  | "COUPON_EXISTS";
 
 export class OrderError extends Error {
   readonly code: OrderErrorCode;

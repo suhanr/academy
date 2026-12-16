@@ -6,6 +6,7 @@ import { OrderError } from "@/server/payments/errors";
 export const ENROLL_ERROR_KEYS: readonly MessageKey[] = [
   "enroll.error.courseUnavailable",
   "enroll.error.invalid",
+  "enroll.error.coupon",
   "error.busy",
   "error.generic",
 ];
@@ -22,6 +23,7 @@ export function isExpectedEnrollError(e: unknown): boolean {
 
 export function enrollErrorKey(e: unknown): MessageKey {
   if (e instanceof OrderError && e.code === "COURSE_UNAVAILABLE") return "enroll.error.courseUnavailable";
+  if (e instanceof OrderError && e.code === "COUPON_INVALID") return "enroll.error.coupon";
   if (isTransactionBusy(e)) return "error.busy";
   return "error.generic";
 }

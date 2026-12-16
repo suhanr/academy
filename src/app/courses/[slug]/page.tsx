@@ -133,6 +133,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                     enrolledMessage={t("enroll.success.enrolled")}
                     pendingPaymentMessage={t("enroll.success.pending")}
                     errors={enrollErrors(t)}
+                    couponLabel={course.priceBdt > 0 ? t("enroll.coupon") : undefined}
                   />
                   {course.priceBdt > 0 ? <p className="text-xs text-slate-600">{t("enroll.paidNote")}</p> : null}
                 </div>

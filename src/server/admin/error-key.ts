@@ -20,6 +20,8 @@ const ORDER_KEYS: Record<OrderErrorCode, MessageKey> = {
   COURSE_UNAVAILABLE: "admin.error.courseUnavailable",
   ORDER_CANCELLED: "admin.error.orderCancelled",
   ALREADY_PAID: "admin.error.alreadyPaid",
+  COUPON_INVALID: "enroll.error.coupon",
+  COUPON_EXISTS: "admin.error.couponExists",
 };
 
 const LEARN_KEYS: Record<LearnErrorCode, MessageKey> = {
@@ -31,6 +33,7 @@ const LEARN_KEYS: Record<LearnErrorCode, MessageKey> = {
   SESSION_FULL: "error.generic",
   ALREADY_BOOKED: "error.generic",
   SESSION_CLOSED: "error.generic",
+  ALREADY_GRADED: "error.generic",
 };
 
 /** Prisma P2028: transaction timed out / could not start under contention. Worth retrying. */

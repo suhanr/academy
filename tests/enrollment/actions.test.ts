@@ -144,11 +144,11 @@ describe("enrollAction", () => {
   it("only ever acts for the signed-in user (the action has no user parameter)", async () => {
     const victim = await makeUser();
     const course = await makeCourse({ status: "PUBLISHED", priceBdt: 0 });
-    // Extra arguments, including another user's id, are ignored.
+    // Extra arguments, including another user's id, are ignored (the second one is only ever read as a coupon code).
     await (actions.enrollAction as (...a: unknown[]) => Promise<unknown>)(course.id, victim.id);
     expect(await db.enrollment.count({ where: { userId: victim.id } })).toBe(0);
     expect(await db.enrollment.count({ where: { userId: student.id, courseId: course.id } })).toBe(1);
-    expect(actions.enrollAction.length).toBe(1);
+    expect(actions.enrollAction.length).toBe(2);
   });
 
   it("returns a generic key for unexpected failures and logs only name + first line", async () => {

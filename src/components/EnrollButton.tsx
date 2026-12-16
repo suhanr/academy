@@ -12,23 +12,28 @@ export function EnrollButton({
   enrolledMessage,
   pendingPaymentMessage,
   errors,
+  couponLabel,
 }: {
-  action: () => Promise<EnrollResult>;
+  /** Receives the coupon code the buyer typed, if any. */
+  action: (couponCode?: string) => Promise<EnrollResult>;
   label: string;
   pendingLabel: string;
   enrolledMessage: string;
   pendingPaymentMessage: string;
   /** Translated messages keyed by message key. */
   errors: Record<string, string>;
+  /** Shows an optional coupon field (paid courses). */
+  couponLabel?: string;
 }) {
   const [result, setResult] = useState<EnrollResult | null>(null);
+  const [coupon, setCoupon] = useState("");
   const [pending, startTransition] = useTransition();
 
   function onClick() {
     setResult(null);
     startTransition(async () => {
       try {
-        setResult(await action());
+        setResult(await action(coupon.trim() || undefined));
       } catch {
         setResult({ ok: false, error: "error.generic" });
       }
@@ -37,11 +42,24 @@ export function EnrollButton({
 
   return (
     <div className="space-y-3">
+      {couponLabel ? (
+        <label className="block">
+          <span className="mono text-slate-500">{couponLabel}</span>
+          <input
+            value={coupon}
+            onChange={(e) => setCoupon(e.target.value)}
+            maxLength={40}
+            autoComplete="off"
+            spellCheck={false}
+            className="mt-1 h-11 w-full rounded-sm border border-slate-300 bg-white px-3 font-mono uppercase tracking-wide focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+          />
+        </label>
+      ) : null}
       <button
         type="button"
         onClick={onClick}
         disabled={pending}
-        className="min-h-12 w-full cursor-pointer rounded-xl bg-brand-600 px-5 font-semibold text-white shadow-md shadow-brand-600/25 transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-12 w-full cursor-pointer rounded-sm bg-brand-600 px-5 font-semibold text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending ? pendingLabel : label}
       </button>

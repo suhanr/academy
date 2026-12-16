@@ -6,7 +6,8 @@ export type LearnErrorCode =
   | "SESSION_FULL"
   | "ALREADY_BOOKED"
   | "SESSION_CLOSED"
-  | "VIDEO_STATE";
+  | "VIDEO_STATE"
+  | "ALREADY_GRADED";
 
 export class LearnError extends Error {
   readonly code: LearnErrorCode;

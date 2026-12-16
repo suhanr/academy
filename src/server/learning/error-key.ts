@@ -11,6 +11,7 @@ const KEYS: Record<LearnErrorCode, MessageKey> = {
   ALREADY_BOOKED: "live.error.already",
   SESSION_CLOSED: "live.error.closed",
   VIDEO_STATE: "learn.error.invalid",
+  ALREADY_GRADED: "portal.error.graded",
 };
 
 /** Every key a learner-facing control can show, for passing translations to client components. */

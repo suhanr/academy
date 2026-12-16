@@ -102,9 +102,9 @@ test("student registers, is verified, logs in, enrolls in a free course and sees
   await page.getByRole("button", { name: "Enroll now" }).click();
   await expect(page.getByRole("status")).toContainText("You are enrolled");
 
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { level: 2, name: "My courses" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 3, name: FREE_TITLE })).toBeVisible();
+  await page.goto("/dashboard/classroom");
+  await expect(page.getByRole("heading", { level: 1, name: "Classroom & videos" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: FREE_TITLE })).toBeVisible();
 });
 
 test("the admin area is closed to anonymous visitors and to students", async ({ page, browser }) => {
@@ -169,9 +169,9 @@ test("paid course: the order stays pending until the admin marks it paid, then t
   // The page refreshes after the request and swaps the button for the pending notice.
   await expect(page.getByRole("status")).toContainText("Payment confirmation pending");
 
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { level: 2, name: "Awaiting confirmation" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 3, name: PAID_TITLE })).toBeVisible();
+  await page.goto("/dashboard/classroom");
+  const pending = page.getByRole("region", { name: "Awaiting confirmation" });
+  await expect(pending.getByRole("link", { name: PAID_TITLE })).toBeVisible();
 
   const admin = await newPage(browser);
   await logIn(admin, ADMIN.email, /\/(admin)?$/);
@@ -195,11 +195,10 @@ test("paid course: the order stays pending until the admin marks it paid, then t
     .toBe("PAID");
   await admin.context().close();
 
-  await page.goto("/dashboard");
+  await page.goto("/dashboard/classroom");
   await expect(page.getByRole("heading", { level: 2, name: "Awaiting confirmation" })).toHaveCount(0);
-  const myCourses = page.getByRole("region", { name: "My courses" });
-  await expect(myCourses.getByRole("heading", { level: 3, name: PAID_TITLE })).toBeVisible();
-  await expect(myCourses.getByRole("heading", { level: 3, name: FREE_TITLE })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: PAID_TITLE })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: FREE_TITLE })).toBeVisible();
 });
 
 test("verify-email: opening the link changes nothing, the button confirms the address", async ({ page }) => {

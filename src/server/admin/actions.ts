@@ -33,6 +33,9 @@ import { parseYouTubeId } from "@/lib/youtube";
 import { setSetting } from "@/server/settings/service";
 import { deleteMedia, updateMedia } from "@/server/media/service";
 import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
+import { createCoupon, deleteCoupon, setCouponActive } from "@/server/payments/coupons";
+import { createNotice, deleteNotice, NOTICE_KINDS } from "@/server/portal/notices";
+import { createAssignment, deleteAssignment, gradeSubmission } from "@/server/portal/assignments";
 import type { AdminCreateResult, AdminResult } from "./result";
 import { runAdminAction } from "./run";
 
@@ -487,6 +490,165 @@ export async function deleteMediaAction(mediaId: string): Promise<AdminResult> {
   if (!id.success) return INVALID;
   return runAdminAction("deleteMediaAction", async () => {
     await deleteMedia(id.data, admin.id);
+    revalidatePath("/", "layout");
+    return { ok: true as const };
+  });
+}
+
+const optionalId = z
+  .string()
+  .max(100)
+  .transform((v) => v.trim() || null);
+
+const noticeForm = z.object({
+  title: z.string().max(200),
+  body: z.string().max(3000).default(""),
+  kind: z.enum(NOTICE_KINDS),
+  courseId: optionalId.default(""),
+});
+
+/** Posts a notice to the student dashboards. An empty course means every student sees it. */
+export async function createNoticeAction(form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const parsed = noticeForm.safeParse(pick(form, ["title", "body", "kind", "courseId"]));
+  if (!parsed.success || parsed.data.title.trim() === "") return INVALID;
+  return runAdminAction("createNoticeAction", async () => {
+    await createNotice(parsed.data, admin.id);
+    refreshAdmin();
+    revalidatePath("/dashboard", "layout");
+    return { ok: true as const };
+  });
+}
+
+export async function deleteNoticeAction(noticeId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(noticeId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteNoticeAction", async () => {
+    await deleteNotice(id.data, admin.id);
+    refreshAdmin();
+    revalidatePath("/dashboard", "layout");
+    return { ok: true as const };
+  });
+}
+
+const assignmentForm = z.object({
+  courseId: idField,
+  title: z.string().max(200),
+  instructions: z.string().max(10_000).default(""),
+  maxScore: wholeNumber.default(100),
+  dueAt: z.string().max(20).default(""),
+});
+
+export async function createAssignmentAction(form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const parsed = assignmentForm.safeParse(pick(form, ["courseId", "title", "instructions", "maxScore", "dueAt"]));
+  if (!parsed.success || parsed.data.title.trim() === "") return INVALID;
+  const dueAt = parsed.data.dueAt ? parseDhakaLocal(parsed.data.dueAt) : null;
+  if (parsed.data.dueAt && !dueAt) return INVALID;
+  const { courseId, title, instructions, maxScore } = parsed.data;
+  return runAdminAction("createAssignmentAction", async () => {
+    await createAssignment(courseId, { title, instructions, maxScore, dueAt }, admin.id);
+    refreshAdmin();
+    revalidatePath("/dashboard", "layout");
+    return { ok: true as const };
+  });
+}
+
+export async function deleteAssignmentAction(assignmentId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(assignmentId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteAssignmentAction", async () => {
+    await deleteAssignment(id.data, admin.id);
+    refreshAdmin();
+    revalidatePath("/dashboard", "layout");
+    return { ok: true as const };
+  });
+}
+
+const gradeForm = z.object({ score: wholeNumber, feedback: z.string().max(5000).default("") });
+
+export async function gradeSubmissionAction(submissionId: string, form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(submissionId);
+  const parsed = gradeForm.safeParse(pick(form, ["score", "feedback"]));
+  if (!id.success || !parsed.success) return INVALID;
+  return runAdminAction("gradeSubmissionAction", async () => {
+    await gradeSubmission(id.data, parsed.data.score, parsed.data.feedback, admin.id);
+    refreshAdmin();
+    revalidatePath("/dashboard", "layout");
+    return { ok: true as const };
+  });
+}
+
+const couponForm = z.object({
+  code: z.string().max(40),
+  kind: z.enum(["percent", "amount"]),
+  value: wholeNumber,
+  courseId: optionalId.default(""),
+  maxUses: z.string().max(10).default(""),
+  expiresAt: z.string().max(20).default(""),
+});
+
+export async function createCouponAction(form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const parsed = couponForm.safeParse(pick(form, ["code", "kind", "value", "courseId", "maxUses", "expiresAt"]));
+  if (!parsed.success) return INVALID;
+  const { code, kind, value, courseId } = parsed.data;
+  const maxUses = parsed.data.maxUses.trim() ? wholeNumber.safeParse(parsed.data.maxUses) : null;
+  const expiresAt = parsed.data.expiresAt ? parseDhakaLocal(parsed.data.expiresAt) : null;
+  if ((maxUses && !maxUses.success) || (parsed.data.expiresAt && !expiresAt)) return INVALID;
+  return runAdminAction("createCouponAction", async () => {
+    await createCoupon(
+      {
+        code,
+        percentOff: kind === "percent" ? value : null,
+        amountOffBdt: kind === "amount" ? value : null,
+        courseId,
+        maxUses: maxUses && maxUses.success ? maxUses.data : null,
+        expiresAt,
+      },
+      admin.id,
+    );
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function setCouponActiveAction(couponId: string, active: boolean): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(couponId);
+  if (!id.success || typeof active !== "boolean") return INVALID;
+  return runAdminAction("setCouponActiveAction", async () => {
+    await setCouponActive(id.data, active, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function deleteCouponAction(couponId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(couponId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteCouponAction", async () => {
+    await deleteCoupon(id.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+/** Home page choices: which course the public site features, and the hero background image. */
+export async function saveHomeSettingsAction(form: FormData): Promise<AdminResult> {
+  await requireAdmin();
+  const featured = z.string().max(100).safeParse(form.get("featuredCourse") ?? "");
+  const image = z.string().max(300).safeParse(form.get("heroImage") ?? "");
+  if (!featured.success || !image.success) return INVALID;
+  const heroImage = image.data.trim();
+  if (heroImage && !/^\/media\/[A-Za-z0-9]+(\?v=\d+)?$/.test(heroImage)) return INVALID;
+  return runAdminAction("saveHomeSettingsAction", async () => {
+    await setSetting("home.featuredCourse", featured.data);
+    await setSetting("hero.image", heroImage);
     revalidatePath("/", "layout");
     return { ok: true as const };
   });
