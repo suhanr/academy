@@ -26,7 +26,7 @@ export const en = {
   "auth.invalidInput": "Please check the details you entered and try again.",
   "auth.weakPassword": "Password must be at least 8 characters and not too long.",
   "auth.invalidToken": "This link is invalid or has expired. Please request a new one.",
-  "auth.emailNotVerified": "Please verify your email first. Check your inbox for the verification link.",
+  "auth.emailNotVerified": "Please verify your email first. Check your inbox for the verification link. If the link has expired, use “Forgot password?” to get back in.",
   "auth.passwordMismatch": "The two passwords do not match.",
   "auth.passwordHint": "At least 8 characters.",
   "auth.noAccount": "New here? Create an account",

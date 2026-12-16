@@ -10,7 +10,15 @@ import { getClientIp } from "./client-ip";
 import { clearSessionCookie, readSessionToken, setSessionCookie } from "./cookies";
 import { authErrorKey } from "./error-key";
 import { safeNextPath } from "./redirect";
-import { login, registerUser, requestPasswordReset, resetPassword, verifyEmail } from "./service";
+import {
+  defaultAuthDeps,
+  login,
+  registerUser,
+  requestPasswordReset,
+  resetPassword,
+  verifyEmail,
+} from "./service";
+import { logUnexpected } from "@/server/log";
 import { destroySession } from "./session";
 
 // Hard caps applied before anything reaches bcrypt or the database.
@@ -36,10 +44,14 @@ function fields(form: FormData, names: readonly string[]): Record<string, FormDa
   return Object.fromEntries(names.map((n) => [n, form.get(n)]));
 }
 
-/** Logs only the error's message: never stacks, tokens or form values. */
-function logUnexpected(action: string, e: unknown): void {
+/** Expected AuthErrors are not logged; everything else goes through the shared first-line logger. */
+function logIfUnexpected(action: string, e: unknown): void {
   if (e instanceof Error && e.name === "AuthError") return;
-  console.error(`${action}: unexpected error:`, e instanceof Error ? e.message : "unknown error");
+  logUnexpected(action, e);
+}
+
+async function clientIp(): Promise<string> {
+  return getClientIp((await headers()).get("x-forwarded-for"));
 }
 
 export async function registerAction(form: FormData): Promise<ActionResult> {
@@ -48,10 +60,10 @@ export async function registerAction(form: FormData): Promise<ActionResult> {
   const { name, email, password, confirmPassword } = parsed.data;
   if (password !== confirmPassword) return { ok: false, error: "auth.passwordMismatch" };
   try {
-    await registerUser({ name, email, password });
+    await registerUser({ name, email, password, ip: await clientIp() });
     return { ok: true };
   } catch (e) {
-    logUnexpected("registerAction", e);
+    logIfUnexpected("registerAction", e);
     return { ok: false, error: authErrorKey(e) };
   }
 }
@@ -69,7 +81,7 @@ export async function loginAction(form: FormData): Promise<ActionResult> {
   try {
     result = await login({ ...parsed.data, ip, userAgent });
   } catch (e) {
-    logUnexpected("loginAction", e);
+    logIfUnexpected("loginAction", e);
     return { ok: false, error: authErrorKey(e) };
   }
   await setSessionCookie(result.sessionToken);
@@ -84,7 +96,7 @@ export async function logoutAction(): Promise<void> {
     try {
       await destroySession(token);
     } catch (e) {
-      logUnexpected("logoutAction", e);
+      logIfUnexpected("logoutAction", e);
     }
   }
   await clearSessionCookie();
@@ -95,10 +107,10 @@ export async function forgotPasswordAction(form: FormData): Promise<ActionResult
   const parsed = forgotForm.safeParse(fields(form, ["email"]));
   if (!parsed.success) return { ok: false, error: "auth.invalidInput" };
   try {
-    await requestPasswordReset(parsed.data.email);
+    await requestPasswordReset(parsed.data.email, defaultAuthDeps(), await clientIp());
   } catch (e) {
     // Same answer whether or not the account exists or the mail went out.
-    logUnexpected("forgotPasswordAction", e);
+    logIfUnexpected("forgotPasswordAction", e);
   }
   return { ok: true };
 }
@@ -109,9 +121,9 @@ export async function resetPasswordAction(form: FormData): Promise<ActionResult>
   const { token, password, confirmPassword } = parsed.data;
   if (password !== confirmPassword) return { ok: false, error: "auth.passwordMismatch" };
   try {
-    await resetPassword(token, password);
+    await resetPassword(token, password, defaultAuthDeps(), await clientIp());
   } catch (e) {
-    logUnexpected("resetPasswordAction", e);
+    logIfUnexpected("resetPasswordAction", e);
     return { ok: false, error: authErrorKey(e) };
   }
   redirect("/login?reset=1");
@@ -129,7 +141,7 @@ export async function verifyEmailAction(form: FormData): Promise<void> {
       await verifyEmail(parsed.data.token);
       ok = true;
     } catch (e) {
-      logUnexpected("verifyEmailAction", e);
+      logIfUnexpected("verifyEmailAction", e);
     }
   }
   redirect(ok ? "/login?verified=1" : "/verify-email?error=1");

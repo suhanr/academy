@@ -4,6 +4,7 @@ import { priceLabel } from "@/components/CourseCardView";
 import { EnrollButton } from "@/components/EnrollButton";
 import { formatDuration, formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
+import { showPendingNotice } from "@/lib/pending-notice";
 import { safeDecodeSlug } from "@/lib/slug";
 import { getCurrentUser } from "@/server/auth/guards";
 import { getPublishedCourseBySlug } from "@/server/courses/catalog";
@@ -88,7 +89,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                   {t("course.goToMyCourses")}
                 </Link>
               </div>
-            ) : pendingOrder ? (
+            ) : showPendingNotice(pendingOrder !== null, course.priceBdt) ? (
               <div role="status" className="space-y-1 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <p className="font-semibold">{t("enroll.pendingTitle")}</p>
                 <p>{t("enroll.pendingBody")}</p>

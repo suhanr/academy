@@ -234,13 +234,6 @@ describe("resetPassword", () => {
     await expectAuthError(verifyEmail(tokenFromMail(mailer.sent[0]), deps), "INVALID_TOKEN");
   });
 
-  it("does not mark the email as verified", async () => {
-    const user = await makeUser({ email: "bob@example.com", verified: false });
-    await requestPasswordReset("bob@example.com", deps);
-    await resetPassword(tokenFromMail(mailer.sent[0]), "new-password-1", deps);
-    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerifiedAt).toBeNull();
-  });
-
   it("succeeds once and fails once for simultaneous resets with the same token", async () => {
     const { token } = await requested();
     const results = await Promise.allSettled([

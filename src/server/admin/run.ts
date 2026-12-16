@@ -1,16 +1,7 @@
 import type { MessageKey } from "@/lib/i18n/en";
 import { ForbiddenError } from "@/server/auth/guards";
+import { logUnexpected } from "@/server/log";
 import { adminErrorKey, isExpectedAdminError } from "./error-key";
-
-/** Logs only the error's name and the first line of its message: never stacks, SQL or form values. */
-function logUnexpected(action: string, e: unknown): void {
-  if (e instanceof Error) {
-    const firstLine = e.message.trim().split("\n")[0]?.slice(0, 200) ?? "";
-    console.error(`${action}: unexpected error: ${e.name}: ${firstLine}`);
-  } else {
-    console.error(`${action}: unexpected error: non-Error value thrown`);
-  }
-}
 
 /**
  * Runs the body of an admin action (after its `requireAdmin()` guard) and turns

@@ -9,22 +9,13 @@ import { revalidatePath } from "next/cache";
 import type { MessageKey } from "@/lib/i18n/en";
 import { requireUser } from "@/server/auth/guards";
 import { createOrder } from "@/server/payments/orders";
+import { logUnexpected } from "@/server/log";
 import { OrderError } from "@/server/payments/errors";
 import { enrollErrorKey, isExpectedEnrollError } from "./error-key";
 
 export type EnrollResult =
   | { ok: true; status: "ENROLLED" | "PENDING_PAYMENT" }
   | { ok: false; error: MessageKey };
-
-/** Logs only the error's name and the first line of its message: never stacks, SQL or ids. */
-function logUnexpected(e: unknown): void {
-  if (e instanceof Error) {
-    const firstLine = e.message.trim().split("\n")[0]?.slice(0, 200) ?? "";
-    console.error(`enrollAction: unexpected error: ${e.name}: ${firstLine}`);
-  } else {
-    console.error("enrollAction: unexpected error: non-Error value thrown");
-  }
-}
 
 function revalidate(): void {
   revalidatePath("/courses/[slug]", "page");
@@ -50,7 +41,7 @@ export async function enrollAction(courseId: string): Promise<EnrollResult> {
       revalidate();
       return { ok: true, status: "ENROLLED" };
     }
-    if (!isExpectedEnrollError(e)) logUnexpected(e);
+    if (!isExpectedEnrollError(e)) logUnexpected("enrollAction", e);
     return { ok: false, error: enrollErrorKey(e) };
   }
 }

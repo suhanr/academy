@@ -106,7 +106,22 @@ describe("registerAction", () => {
   it("returns ok and registers on valid input", async () => {
     register.mockResolvedValue({ userId: "u1" });
     expect(await registerAction(fd(good))).toEqual({ ok: true });
-    expect(register).toHaveBeenCalledWith({ name: "Alice", email: "alice@example.com", password: "password123" });
+    expect(register).toHaveBeenCalledWith({ name: "Alice", email: "alice@example.com", password: "password123", ip: "unknown" });
+  });
+
+  it("passes the client IP (last x-forwarded-for entry) to the service", async () => {
+    register.mockResolvedValue({ userId: "u1" });
+    headerStore.set("x-forwarded-for", "6.6.6.6, 203.0.113.9:1234");
+    await registerAction(fd(good));
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ ip: "203.0.113.9" }));
+  });
+
+  it("logs only the first line of an unexpected error's message", async () => {
+    register.mockRejectedValue(new Error("Invalid prisma invocation\n  data: { passwordHash: 'SECRET-HASH' }"));
+    expect(await registerAction(fd(good))).toEqual({ ok: false, error: "error.generic" });
+    const logged = vi.mocked(console.error).mock.calls.flat().join(" ");
+    expect(logged).toContain("Invalid prisma invocation");
+    expect(logged).not.toContain("SECRET-HASH");
   });
 
   it.each(Object.entries(codeToKey))("maps service error %s to %s", async (code, key) => {
@@ -230,6 +245,13 @@ describe("forgotPasswordAction", () => {
     expect(await forgotPasswordAction(fd({ email: "ghost@example.com" }))).toEqual({ ok: true });
   });
 
+  it("passes the client IP to the service", async () => {
+    forgot.mockResolvedValue(undefined);
+    headerStore.set("x-forwarded-for", "203.0.113.9");
+    await forgotPasswordAction(fd({ email: "ghost@example.com" }));
+    expect(forgot).toHaveBeenCalledWith("ghost@example.com", expect.anything(), "203.0.113.9");
+  });
+
   it("rejects malformed input", async () => {
     expect(await forgotPasswordAction(fd({}))).toEqual({ ok: false, error: "auth.invalidInput" });
     expect(await forgotPasswordAction(fd({ email: "a".repeat(300) }))).toEqual({ ok: false, error: "auth.invalidInput" });
@@ -243,7 +265,9 @@ describe("resetPasswordAction", () => {
   it("redirects to the login page on success", async () => {
     reset.mockResolvedValue(undefined);
     expect(await redirectOf(resetPasswordAction(fd(good)))).toBe("/login?reset=1");
-    expect(reset).toHaveBeenCalledWith("abc", "password123");
+    headerStore.set("x-forwarded-for", "203.0.113.9");
+    await redirectOf(resetPasswordAction(fd(good)));
+    expect(reset).toHaveBeenLastCalledWith("abc", "password123", expect.anything(), "203.0.113.9");
   });
 
   it.each(Object.entries(codeToKey))("maps service error %s to %s", async (code, key) => {

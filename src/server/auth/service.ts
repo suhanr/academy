@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { randomToken, sha256 } from "@/lib/tokens";
+import { logUnexpected } from "@/server/log";
 import { getMailer, type Mailer } from "@/server/mail/mailer";
 import { AuthError } from "./errors";
 import { createSession, type SessionUser } from "./session";
@@ -48,9 +49,12 @@ function isUniqueViolation(e: unknown): boolean {
 }
 
 export async function registerUser(
-  input: { name: string; email: string; password: string },
+  input: { name: string; email: string; password: string; ip?: string },
   deps: AuthDeps = defaultAuthDeps(),
 ): Promise<{ userId: string }> {
+  // Reserve a slot synchronously (no await before this line). Each registration runs bcrypt and
+  // sends mail, so it is capped per client IP. The server action always passes the IP.
+  if (input?.ip !== undefined && !limiters.register.hit(input.ip).allowed) throw new AuthError("RATE_LIMITED");
   const parsed = registerSchema.safeParse({ name: input?.name, email: input?.email });
   if (!parsed.success) throw new AuthError("INVALID_INPUT");
   assertPasswordStrength(input.password);
@@ -99,11 +103,11 @@ export async function registerUser(
     });
   } catch (mailError) {
     // Roll back so the person can simply retry; never let cleanup mask the mailer error.
-    // Deleting the user cascades to its EmailToken rows.
+    // Deleting the user cascades to its EmailToken rows. A user who verified in the meantime stays.
     try {
-      await db.user.deleteMany({ where: { id: userId } });
+      await db.user.deleteMany({ where: { id: userId, emailVerifiedAt: null } });
     } catch (cleanupError) {
-      console.error("registerUser: failed to roll back after mail failure", cleanupError);
+      logUnexpected("registerUser rollback", cleanupError);
     }
     throw mailError;
   }
@@ -128,24 +132,31 @@ export async function verifyEmail(token: string, deps: AuthDeps = defaultAuthDep
   });
 }
 
-// At most 5 password checks per email+ip per 15 minutes. A slot is reserved BEFORE the
-// (slow, async) check, so concurrent requests cannot all slip past a check-then-record gap.
-// In-memory: see src/lib/rate-limit.ts.
-function newLoginLimiter() {
-  return createRateLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
-}
-let loginLimiter = newLoginLimiter();
+// All limiters are in-memory (see src/lib/rate-limit.ts). A slot is always reserved BEFORE the
+// slow async work (bcrypt, DB, mail), so concurrent requests cannot slip past a check-then-record gap.
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 
-// At most 3 password-reset mails per normalized email per hour (also in-memory).
-function newResetRequestLimiter() {
-  return createRateLimiter({ max: 3, windowMs: 60 * 60 * 1000 });
+function newLimiters() {
+  return {
+    // At most 5 password checks per email+ip per 15 minutes.
+    login: createRateLimiter({ max: 5, windowMs: 15 * MINUTE }),
+    // At most 30 password checks per ip (any email) per 15 minutes: rotating emails still runs bcrypt.
+    loginIp: createRateLimiter({ max: 30, windowMs: 15 * MINUTE }),
+    // At most 10 registrations (bcrypt + mail) per ip per hour.
+    register: createRateLimiter({ max: 10, windowMs: HOUR }),
+    // At most 3 password-reset mails per normalized email per hour.
+    resetRequest: createRateLimiter({ max: 3, windowMs: HOUR }),
+    // At most 10 password-reset mails per ip per hour (any email).
+    resetRequestIp: createRateLimiter({ max: 10, windowMs: HOUR }),
+    // At most 10 reset-token submissions per ip per hour.
+    resetConsume: createRateLimiter({ max: 10, windowMs: HOUR }),
+  };
 }
-let resetRequestLimiter = newResetRequestLimiter();
-
-/** Forgets all login and password-reset request history. Intended for tests. */
+let limiters = newLimiters();
+/** Forgets all auth rate-limit history (login, register, reset). Intended for tests. */
 export function resetAuthRateLimits(): void {
-  loginLimiter = newLoginLimiter();
-  resetRequestLimiter = newResetRequestLimiter();
+  limiters = newLimiters();
 }
 
 // A real bcrypt hash at the configured cost, compared against when the email is unknown so
@@ -168,7 +179,10 @@ export async function login(
 
   // Reserve an attempt synchronously (no await before this line). Wrong passwords and unknown
   // emails simply leave the reservation counted; a correct password gives the slots back.
-  if (!loginLimiter.hit(key).allowed) throw new AuthError("RATE_LIMITED");
+  if (!limiters.login.hit(key).allowed) throw new AuthError("RATE_LIMITED");
+  // Also reserve against the per-IP budget so rotating emails cannot get unlimited bcrypt checks.
+  // It is never reset on success: a successful login must not refill an attacker's budget.
+  if (!limiters.loginIp.hit(input.ip).allowed) throw new AuthError("RATE_LIMITED");
 
   const user = await db.user.findUnique({ where: { email } });
   const passwordOk = await verifyPassword(input.password, user?.passwordHash ?? (await getDummyHash()));
@@ -176,7 +190,7 @@ export async function login(
 
   // The password was correct: clear the counter, including for the unverified case so that
   // repeated correct-password attempts never accumulate toward a block.
-  loginLimiter.reset(key);
+  limiters.login.reset(key);
   // Only someone who proved they know the password learns the account is unverified.
   if (!user.emailVerifiedAt) throw new AuthError("EMAIL_NOT_VERIFIED");
 
@@ -189,12 +203,18 @@ export async function login(
  * the address is unknown, unverified, rate limited or the mail fails, so it cannot be used
  * to discover which emails have accounts.
  */
-export async function requestPasswordReset(email: string, deps: AuthDeps = defaultAuthDeps()): Promise<void> {
+export async function requestPasswordReset(
+  email: string,
+  deps: AuthDeps = defaultAuthDeps(),
+  ip?: string,
+): Promise<void> {
   if (typeof email !== "string") return;
   const normalized = normalizeEmail(email);
 
-  // Reserve a slot synchronously (no await before this line), like login does.
-  if (!resetRequestLimiter.hit(normalized).allowed) return;
+  // Reserve slots synchronously (no await before these lines), like login does. The per-IP
+  // bucket goes first so an IP that is already blocked cannot burn a victim's per-email budget.
+  if (ip !== undefined && !limiters.resetRequestIp.hit(ip).allowed) return;
+  if (!limiters.resetRequest.hit(normalized).allowed) return;
 
   const user = await db.user.findUnique({ where: { email: normalized }, select: { id: true, email: true } });
   if (!user) return;
@@ -223,17 +243,11 @@ export async function requestPasswordReset(email: string, deps: AuthDeps = defau
     });
   } catch (mailError) {
     // Log only the message: never the link, token or mail body. Drop the unusable token.
-    console.error(
-      "requestPasswordReset: failed to send mail:",
-      mailError instanceof Error ? mailError.message : "unknown error",
-    );
+    logUnexpected("requestPasswordReset mail", mailError);
     try {
       await db.emailToken.deleteMany({ where: { id: row.id } });
     } catch (cleanupError) {
-      console.error(
-        "requestPasswordReset: failed to remove token after mail failure:",
-        cleanupError instanceof Error ? cleanupError.message : "unknown error",
-      );
+      logUnexpected("requestPasswordReset token cleanup", cleanupError);
     }
     return;
   }
@@ -249,12 +263,24 @@ export async function resetPassword(
   token: string,
   newPassword: string,
   deps: AuthDeps = defaultAuthDeps(),
+  ip?: string,
 ): Promise<void> {
   if (typeof token !== "string" || token.length === 0) throw new AuthError("INVALID_TOKEN");
+  // Reserve a slot synchronously (no await before this line): token guesses and bcrypt are capped per IP.
+  if (ip !== undefined && !limiters.resetConsume.hit(ip).allowed) throw new AuthError("RATE_LIMITED");
   // Validate first so a weak password does not burn the (single-use) token.
   assertPasswordStrength(newPassword);
   const now = deps.now();
   const tokenHash = sha256(token);
+
+  // Cheap lookup before the expensive bcrypt hash, so junk tokens cannot make us burn CPU.
+  // The transaction below still claims the token atomically.
+  const live = await db.emailToken.findFirst({
+    where: { tokenHash, type: "RESET", usedAt: null, expiresAt: { gt: now } },
+    select: { id: true },
+  });
+  if (!live) throw new AuthError("INVALID_TOKEN");
+
   const passwordHash = await hashPassword(newPassword);
 
   await db.$transaction(async (tx) => {
@@ -266,6 +292,11 @@ export async function resetPassword(
     if (claimed.count !== 1) throw new AuthError("INVALID_TOKEN");
     const row = await tx.emailToken.findUniqueOrThrow({ where: { tokenHash }, select: { userId: true } });
     await tx.user.update({ where: { id: row.userId }, data: { passwordHash } });
+    // Following the emailed link proves the person controls the mailbox, so an account whose
+    // verification link expired is not stranded.
+    await tx.user.updateMany({ where: { id: row.userId, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
+    // Any other outstanding reset links for this user die with this one.
+    await tx.emailToken.deleteMany({ where: { userId: row.userId, type: "RESET", usedAt: null } });
     // Same effect as destroyAllSessions(userId), but atomic with the password change.
     await tx.session.deleteMany({ where: { userId: row.userId } });
   });

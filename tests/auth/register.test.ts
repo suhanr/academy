@@ -141,11 +141,14 @@ describe("registerUser when the verification mail fails", () => {
   });
 
   it("still rethrows the mailer error when the cleanup itself fails", async () => {
-    const spy = vi.spyOn(db.user, "deleteMany").mockRejectedValueOnce(new Error("db gone"));
+    const spy = vi.spyOn(db.user, "deleteMany").mockRejectedValueOnce(new Error("db gone\nargs: SECRET-HASH"));
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await expect(registerUser(valid, { mailer: failing, now: () => clock })).rejects.toBe(boom);
       expect(logged).toHaveBeenCalled();
+      const text = logged.mock.calls.flat().join(" ");
+      expect(text).toContain("db gone");
+      expect(text).not.toContain("SECRET-HASH");
     } finally {
       spy.mockRestore();
       logged.mockRestore();
