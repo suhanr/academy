@@ -41,7 +41,7 @@ export default async function LearnLayout({
   }));
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[340px_1fr]">
+    <div className="mx-auto grid max-w-7xl gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[340px_1fr]">
       <LearnSidebar
         base={base}
         courseTitle={course.title}

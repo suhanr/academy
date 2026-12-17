@@ -9,7 +9,7 @@ export async function SiteFooter() {
   const head = "label mb-5 text-white/60";
   const list = "space-y-2.5 text-[15px]";
   return (
-    <footer className="no-print overflow-hidden bg-ink px-5 pb-5 pt-24 text-white">
+    <footer className="no-print overflow-hidden bg-ink px-page pb-5 pt-24 text-white">
       <div className="grid gap-12 tb:grid-cols-2 dt:grid-cols-4">
         <div>
           <h2 className={head}>{t("brand.name")}</h2>
