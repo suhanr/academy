@@ -128,7 +128,7 @@ export function HeroMotion({ prompt, promptLabel, mini = false }: { prompt?: str
 
       {/* A prompt being typed, and the answer arriving under it */}
       {!mini && prompt ? (
-        <div className="absolute bottom-[14%] right-[6%] w-[min(78%,400px)] space-y-3 tb:bottom-[30%] tb:right-[8%]">
+        <div className="absolute bottom-[30%] right-[8%] hidden w-[min(78%,400px)] space-y-3 dt:block">
           <div className="m-float bg-white p-5 text-slate-950 shadow-[0_30px_60px_rgba(1,9,22,.35)]" style={{ "--dur": "9s" } as React.CSSProperties}>
             <span className="label block text-brand-600">{promptLabel}</span>
             <span className="mt-2 block text-lg leading-snug">
