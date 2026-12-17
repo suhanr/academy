@@ -1,34 +1,36 @@
 @import "tailwindcss";
 /* Self-hosted fonts (the CSP allows no external fonts).
-   Li Subha Letterpress is the default Bangla face (files in src/fonts, credit in the footer).
+   Google Sans (Bengali subset) is the Bangla face; its files and licence are in src/fonts.
    Inter is the Latin text face, Jost the Latin display face, Martian Mono the label face. */
 @import "@fontsource-variable/inter/wght.css";
 
 /* Bangla characters only: Latin text falls through to the next family in the stack. */
+/* Bangla: Google Sans, Bengali subset only (SIL OFL 1.1, see src/fonts/GoogleSans-OFL.txt).
+   The unicode-range keeps Latin text on Inter and Jost. One variable file covers weights 400-700. */
 @font-face {
-  font-family: "Li Subha";
+  font-family: "Google Sans Bangla";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("../fonts/LiSubha-Regular.woff2") format("woff2");
-  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+  src: url("../fonts/GoogleSansBengali.woff2") format("woff2-variations");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1;
 }
 @font-face {
-  font-family: "Li Subha";
+  font-family: "Google Sans Bangla";
   font-style: italic;
-  font-weight: 400;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("../fonts/LiSubha-Italic.woff2") format("woff2");
-  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+  src: url("../fonts/GoogleSansBengali-Italic.woff2") format("woff2-variations");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1;
 }
 @import "@fontsource-variable/jost/wght.css";
 @import "@fontsource/martian-mono/400.css";
 
 @theme {
-  /* Bangla runs in Li Subha; Latin falls through to Inter (text) or Jost (display). */
-  --font-sans: "Li Subha", "Inter Variable", system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", "Kohinoor Bangla", "Nirmala UI", Roboto, sans-serif;
-  --font-display: "Li Subha", "Jost Variable", "Inter Variable", system-ui, sans-serif;
-  --font-mono: "Martian Mono", "Li Subha", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Bangla runs in Google Sans; Latin falls through to Inter (text) or Jost (display). */
+  --font-sans: "Google Sans Bangla", "Inter Variable", system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", "Kohinoor Bangla", "Nirmala UI", Roboto, sans-serif;
+  --font-display: "Google Sans Bangla", "Jost Variable", "Inter Variable", system-ui, sans-serif;
+  --font-mono: "Martian Mono", "Google Sans Bangla", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Brand: signal blue. 600 passes AA with white text. */
   --color-brand-50: #eef5fe;
@@ -80,16 +82,16 @@ body {
 }
 
 html[lang="en"] body {
-  font-family: "Inter Variable", "Li Subha", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter Variable", "Google Sans Bangla", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.6;
 }
 
-/* The letterpress face has a small x-height: set Bangla one step larger. */
+/* Bangla letters sit small next to Latin at the same size: set Bangla pages a little larger. */
 html:lang(bn) {
-  font-size: 112.5%;
+  font-size: 106.25%;
 }
 html:lang(bn) body {
-  line-height: 1.8;
+  line-height: 1.75;
 }
 
 h1,
@@ -99,19 +101,11 @@ h3 {
   font-weight: 400;
   text-wrap: balance;
 }
-/* Li Subha has one weight; Tailwind's bold utilities would only smear it. */
-h1,
-h2,
-h3,
-h4,
-.font-display {
-  font-synthesis-weight: none;
-}
 .font-display {
   font-family: var(--font-display);
 }
 
-/* Display type: Jost capitals in English, Li Subha in Bangla (which has no case). */
+/* Display type: Jost capitals in English, Google Sans in Bangla (which has no case). */
 .display {
   font-family: var(--font-display);
   font-weight: 400;
@@ -658,7 +652,7 @@ html:lang(bn) .label {
   font-size: 12.5px;
 }
 
-/* Jost display, set tight. Bangla falls to Li Subha, which needs air between lines. */
+/* Jost display, set tight. Bangla falls to Google Sans, which needs air between lines. */
 .jost {
   font-family: var(--font-display);
   font-weight: 400;

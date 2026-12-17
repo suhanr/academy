@@ -467,7 +467,7 @@ export const bn: Record<MessageKey, string> = {
   "home.focus.4.title": "এআই দিয়ে আয় ও ক্যারিয়ার",
   "home.focus.4.body": "ফ্রিল্যান্সিং, চাকরি আর ছোট ব্যবসায় এআই দক্ষতা কোথায় কাজে লাগে।",
   "home.focus.cta": "কোর্সগুলো দেখুন",
-  "footer.fontCredit": "বাংলা ফন্ট: লি সুভা লেটারপ্রেস, লিপিঘর ফন্ট ফাউন্ডেশন",
+  "footer.fontCredit": "বাংলা ফন্ট: গুগল সান্স (SIL ওপেন ফন্ট লাইসেন্স)",
   "admin.nav.settings": "সাইট সেটিংস",
   "admin.settings.title": "সাইট সেটিংস",
   "admin.settings.hero.title": "হোম পেজের ভিডিও",
