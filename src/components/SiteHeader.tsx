@@ -35,20 +35,20 @@ export async function SiteHeader() {
 
   return (
     <HeaderShell>
-      <div className="flex items-center gap-3 px-5 py-4">
-        <Link href="/" className="flex shrink-0 items-center gap-3 dt:flex-1">
+      <div className="flex items-center gap-2 px-page py-4 sm:gap-3">
+        <Link href="/" className="flex min-w-0 shrink items-center gap-2 sm:gap-3 dt:flex-1">
           <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center bg-[rgb(114,114,114)] font-[family-name:var(--font-display)] text-xl leading-none text-white">
             \
           </span>
-          <span className="text-xl font-medium tracking-[-0.01em]">{t("brand.name")}</span>
+          <span className="truncate text-base font-medium tracking-[-0.01em] max-[340px]:hidden sm:text-xl">{t("brand.name")}</span>
         </Link>
 
         <details className="group order-last dt:order-none">
-          <summary className="flex h-[46px] cursor-pointer items-center gap-2 px-3 text-base font-medium">
+          <summary className="flex h-[46px] cursor-pointer items-center gap-2 px-2 text-base font-medium sm:px-3">
             <span className="group-open:hidden">{t("nav.menu")}</span>
             <Icon name="close" className="hidden h-5 w-5 group-open:block" />
           </summary>
-          <div className="fixed inset-x-0 top-[78px] z-50 max-h-[calc(100vh-78px)] overflow-y-auto bg-ink px-5 pb-8 pt-4">
+          <div className="fixed inset-x-0 top-[78px] z-50 max-h-[calc(100dvh-78px)] overflow-y-auto bg-ink px-page pb-8 pt-4">
             <nav aria-label="Main" className="border-b border-white/15">
               {nav.map((n, i) => (
                 <Link key={n.href} href={n.href} className="group/link flex min-h-16 items-center justify-between gap-6 border-t border-white/15 py-3">
@@ -111,7 +111,7 @@ export async function SiteHeader() {
                 <Icon name="user" className="h-4 w-4" />
                 {t("nav.student")}
               </Link>
-              <Link href="/register" className="btn-light">
+              <Link href="/register" className="btn-light px-3! text-sm! sm:px-5! sm:text-base!">
                 {t("nav.register")}
               </Link>
             </>

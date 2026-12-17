@@ -60,7 +60,7 @@ export default async function HomePage() {
     <main className="bg-ink text-white">
       {/* ---------- Hero ---------- */}
       <section className="hero-ground relative overflow-hidden pb-5 dt:h-screen dt:min-h-[900px] dt:pb-0">
-        <div className="px-5 pt-[78px] dt:static dt:p-0">
+        <div className="px-page pt-[78px] dt:static dt:p-0">
           <div className="relative h-[420px] overflow-hidden rounded-[20px] tb:h-[480px] dt:absolute dt:right-0 dt:top-0 dt:h-[92%] dt:w-[72%] dt:rounded-none">
             <div className="photo-in absolute inset-0">
               {photo ? (
@@ -76,7 +76,7 @@ export default async function HomePage() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_27%,#0e67d800_42%)] dt:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_74%,#01091699_90%,#010916_100%)] dt:block" />
 
-        <div className="relative mt-10 flex flex-col gap-7 px-5 dt:absolute dt:left-5 dt:top-[240px] dt:mt-0 dt:w-[760px] dt:px-0">
+        <div className="relative mt-10 flex flex-col gap-7 px-page dt:absolute dt:left-page dt:top-[240px] dt:mt-0 dt:w-[760px] dt:px-0">
           <Letters text={t("home.hero.h1")} lang={lang} className="jost t-h1 text-white" />
           <p className="lift-in max-w-[470px] text-lg font-medium leading-[1.4] text-white" style={{ animationDelay: ".5s" }}>
             {t("home.hero.lead")}
@@ -92,7 +92,7 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <div className="lift-in relative mx-5 mt-10 dt:absolute dt:bottom-10 dt:right-5 dt:mx-0 dt:mt-0" style={{ animationDelay: ".9s" }}>
+        <div className="lift-in relative mx-page mt-10 dt:absolute dt:bottom-10 dt:right-page dt:mx-0 dt:mt-0" style={{ animationDelay: ".9s" }}>
           <VideoCard
             embedUrl={videoId ? youTubePlayUrl(videoId) : null}
             fallbackHref={courseHref}
@@ -116,7 +116,7 @@ export default async function HomePage() {
           />
         </div>
 
-        <p aria-hidden="true" className="jost absolute bottom-[22px] left-[14px] hidden select-none text-[124px] leading-[0.8] text-white dt:block">
+        <p aria-hidden="true" className="jost absolute bottom-[22px] left-[calc(var(--gutter)-0.375rem)] hidden select-none text-[124px] leading-[0.8] text-white dt:block">
           {t("brand.name")}
         </p>
         <FitText text={t("brand.name")} className="jost mt-10 px-3 leading-[0.8] text-white dt:hidden" />
@@ -124,7 +124,7 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- 01 Manifesto ---------- */}
-      <section aria-label={t("home.sec.belief")} className="px-5 pb-[220px] pt-[200px]">
+      <section aria-label={t("home.sec.belief")} className="px-page pb-[220px] pt-[200px]">
         <Head index="01" title={t("home.sec.belief")} note={t("home.sec.beliefMeta")} />
         <RevealWords text={t("home.belief")} className="jost t-word mt-24 max-w-[86rem] [--dim:rgb(255_255_255/0.16)]" />
       </section>
@@ -133,7 +133,7 @@ export default async function HomePage() {
         <>
           {/* ---------- 02 Curriculum ---------- */}
           {modules.length > 0 ? (
-            <section aria-labelledby="curriculum-title" className="px-5 pb-[200px]">
+            <section aria-labelledby="curriculum-title" className="px-page pb-[200px]">
               <Head index="02" title={t("home.sec.curriculum")} note={`${n(modules.length)} ${t("home.numbers.modules")}`} />
               <TitleRow id="curriculum-title" title={t("home.curriculum.title")} lead={t("home.curriculum.lead")} />
               <ol className="mt-[72px] border-b border-white/16">
@@ -170,7 +170,7 @@ export default async function HomePage() {
           ) : null}
 
           {/* ---------- 03 Method ---------- */}
-          <section id="method" aria-labelledby="method-title" className="bg-paper px-5 pb-[120px] pt-[160px] text-slate-950">
+          <section id="method" aria-labelledby="method-title" className="bg-paper px-page pb-[120px] pt-[160px] text-slate-950">
             <Head index="03" title={t("home.sec.method")} note={t("home.sec.methodMeta")} tone="light" />
             <TitleRow id="method-title" title={t("home.method.title")} lead={t("home.method.lead")} tone="light" />
             <div className="mt-[72px] flex flex-col gap-6">
@@ -200,7 +200,7 @@ export default async function HomePage() {
 
           {/* ---------- 04 Outcomes ---------- */}
           {stats.length > 0 ? (
-            <section aria-labelledby="numbers-title" className="bg-paper px-5 pb-[200px] pt-20 text-slate-950">
+            <section aria-labelledby="numbers-title" className="bg-paper px-page pb-[200px] pt-20 text-slate-950">
               <Head index="04" title={t("home.sec.numbers")} tone="light" />
               <h2 id="numbers-title" className="jost t-h2 mt-16 max-w-4xl">
                 {t("home.numbers.title")}
@@ -234,11 +234,11 @@ export default async function HomePage() {
 
           {/* ---------- 05 Who it is for ---------- */}
           <section aria-labelledby="who-title" className="py-[200px]">
-            <div className="px-5">
+            <div className="px-page">
               <Head index="05" title={t("home.sec.who")} note={t("home.sec.whoMeta")} />
               <TitleRow id="who-title" title={t("home.who.title")} lead={t("home.who.lead")} />
             </div>
-            <DragRail label={t("home.who.title")} className="mt-[72px] px-5">
+            <DragRail label={t("home.who.title")} className="mt-[72px] px-page">
               <ul className="flex w-max gap-5 pr-5">
                 {PROFESSIONS.map((code, k) => (
                   <li key={code} className="w-[300px] tb:w-[400px]">
@@ -261,12 +261,12 @@ export default async function HomePage() {
                 ))}
               </ul>
             </DragRail>
-            <p className="label mt-10 px-5 text-white/70">[ {t("home.who.drag")} ] →</p>
+            <p className="label mt-10 px-page text-white/70">[ {t("home.who.drag")} ] →</p>
           </section>
 
           {/* ---------- 06 Instructor ---------- */}
           {course.instructorName ? (
-            <section aria-labelledby="instructor-title" className="px-5 pb-[200px]">
+            <section aria-labelledby="instructor-title" className="px-page pb-[200px]">
               <Head index="06" title={t("home.sec.instructor")} />
               <div className="mt-16 grid gap-5 tb:grid-cols-2 dt:grid-cols-4">
                 <div className="portrait relative aspect-[0.75] overflow-hidden rounded-[20px] bg-brand-600">
@@ -291,7 +291,7 @@ export default async function HomePage() {
           ) : null}
 
           {/* ---------- 07 Prompts ---------- */}
-          <section aria-label={t("home.sec.voices")} className="bg-brand-600 px-5 pb-[120px] pt-[140px]">
+          <section aria-label={t("home.sec.voices")} className="bg-brand-600 px-page pb-[120px] pt-[140px]">
             <Head index="07" title={t("home.sec.voices")} note={t("home.voices.role")} tone="blue" />
             <div className="mt-16">
               <VoiceTabs
@@ -305,7 +305,7 @@ export default async function HomePage() {
           </section>
 
           {/* ---------- 08 Tuition ---------- */}
-          <section id="tuition" aria-labelledby="tuition-title" className="bg-paper px-5 pb-40 pt-[200px] text-slate-950">
+          <section id="tuition" aria-labelledby="tuition-title" className="bg-paper px-page pb-40 pt-[200px] text-slate-950">
             <Head index="08" title={t("home.sec.tuition")} tone="light" />
             <h2 id="tuition-title" className="jost t-h2 mt-16 max-w-4xl">
               {t("home.tuition.title")}
@@ -339,11 +339,11 @@ export default async function HomePage() {
           </section>
         </>
       ) : (
-        <p className="px-5 pb-40 text-lg text-white/80">{t("home.noCourse")}</p>
+        <p className="px-page pb-40 text-lg text-white/80">{t("home.noCourse")}</p>
       )}
 
       {/* ---------- FAQ ---------- */}
-      <section id="faq" aria-labelledby="faq-title" className="bg-paper px-5 pb-[200px] pt-10 text-slate-950">
+      <section id="faq" aria-labelledby="faq-title" className="bg-paper px-page pb-[200px] pt-10 text-slate-950">
         <Head index={course ? "09" : "02"} title={t("home.sec.faq")} tone="light" />
         <div className="mt-16 flex flex-col gap-16 dt:flex-row dt:gap-5">
           <div className="flex flex-col gap-10 dt:flex-[5]">
@@ -366,7 +366,7 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- Apply ---------- */}
-      <section aria-labelledby="apply-title" className="bg-brand-600 px-5 py-[140px]">
+      <section aria-labelledby="apply-title" className="bg-brand-600 px-page py-[140px]">
         <Head index={course ? "10" : "03"} title={t("nav.register")} tone="blue" />
         <div className="mt-16 flex flex-col gap-16 dt:flex-row dt:gap-5">
           <div className="dt:flex-1">
