@@ -1,5 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HeroMotion } from "@/components/art/HeroMotion";
+import { ProfessionArt } from "@/components/art/ProfessionArt";
+import { TeacherArt } from "@/components/art/TeacherArt";
 import { Faq } from "@/components/Faq";
 import { CountUp } from "@/components/home/CountUp";
 import { DragRail } from "@/components/home/DragRail";
@@ -38,7 +41,8 @@ export default async function HomePage() {
   const n2 = (v: number) => new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }).format(v);
   const courseHref = course ? `/courses/${course.slug}` : "/courses";
 
-  const photo = [heroImage, course?.thumbnailUrl, course?.instructorImage].find(isMedia) ?? null;
+  // The hero shows the owner's photo when one is set in /admin/settings, otherwise the motion graphic.
+  const photo = isMedia(heroImage) ? heroImage : null;
   const portrait = isMedia(course?.instructorImage) ? course.instructorImage : null;
 
   const modules = (course?.modules ?? []).filter((m) => m.lessons.length > 0);
@@ -63,7 +67,7 @@ export default async function HomePage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={photo} alt="" className="h-full w-full object-cover" />
               ) : (
-                <HeroArt t={t} />
+                <HeroMotion prompt={t("home.hero.prompt")} promptLabel={t("home.hero.promptLabel")} />
               )}
             </div>
           </div>
@@ -101,7 +105,7 @@ export default async function HomePage() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70" />
                 ) : (
-                  <div className="absolute inset-0 bg-[radial-gradient(28rem_14rem_at_80%_0%,rgba(13,106,220,.7),transparent),#010916]" />
+                  <HeroMotion mini />
                 )}
                 <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85">
                   <span>{t("home.hero.watch")}</span>
@@ -183,7 +187,7 @@ export default async function HomePage() {
                         <p className={`mt-6 max-w-[420px] text-[17px] leading-[1.55] ${tone.body}`}>{tk(`home.method.${i}.body`)}</p>
                       </div>
                     </div>
-                    <div className={`flex min-h-[300px] flex-1 items-center justify-center overflow-hidden rounded-[20px] p-4 tb:p-12 ${tone.shot}`}>
+                    <div className={`flex min-h-[300px] flex-1 items-center justify-center overflow-hidden rounded-[20px] bg-[radial-gradient(rgba(255,255,255,.16)_1px,transparent_1px)] bg-[size:22px_22px] p-4 tb:p-12 ${tone.shot}`}>
                       <div className="w-full max-w-md text-white">
                         <StepVisual step={i} t={t} />
                       </div>
@@ -239,9 +243,8 @@ export default async function HomePage() {
                 {PROFESSIONS.map((code, k) => (
                   <li key={code} className="w-[300px] tb:w-[400px]">
                     <div className={`relative flex aspect-[0.8] flex-col justify-between overflow-hidden rounded-[20px] p-6 ${k % 3 === 0 ? "bg-brand-600" : k % 3 === 1 ? "bg-steel" : "bg-[#172033]"}`}>
-                      <span aria-hidden="true" className="jost text-[88px] leading-[0.8] text-white/[0.14]">
-                        {code.split("\\")[0]}
-                      </span>
+                      <span aria-hidden="true" className="label absolute right-5 top-5 text-white/40">{code}</span>
+                      <ProfessionArt index={k} className="-mx-2 mt-4 w-[calc(100%+1rem)]" />
                       <span className="block bg-white p-4 text-[15px] leading-snug text-slate-950 shadow-[0_20px_40px_rgba(1,9,22,.3)]">
                         <span className="label mb-2 block text-brand-600">{t("home.hero.promptLabel")}</span>
                         {tk(`home.who.${k + 1}.task`)}
@@ -271,9 +274,7 @@ export default async function HomePage() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={portrait} alt={course.instructorName} className="h-full w-full object-cover" />
                   ) : (
-                    <span aria-hidden="true" className="jost absolute inset-0 flex items-center justify-center text-[160px] text-white/90">
-                      {course.instructorName.trim().charAt(0)}
-                    </span>
+                    <TeacherArt initial={course.instructorName.trim().charAt(0)} />
                   )}
                 </div>
                 <div className="flex flex-col justify-end gap-6 dt:col-span-3 dt:pl-10">
@@ -490,32 +491,27 @@ function Line({ id, name, label, type = "text", autoComplete }: { id: string; na
   );
 }
 
-/** Drawn stand-in for the hero photo until the owner sets one in /admin/settings. */
-function HeroArt({ t }: { t: (key: MessageKey) => string }) {
-  return (
-    <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-[radial-gradient(60rem_40rem_at_70%_30%,#2a78e6,#0a3e8a_55%,#010916)]">
-      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.07)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.07)_1px,transparent_1px)] bg-[size:64px_64px] [mask-image:radial-gradient(closest-side,#000,transparent)]" />
-      <span className="jost absolute right-[6%] top-1/2 -translate-y-1/2 text-[min(52vw,640px)] leading-none text-white/[0.12]">\</span>
-      <div className="absolute bottom-[34%] right-[8%] w-[min(80%,420px)] bg-white p-5 text-slate-950 shadow-[0_30px_60px_rgba(1,9,22,.35)]">
-        <span className="label block text-brand-600">{t("home.hero.promptLabel")}</span>
-        <span className="mt-2 block text-lg leading-snug">
-          <span className="typed caret">{t("home.hero.prompt")}</span>
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function CertificateArt({ title, t }: { title: string; t: (key: MessageKey) => string }) {
   return (
-    <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-brand-600 p-8">
-      <div className="w-full max-w-sm rotate-[-3deg] bg-white p-7 text-slate-950 shadow-[0_30px_60px_rgba(1,9,22,.35)]">
-        <div className="flex items-center justify-between">
-          <span className="flex h-8 w-8 items-center justify-center bg-[rgb(114,114,114)] font-[family-name:var(--font-display)] text-xl text-white">\</span>
-          <span className="label text-[#3f4654]">{t("verify.title")}</span>
+    <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center p-8">
+      <HeroMotion mini />
+      <div className="m-float relative w-full max-w-sm" style={{ "--dur": "9s" } as React.CSSProperties}>
+        <div className="rotate-[-3deg] bg-white p-7 text-slate-950 shadow-[0_30px_60px_rgba(1,9,22,.35)]">
+          <div className="flex items-center justify-between">
+            <span className="flex h-8 w-8 items-center justify-center bg-[rgb(114,114,114)] font-[family-name:var(--font-display)] text-xl text-white">\</span>
+            <span className="label text-[#3f4654]">{t("verify.title")}</span>
+          </div>
+          <p className="jost mt-10 text-3xl leading-none">{title}</p>
+          <p className="mt-6 border-t border-[rgb(1_9_22/0.14)] pt-3 text-sm text-[#3f4654]">{t("home.numbers.cert")}</p>
+          {/* The seal: a slowly turning ring around a tick */}
+          <svg viewBox="-40 -40 80 80" className="absolute -bottom-8 -right-6 h-24 w-24">
+            <g className="m-spin" style={{ "--dur": "36s" } as React.CSSProperties}>
+              <circle r="36" fill="none" stroke="#0d6adc" strokeWidth="2" strokeDasharray="3 5" />
+            </g>
+            <circle r="27" fill="#0d6adc" />
+            <path d="M-11 0 L-3 8 L12 -9" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </div>
-        <p className="jost mt-10 text-3xl leading-none">{title}</p>
-        <p className="mt-6 border-t border-[rgb(1_9_22/0.14)] pt-3 text-sm text-[#3f4654]">{t("home.numbers.cert")}</p>
       </div>
     </div>
   );
