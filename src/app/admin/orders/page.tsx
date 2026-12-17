@@ -54,7 +54,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <p className="text-slate-700">{t("admin.orders.empty")}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[48rem] text-left text-sm">
+          <table className="rtable w-full sm:min-w-[48rem] text-left text-sm">
             <caption className="sr-only">{t("admin.orders.title")}</caption>
             <thead className="border-b border-slate-300">
               <tr>
@@ -72,16 +72,16 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                 const who = `${o.userEmail} / ${o.courseTitle}`;
                 return (
                   <tr key={o.id} className="border-b border-slate-200 align-top">
-                    <td className="p-2 whitespace-nowrap">{formatDateTime(o.createdAt, lang)}</td>
-                    <td className="p-2">
+                    <td data-label={t("admin.orders.colDate")} className="p-2 whitespace-nowrap">{formatDateTime(o.createdAt, lang)}</td>
+                    <td data-label={t("admin.orders.colStudent")} className="p-2">
                       <span className="block font-medium">{o.userName}</span>
                       <span className="block break-all text-slate-600">{o.userEmail}</span>
                     </td>
-                    <td className="p-2">{o.courseTitle}</td>
-                    <td className="p-2 whitespace-nowrap">{formatBdt(o.amountBdt, lang)}</td>
-                    <td className="p-2">{statusLabel[o.status]}</td>
-                    <td className="p-2">{o.gateway}</td>
-                    <td className="p-2">
+                    <td data-label={t("admin.orders.colCourse")} className="p-2">{o.courseTitle}</td>
+                    <td data-label={t("admin.orders.colAmount")} className="p-2 whitespace-nowrap">{formatBdt(o.amountBdt, lang)}</td>
+                    <td data-label={t("admin.orders.colStatus")} className="p-2">{statusLabel[o.status]}</td>
+                    <td data-label={t("admin.orders.colGateway")} className="p-2">{o.gateway}</td>
+                    <td data-label="" className="p-2">
                       {o.status === "PENDING" ? (
                         <div className="flex flex-wrap gap-2">
                           <ActionButton

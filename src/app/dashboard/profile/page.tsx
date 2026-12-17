@@ -62,7 +62,7 @@ export default async function ProfilePage() {
           <p className="text-slate-600">{t("portal.payments.empty")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-left text-sm">
+            <table className="rtable w-full sm:min-w-[36rem] text-left text-sm">
               <thead className="mono text-slate-500">
                 <tr className="border-b border-slate-200">
                   <th className="py-2 pr-4 font-normal">{t("portal.payments.course")}</th>
@@ -75,11 +75,11 @@ export default async function ProfilePage() {
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id} className="border-b border-slate-100">
-                    <td className="py-3 pr-4 font-medium">{o.courseTitle}</td>
-                    <td className="py-3 pr-4 tabular-nums">{formatBdt(o.amountBdt, lang)}</td>
-                    <td className="py-3 pr-4 tabular-nums text-slate-600">{o.discountBdt > 0 ? `${formatBdt(o.discountBdt, lang)}${o.couponCode ? ` (${o.couponCode})` : ""}` : "–"}</td>
-                    <td className="py-3 pr-4 text-slate-600">{formatDate(o.paidAt ?? o.createdAt, lang)}</td>
-                    <td className={`py-3 font-semibold ${statusTone[o.status]}`}>{t(`portal.payments.${o.status}` as MessageKey)}</td>
+                    <td data-label="" className="py-3 pr-4 font-medium">{o.courseTitle}</td>
+                    <td data-label={t("portal.payments.amount")} className="py-3 pr-4 tabular-nums">{formatBdt(o.amountBdt, lang)}</td>
+                    <td data-label={t("portal.payments.discount")} className="py-3 pr-4 tabular-nums text-slate-600">{o.discountBdt > 0 ? `${formatBdt(o.discountBdt, lang)}${o.couponCode ? ` (${o.couponCode})` : ""}` : "–"}</td>
+                    <td data-label={t("portal.payments.date")} className="py-3 pr-4 text-slate-600">{formatDate(o.paidAt ?? o.createdAt, lang)}</td>
+                    <td data-label={t("portal.payments.status")} className={`py-3 font-semibold ${statusTone[o.status]}`}>{t(`portal.payments.${o.status}` as MessageKey)}</td>
                   </tr>
                 ))}
               </tbody>

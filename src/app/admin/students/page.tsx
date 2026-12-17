@@ -60,7 +60,7 @@ export default async function AdminStudentsPage() {
         <p className="text-slate-700">{t("admin.students.empty")}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-left text-sm">
+          <table className="rtable w-full sm:min-w-[36rem] text-left text-sm">
             <caption className="sr-only">{t("admin.students.title")}</caption>
             <thead className="border-b border-slate-300">
               <tr>
@@ -74,11 +74,11 @@ export default async function AdminStudentsPage() {
             <tbody>
               {students.map((s) => (
                 <tr key={s.id} className="border-b border-slate-200">
-                  <td className="p-2 font-medium">{s.name}</td>
-                  <td className="p-2 break-all">{s.email}</td>
-                  <td className="p-2">{s.verified ? t("admin.yes") : t("admin.no")}</td>
-                  <td className="p-2 whitespace-nowrap">{formatDateTime(s.createdAt, lang)}</td>
-                  <td className="p-2">{formatNumber(s.enrollmentCount, lang)}</td>
+                  <td data-label={t("admin.students.colName")} className="p-2 font-medium">{s.name}</td>
+                  <td data-label={t("admin.students.colEmail")} className="p-2 break-all">{s.email}</td>
+                  <td data-label={t("admin.students.colVerified")} className="p-2">{s.verified ? t("admin.yes") : t("admin.no")}</td>
+                  <td data-label={t("admin.students.colJoined")} className="p-2 whitespace-nowrap">{formatDateTime(s.createdAt, lang)}</td>
+                  <td data-label={t("admin.students.colEnrollments")} className="p-2">{formatNumber(s.enrollmentCount, lang)}</td>
                 </tr>
               ))}
             </tbody>
