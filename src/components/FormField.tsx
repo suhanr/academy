@@ -6,6 +6,7 @@ export function FormField({
   autoComplete,
   maxLength,
   hint,
+  defaultValue,
 }: {
   id: string;
   name: string;
@@ -14,6 +15,7 @@ export function FormField({
   autoComplete: string;
   maxLength: number;
   hint?: string;
+  defaultValue?: string;
 }) {
   const hintId = hint ? `${id}-hint` : undefined;
   return (
@@ -28,6 +30,7 @@ export function FormField({
         required
         autoComplete={autoComplete}
         maxLength={maxLength}
+        defaultValue={defaultValue}
         aria-describedby={hintId}
         className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 hover:border-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
       />
