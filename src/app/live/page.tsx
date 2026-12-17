@@ -19,7 +19,7 @@ export default async function LivePage() {
   const minutes = Math.round(JOIN_WINDOW_BEFORE_MS / 60_000);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+    <main className="mx-auto max-w-4xl space-y-6 px-3.5 py-8">
       <header className="space-y-2">
         <h1 className="text-3xl font-bold">{t("live.title")}</h1>
         <p className="text-slate-700">{t("live.intro")}</p>
@@ -59,7 +59,7 @@ export default async function LivePage() {
                         href={s.joinUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700"
+                        className="rounded-lg bg-emerald-600 px-3.5 py-2 font-medium text-white hover:bg-emerald-700"
                       >
                         {t("live.join")}
                       </a>

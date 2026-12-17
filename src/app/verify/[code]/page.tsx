@@ -20,7 +20,7 @@ export default async function VerifyCodePage({ params }: { params: Promise<{ cod
   const cert = await findCertificateByCode(code);
 
   return (
-    <main className="mx-auto max-w-lg px-4 py-14 sm:px-6">
+    <main className="mx-auto max-w-lg px-3.5 py-14 sm:px-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
         <h1 className="text-2xl font-bold tracking-tight">{t("verify.title")}</h1>
         {cert ? (
