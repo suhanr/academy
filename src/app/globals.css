@@ -73,14 +73,14 @@
 
 /*
  * Page column. Backgrounds stay edge to edge, but content lines up in a column centred on the
- * screen: a 70rem box (the max-w-[70rem] the inner pages use) whose
+ * screen: a 76rem box (the max-w-[76rem] the inner pages use) whose
  * padding is --gutter-min (1.25rem on phones, 2rem from 40rem up). --gutter is the space to the
  * left and right of the content inside that box, or --gutter-min when the screen is narrower. Percentages resolve
  * against the element's containing block, so use it only on full-width blocks (sections, rails).
  */
 :root {
   --gutter-min: 1.25rem;
-  --gutter: max(var(--gutter-min), calc((100% - 70rem) / 2 + var(--gutter-min)));
+  --gutter: max(var(--gutter-min), calc((100% - 76rem) / 2 + var(--gutter-min)));
 }
 @media (min-width: 40rem) {
   :root {

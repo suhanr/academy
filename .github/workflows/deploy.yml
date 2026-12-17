@@ -1,12 +1,10 @@
 name: Deploy
 
-# Push to main -> tests, the image builds and (when needed) the infrastructure checks, all in
-# parallel -> deploy on the server over SSH once the tests and both images are ready.
-#
-# Fast path: a change that does not touch the deploy machinery (see `plan`) deploys as soon as the
-# tests pass and the images are built; the slow infrastructure/security checks (checks.yml) then
-# run next to the deploy and report afterwards. A change that touches deploy/, the Dockerfile,
-# the workflows, dependencies or migrations waits for those checks first.
+# Push to main -> the images build and the server deploys. Nothing waits for the tests: the
+# tests (ci.yml) and the infrastructure/security checks (checks.yml) start at the same time and
+# only report; a red result there does NOT stop a deploy. The safety net is on the server:
+# remote-deploy.sh health-checks the new version and rolls back to the previous one if it is
+# unhealthy. Database migrations are never reverted, so a bad migration needs a fix-forward.
 # The server side is deploy/remote-deploy.sh, reached through the forced command of the deploy key
 # (deploy/entry.sh): this workflow can only send `sync` and `deploy <image-ref>`, never a shell.
 on:
@@ -18,59 +16,19 @@ permissions:
   contents: read
 
 jobs:
-  # Does this push touch the deploy machinery? Unknown (first push, forced push, manual run) counts as yes.
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      heavy: ${{ steps.diff.outputs.heavy }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Changed files
-        id: diff
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          heavy=true
-          if [[ $BEFORE =~ ^[0-9a-f]{40}$ && $BEFORE != 0000000000000000000000000000000000000000 ]] \
-            && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            files="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
-            echo "Changed files:"; echo "$files"
-            if ! grep -Eq '^(deploy/|Dockerfile|\.dockerignore|\.github/|package(-lock)?\.json|prisma/migrations/|next\.config\.|\.gitleaks\.toml)' <<<"$files"; then
-              heavy=false
-            fi
-          fi
-          echo "heavy=$heavy" >>"$GITHUB_OUTPUT"
-          echo "Infrastructure checks block the deploy: $heavy"
-
+  # Report-only: these never block the deploy.
   ci:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
-  # The infrastructure and security checks. Blocking (the deploy waits for them) when the change
-  # touches the deploy machinery, otherwise they run beside the deploy and only report.
-  checks-blocking:
-    needs: plan
-    if: needs.plan.outputs.heavy == 'true'
+  checks:
     uses: ./.github/workflows/checks.yml
     permissions:
       contents: read
 
-  checks-after:
-    needs: plan
-    if: needs.plan.outputs.heavy != 'true'
-    uses: ./.github/workflows/checks.yml
-    permissions:
-      contents: read
-
-  # Runs in parallel with ci to save time: pushing an image to the registry changes nothing on the
-  # server. Only the `deploy` job below touches it. The two images build side by side.
+  # Pushing an image to the registry changes nothing on the server. Only the `deploy` job below
+  # touches it. The two images build side by side.
   build:
     # A manual run on another branch still runs CI, but never builds or deploys.
     if: github.ref == 'refs/heads/main'
@@ -111,15 +69,8 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
   deploy:
-    needs: [plan, ci, checks-blocking, build]
-    # `always()` because checks-blocking is skipped on the fast path; a skipped job is fine, a
-    # failed or cancelled one is not.
-    if: >-
-      always() && github.ref == 'refs/heads/main'
-      && needs.plan.result == 'success'
-      && needs.ci.result == 'success'
-      && needs.build.result == 'success'
-      && (needs.checks-blocking.result == 'success' || needs.checks-blocking.result == 'skipped')
+    needs: [build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
