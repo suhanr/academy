@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import type { MessageKey } from "@/lib/i18n/en";
 import { requireUser } from "@/server/auth/guards";
 import { readSessionToken } from "@/server/auth/cookies";
+import { revokeDevice } from "@/server/auth/session";
 import { requireLessonAccess } from "@/server/learning/access";
 import { learnErrorKey } from "@/server/learning/error-key";
 import { LearnError } from "@/server/learning/errors";
@@ -73,5 +74,17 @@ export async function changePasswordAction(form: FormData): Promise<PortalResult
     return { ok: true };
   } catch (e) {
     return fail("changePasswordAction", e);
+  }
+}
+
+/** Signs one of the user's other devices out. */
+export async function revokeDeviceAction(sessionId: string): Promise<PortalResult> {
+  const user = await requireUser();
+  try {
+    if (!(await revokeDevice(user.id, sessionId))) return { ok: false, error: "learn.error.notFound" };
+    revalidatePath("/dashboard/profile");
+    return { ok: true };
+  } catch (e) {
+    return fail("revokeDeviceAction", e);
   }
 }

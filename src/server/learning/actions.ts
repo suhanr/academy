@@ -13,7 +13,7 @@ import { learnErrorKey } from "./error-key";
 import { LearnError } from "./errors";
 import { bookLiveSession, cancelBooking } from "./live";
 import { completeLesson, savePosition } from "./progress";
-import { submitQuiz, type QuizResult } from "./quiz";
+import { startQuiz, submitQuiz, type QuizResult, type QuizTimer } from "./quiz";
 
 export type LearnResult<T extends object = Record<never, never>> = ({ ok: true } & T) | { ok: false; error: MessageKey };
 
@@ -59,6 +59,17 @@ export async function submitQuizAction(lessonId: string, answers: number[]): Pro
     return { ok: true, result };
   } catch (e) {
     return fail("submitQuizAction", e);
+  }
+}
+
+/** Starts (or resumes) a timed quiz and returns the seconds left on the server's clock. */
+export async function startQuizAction(lessonId: string): Promise<LearnResult<{ timer: QuizTimer | null }>> {
+  const user = await requireUser();
+  try {
+    await requireLessonAccess(user, lessonId);
+    return { ok: true, timer: await startQuiz(user.id, lessonId) };
+  } catch (e) {
+    return fail("startQuizAction", e);
   }
 }
 

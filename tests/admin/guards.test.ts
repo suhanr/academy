@@ -40,6 +40,8 @@ type Fixtures = {
   assignmentId: string;
   submissionId: string;
   couponId: string;
+  reportId: string;
+  requestId: string;
 };
 
 function fd(fields: Record<string, string>): FormData {
@@ -122,6 +124,12 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
     saveHomeSettingsAction: [
       fd({ featuredCourse: fx.publishedCourseId, heroImage: "" }),
     ],
+    setLessonPreviewAction: [fx.lessonIds[0], true],
+    saveDeckAction: [fx.draftCourseId, fd({ cards: "Sneaky | card" })],
+    resolveReportAction: [fx.reportId],
+    deleteReportAction: [fx.reportId],
+    setRequestStatusAction: [fx.requestId, "DECLINED"],
+    deleteRequestAction: [fx.requestId],
   };
 }
 
@@ -141,6 +149,9 @@ async function snapshot() {
     submissions,
     coupons,
     settings,
+    flashcards,
+    reports,
+    requests,
   ] = await Promise.all([
     db.course.findMany({ orderBy: { id: "asc" } }),
     db.module.findMany({ orderBy: { id: "asc" } }),
@@ -156,6 +167,9 @@ async function snapshot() {
     db.assignmentSubmission.findMany({ orderBy: { id: "asc" } }),
     db.coupon.findMany({ orderBy: { id: "asc" } }),
     db.siteSetting.findMany({ orderBy: { key: "asc" } }),
+    db.flashcard.findMany({ orderBy: { id: "asc" } }),
+    db.lessonReport.findMany({ orderBy: { id: "asc" } }),
+    db.courseRequest.findMany({ orderBy: { id: "asc" } }),
   ]);
   return {
     courses,
@@ -172,6 +186,9 @@ async function snapshot() {
     submissions,
     coupons,
     settings,
+    flashcards,
+    reports,
+    requests,
   };
 }
 
@@ -221,7 +238,15 @@ beforeEach(async () => {
   const coupon = await db.coupon.create({
     data: { code: "LAUNCH", percentOff: 50 },
   });
+  const report = await db.lessonReport.create({
+    data: { userId: student.id, lessonId: lessons[0].id, message: "typo" },
+  });
+  const request = await db.courseRequest.create({
+    data: { userId: student.id, title: "Rust" },
+  });
   fx = {
+    reportId: report.id,
+    requestId: request.id,
     noticeId: notice.id,
     assignmentId: assignment.id,
     submissionId: submission.id,

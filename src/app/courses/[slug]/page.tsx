@@ -198,8 +198,17 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                       {m.lessons.map((l) => (
                         <li key={l.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                           <span className="flex min-w-0 items-center gap-3">
-                            <Icon name="play" className="h-3.5 w-3.5 text-slate-400" />
-                            <span className="truncate">{l.title}</span>
+                            <Icon name="play" className={`h-3.5 w-3.5 ${l.isFreePreview ? "text-brand-600" : "text-slate-400"}`} />
+                            {l.isFreePreview ? (
+                              <Link href={`/preview/${encodeURIComponent(course.slug)}/${encodeURIComponent(l.id)}`} className="truncate font-medium text-brand-700 hover:underline">
+                                {l.title}
+                              </Link>
+                            ) : (
+                              <span className="truncate">{l.title}</span>
+                            )}
+                            {l.isFreePreview ? (
+                              <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">{t("preview.badge")}</span>
+                            ) : null}
                             {l.hasQuiz ? (
                               <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">{t("learn.hasQuiz")}</span>
                             ) : null}

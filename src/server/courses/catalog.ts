@@ -34,7 +34,7 @@ export type CourseDetail = CourseCard & {
   modules: Array<{
     id: string;
     title: string;
-    lessons: Array<{ id: string; title: string; durationSec: number | null; hasQuiz: boolean }>;
+    lessons: Array<{ id: string; title: string; durationSec: number | null; hasQuiz: boolean; isFreePreview: boolean }>;
   }>;
 };
 
@@ -162,7 +162,7 @@ export async function getPublishedCourseBySlug(slug: string): Promise<CourseDeta
           title: true,
           lessons: {
             orderBy: [...byPositionThenId],
-            select: { id: true, title: true, durationSec: true, quiz: { select: { id: true } } },
+            select: { id: true, title: true, durationSec: true, isFreePreview: true, quiz: { select: { id: true } } },
           },
         },
       },
@@ -182,7 +182,7 @@ export async function getPublishedCourseBySlug(slug: string): Promise<CourseDeta
     modules: modules.map((m) => ({
       id: m.id,
       title: m.title,
-      lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, durationSec: l.durationSec, hasQuiz: l.quiz !== null })),
+      lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, durationSec: l.durationSec, hasQuiz: l.quiz !== null, isFreePreview: l.isFreePreview })),
     })),
   };
 }

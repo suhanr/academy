@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/server/auth/guards";
 import { LearnError } from "@/server/learning/errors";
 import { requireLessonAccess } from "@/server/learning/access";
+import { isPublicPreviewLesson } from "@/server/study/preview";
 import { hlsDir, isStreamFile, isVideoId } from "@/server/video/storage";
 
 export const dynamic = "force-dynamic";
@@ -14,24 +15,28 @@ const NOT_FOUND = () => new Response("Not found", { status: 404 });
 
 /**
  * Serves the encrypted HLS playlist, its segments and the AES key of one video, only to a signed-in
- * admin or a student enrolled in the lesson's course. The key is answered from the database and is
- * never part of the static files.
+ * admin or a student enrolled in the lesson's course. The one exception is a free-preview lesson of
+ * a published course, which anyone may watch. The key is answered from the database and is never
+ * part of the static files.
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ videoId: string; file: string }> }): Promise<Response> {
   const { videoId, file } = await ctx.params;
   if (!isVideoId(videoId) || (file !== "enc.key" && !isStreamFile(file))) return NOT_FOUND();
 
-  const user = await getCurrentUser();
-  if (!user) return new Response("Unauthorized", { status: 401, headers: { "Cache-Control": "no-store" } });
-
   const video = await db.video.findUnique({ where: { id: videoId }, select: { status: true, keyHex: true, lessonId: true } });
-  if (!video || video.status !== "READY") return NOT_FOUND();
-  try {
-    await requireLessonAccess(user, video.lessonId);
-  } catch (e) {
-    if (e instanceof LearnError) return NOT_FOUND();
-    throw e;
+  const isPreview = video?.status === "READY" && (await isPublicPreviewLesson(video.lessonId));
+  if (!isPreview) {
+    const user = await getCurrentUser();
+    if (!user) return new Response("Unauthorized", { status: 401, headers: { "Cache-Control": "no-store" } });
+    if (!video || video.status !== "READY") return NOT_FOUND();
+    try {
+      await requireLessonAccess(user, video.lessonId);
+    } catch (e) {
+      if (e instanceof LearnError) return NOT_FOUND();
+      throw e;
+    }
   }
+  if (!video || video.status !== "READY") return NOT_FOUND();
 
   if (file === "enc.key") {
     return new Response(Buffer.from(video.keyHex, "hex"), {

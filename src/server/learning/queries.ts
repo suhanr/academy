@@ -120,6 +120,7 @@ export type AdminLessonEdit = {
   description: string | null;
   durationSec: number | null;
   courseId: string;
+  isFreePreview: boolean;
   video: { status: "UPLOADING" | "PROCESSING" | "READY" | "FAILED"; originalName: string; durationSec: number | null; error: string | null } | null;
 };
 
@@ -131,6 +132,7 @@ export async function getLessonForAdmin(courseId: string, lessonId: string): Pro
       title: true,
       description: true,
       durationSec: true,
+      isFreePreview: true,
       video: { select: { status: true, originalName: true, durationSec: true, error: true } },
     },
   });

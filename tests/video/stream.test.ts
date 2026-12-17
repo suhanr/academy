@@ -89,6 +89,31 @@ describe("GET /api/stream", () => {
     expect(key.headers.get("cache-control")).toContain("no-store");
   });
 
+  it("serves a free-preview lesson of a published course to anonymous visitors", async () => {
+    await db.lesson.update({ where: { id: lessonId }, data: { isFreePreview: true } });
+    for (const f of ["index.m3u8", "seg00000.ts", "enc.key"]) expect((await call(f)).status).toBe(200);
+    const key = await call("enc.key");
+    expect(Buffer.from(await key.arrayBuffer()).toString("hex")).toBe(KEY);
+    expect(key.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("keeps a free-preview lesson private while its course is a draft or its video is not ready", async () => {
+    await db.lesson.update({ where: { id: lessonId }, data: { isFreePreview: true } });
+    const courseId = (await db.module.findFirstOrThrow({ where: { lessons: { some: { id: lessonId } } } })).courseId;
+    await db.course.update({ where: { id: courseId }, data: { status: "DRAFT" } });
+    expect((await call("enc.key")).status).toBe(401);
+    await db.course.update({ where: { id: courseId }, data: { status: "PUBLISHED" } });
+    await db.video.update({ where: { id: videoId }, data: { status: "PROCESSING" } });
+    expect((await call("enc.key")).status).toBe(401);
+  });
+
+  it("does not open other lessons of the course when only one is a preview", async () => {
+    const other = await db.lesson.findFirstOrThrow({ where: { NOT: { id: lessonId }, module: { lessons: { some: { id: lessonId } } } } });
+    const otherVideo = await db.video.create({ data: { lessonId: other.id, originalName: "b.mp4", sizeBytes: 3, keyHex: KEY, status: "READY" } });
+    await db.lesson.update({ where: { id: lessonId }, data: { isFreePreview: true } });
+    expect((await call("enc.key", otherVideo.id)).status).toBe(401);
+  });
+
   it("lets an admin preview", async () => {
     readSessionToken.mockResolvedValue(adminToken);
     expect((await call("enc.key")).status).toBe(200);

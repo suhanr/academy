@@ -36,6 +36,10 @@ import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
 import { createCoupon, deleteCoupon, setCouponActive } from "@/server/payments/coupons";
 import { createNotice, deleteNotice, NOTICE_KINDS } from "@/server/portal/notices";
 import { createAssignment, deleteAssignment, gradeSubmission } from "@/server/portal/assignments";
+import { parseCardText, saveDeck } from "@/server/study/flashcards";
+import { setLessonPreview } from "@/server/study/preview";
+import { deleteReport, resolveReport } from "@/server/study/reports";
+import { deleteRequest, REQUEST_STATUSES, setRequestStatus } from "@/server/study/requests";
 import type { AdminCreateResult, AdminResult } from "./result";
 import { runAdminAction } from "./run";
 
@@ -93,6 +97,8 @@ const lessonForm = z.object({
 });
 const quizForm = z.object({
   passPercent: wholeNumber.pipe(z.number().int().min(1).max(100)),
+  timeLimitMin: wholeNumber.pipe(z.number().int().min(1).max(600)).optional(),
+  negativePercent: wholeNumber.pipe(z.number().int().min(0).max(100)).optional(),
   questions: z.string().max(60_000),
 });
 const liveForm = z.object({
@@ -306,12 +312,18 @@ export async function enrollManuallyAction(form: FormData): Promise<AdminResult>
 export async function saveQuizAction(lessonId: string, form: FormData): Promise<AdminResult> {
   const admin = await requireAdmin();
   const id = idField.safeParse(lessonId);
-  const parsed = quizForm.safeParse(pick(form, ["passPercent", "questions"]));
+  const fields = pick(form, ["passPercent", "timeLimitMin", "negativePercent", "questions"]);
+  if (!fields) return INVALID;
+  const parsed = quizForm.safeParse(dropEmpty(fields, ["timeLimitMin", "negativePercent"]));
   if (!id.success || !parsed.success) return INVALID;
   const questions = parseQuizText(parsed.data.questions);
   if (!questions) return { ok: false, error: "admin.error.quizFormat" };
   return runAdminAction("saveQuizAction", async () => {
-    await saveQuiz(id.data, { passPercent: parsed.data.passPercent, questions }, admin.id);
+    await saveQuiz(
+      id.data,
+      { passPercent: parsed.data.passPercent, timeLimitMin: parsed.data.timeLimitMin ?? null, negativePercent: parsed.data.negativePercent ?? 0, questions },
+      admin.id,
+    );
     refreshAdmin();
     return { ok: true as const };
   });
@@ -650,6 +662,83 @@ export async function saveHomeSettingsAction(form: FormData): Promise<AdminResul
     await setSetting("home.featuredCourse", featured.data);
     await setSetting("hero.image", heroImage);
     revalidatePath("/", "layout");
+    return { ok: true as const };
+  });
+}
+
+export async function setLessonPreviewAction(lessonId: string, value: boolean): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(lessonId);
+  if (!id.success || typeof value !== "boolean") return INVALID;
+  return runAdminAction("setLessonPreviewAction", async () => {
+    await setLessonPreview(id.data, value, admin.id);
+    refreshAdmin();
+    revalidatePath("/learn", "layout");
+    return { ok: true as const };
+  });
+}
+
+const deckForm = z.object({ cards: z.string().max(100_000) });
+
+/** Replaces the course's flashcard deck with the "front | back" lines typed in the editor. */
+export async function saveDeckAction(courseId: string, form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(courseId);
+  const parsed = deckForm.safeParse(pick(form, ["cards"]));
+  if (!id.success || !parsed.success) return INVALID;
+  // An empty box clears the deck; anything else must be valid "front | back" lines.
+  const cards = parsed.data.cards.trim() === "" ? [] : parseCardText(parsed.data.cards);
+  if (!cards) return { ok: false, error: "admin.error.cardFormat" };
+  return runAdminAction("saveDeckAction", async () => {
+    await saveDeck(id.data, cards, admin.id);
+    revalidatePath("/learn", "layout");
+    return { ok: true as const };
+  });
+}
+
+export async function resolveReportAction(reportId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(reportId);
+  if (!id.success) return INVALID;
+  return runAdminAction("resolveReportAction", async () => {
+    await resolveReport(id.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function deleteReportAction(reportId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(reportId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteReportAction", async () => {
+    await deleteReport(id.data, admin.id);
+    refreshAdmin();
+    return { ok: true as const };
+  });
+}
+
+export async function setRequestStatusAction(requestId: string, status: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(requestId);
+  const parsed = z.enum(REQUEST_STATUSES).safeParse(status);
+  if (!id.success || !parsed.success) return INVALID;
+  return runAdminAction("setRequestStatusAction", async () => {
+    await setRequestStatus(id.data, parsed.data, admin.id);
+    refreshAdmin();
+    revalidatePath("/courses/request");
+    return { ok: true as const };
+  });
+}
+
+export async function deleteRequestAction(requestId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const id = idField.safeParse(requestId);
+  if (!id.success) return INVALID;
+  return runAdminAction("deleteRequestAction", async () => {
+    await deleteRequest(id.data, admin.id);
+    refreshAdmin();
+    revalidatePath("/courses/request");
     return { ok: true as const };
   });
 }
