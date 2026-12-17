@@ -465,7 +465,7 @@ export const en = {
   "home.focus.4.title": "AI for income and career",
   "home.focus.4.body": "Freelancing, jobs and small business: where AI skills pay off.",
   "home.focus.cta": "See the courses",
-  "footer.fontCredit": "Bangla typeface: Li Subha Letterpress, Lipighor Font Foundry",
+  "footer.fontCredit": "Bangla typeface: Google Sans (SIL Open Font License)",
   "admin.nav.settings": "Site settings",
   "admin.settings.title": "Site settings",
   "admin.settings.hero.title": "Home page video",
