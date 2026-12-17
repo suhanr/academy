@@ -942,6 +942,64 @@ html:lang(bn) .t-count {
   animation-delay: var(--delay, 0s);
 }
 
+
+/* Data tables on phones: each row becomes a card and each cell shows its column name
+   (from data-label) on the left, so nothing is cut off or needs sideways scrolling.
+   Unlayered on purpose, so it wins over the padding utilities on the cells. */
+@media (max-width: 639px) {
+  .rtable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rtable,
+  .rtable tbody,
+  .rtable tr {
+    display: block;
+    width: 100%;
+  }
+  .rtable tr {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--color-slate-200);
+    background: #fff;
+  }
+  .rtable tr:last-child {
+    margin-bottom: 0;
+  }
+  .rtable td {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 34%) minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.125rem;
+    align-items: start;
+    padding: 0.45rem 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* Multi-line cells (name + email) keep every child in the value column. */
+  .rtable td > * {
+    grid-column: 2;
+  }
+  .rtable td + td {
+    border-top: 1px solid var(--color-slate-100);
+  }
+  .rtable td::before {
+    content: attr(data-label);
+    color: var(--color-slate-500);
+    font-size: 0.8125rem;
+  }
+  .rtable td[data-label=""] {
+    display: block;
+  }
+  .rtable td[data-label=""]::before {
+    content: none;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

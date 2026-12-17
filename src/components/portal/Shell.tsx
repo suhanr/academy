@@ -7,8 +7,9 @@ import { SideNav, type SideNavItem } from "./SideNav";
  */
 export function PortalShell({ head, items, navLabel, foot, children }: { head: ReactNode; items: SideNavItem[]; navLabel: string; foot?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto grid max-w-[90rem] gap-5 px-3 py-4 sm:px-5 lg:grid-cols-[17rem_1fr] lg:gap-7 lg:py-6">
-      <aside className="no-print self-start rounded-md bg-ink p-3 text-white lg:sticky lg:top-[4.5rem] lg:p-4">
+    <div className="mx-auto grid max-w-[90rem] grid-cols-1 gap-5 px-3 py-4 sm:px-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-7 lg:py-6">
+      {/* min-w-0: on phones the nav is a scrolling strip, so it must not widen the column. */}
+      <aside className="no-print min-w-0 self-start rounded-md bg-ink p-3 text-white lg:sticky lg:top-[4.5rem] lg:p-4">
         <div className="border-b border-white/10 px-1 pb-4">{head}</div>
         <div className="pt-3">
           <SideNav items={items} label={navLabel} />
