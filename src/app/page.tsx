@@ -59,24 +59,25 @@ export default async function HomePage() {
   return (
     <main className="bg-ink text-white">
       {/* ---------- Hero ---------- */}
-      <section className="hero-ground relative overflow-hidden pb-5 dt:h-screen dt:min-h-[900px] dt:pb-0">
-        <div className="px-page pt-[78px] dt:static dt:p-0">
-          <div className="relative h-[420px] overflow-hidden rounded-[20px] tb:h-[480px] dt:absolute dt:right-0 dt:top-0 dt:h-[92%] dt:w-[72%] dt:rounded-none">
-            <div className="photo-in absolute inset-0">
-              {photo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <HeroMotion prompt={t("home.hero.prompt")} promptLabel={t("home.hero.promptLabel")} />
-              )}
-            </div>
+      <section className="hero-ground relative overflow-hidden pb-5 pt-[78px] dt:h-screen dt:min-h-[900px] dt:pb-0 dt:pt-0">
+        {/* The picture fills the whole hero on phones and tablets; on a desktop it is the right-hand panel. */}
+        <div className="absolute inset-0 overflow-hidden dt:inset-auto dt:right-0 dt:top-0 dt:h-[92%] dt:w-[72%]">
+          <div className="photo-in absolute inset-0">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <HeroMotion prompt={t("home.hero.prompt")} promptLabel={t("home.hero.promptLabel")} />
+            )}
           </div>
         </div>
+        {/* Phones and tablets: a night shade over the picture keeps the white text readable. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(1_9_22/0.6)_0%,rgb(1_9_22/0.3)_38%,rgb(1_9_22/0.55)_70%,#010916_100%)] dt:hidden" />
         {/* Shades: blue from the left, night from the bottom. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_27%,#0e67d800_42%)] dt:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_74%,#01091699_90%,#010916_100%)] dt:block" />
 
-        <div className="relative mt-10 flex flex-col gap-7 px-page dt:absolute dt:left-page dt:top-[240px] dt:mt-0 dt:w-[760px] dt:px-0">
+        <div className="relative mt-16 flex flex-col gap-7 px-page tb:mt-24 dt:absolute dt:left-page dt:top-[240px] dt:mt-0 dt:w-[760px] dt:px-0">
           <Letters text={t("home.hero.h1")} lang={lang} className="jost t-h1 text-white" />
           <p className="lift-in max-w-[470px] text-lg font-medium leading-[1.4] text-white" style={{ animationDelay: ".5s" }}>
             {t("home.hero.lead")}
