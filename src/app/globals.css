@@ -839,6 +839,109 @@ html:lang(bn) .t-count {
   }
 }
 
+
+/* ---------- Motion art: slow loops for the drawn illustrations ----------
+   Everything moves slowly and eases in and out, so the page stays calm. The global
+   reduced-motion rule at the end of this file stops all of it. */
+@keyframes m-spin {
+  to { transform: rotate(360deg); }
+}
+.m-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: m-spin var(--dur, 90s) linear infinite;
+}
+.m-spin-rev {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: m-spin var(--dur, 120s) linear infinite reverse;
+}
+@keyframes m-aurora {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(6%, -5%, 0) scale(1.12); }
+  66% { transform: translate3d(-5%, 4%, 0) scale(0.94); }
+}
+.m-aurora {
+  animation: m-aurora var(--dur, 22s) ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes m-wave {
+  to { transform: translateX(-500px); }
+}
+.m-wave {
+  animation: m-wave var(--dur, 20s) linear infinite;
+}
+@keyframes m-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+.m-twinkle {
+  animation: m-twinkle var(--dur, 4s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes m-flow {
+  to { stroke-dashoffset: -100; }
+}
+.m-flow {
+  stroke-dasharray: 6 14;
+  animation: m-flow var(--dur, 6s) linear infinite;
+}
+@keyframes m-rise {
+  0% { transform: translateY(0); opacity: 0; }
+  20% { opacity: 0.9; }
+  100% { transform: translateY(-180px); opacity: 0; }
+}
+.m-rise {
+  animation: m-rise var(--dur, 12s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes m-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+.m-float {
+  animation: m-float var(--dur, 6s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes m-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.m-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: m-pulse var(--dur, 3s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes m-grow {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1); }
+}
+.m-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: m-grow var(--dur, 7s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes m-shimmer {
+  0%, 100% { opacity: 0.35; transform: scaleX(0.7); }
+  50% { opacity: 0.9; transform: scaleX(1); }
+}
+.m-shimmer {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: m-shimmer var(--dur, 3.6s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes m-appear {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.m-appear {
+  animation: m-appear 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--delay, 0s);
+}
+
 @media print {
   .no-print {
     display: none !important;
