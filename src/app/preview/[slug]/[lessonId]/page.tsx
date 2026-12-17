@@ -31,7 +31,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ slug: 
   const courseHref = `/courses/${encodeURIComponent(lesson.course.slug)}`;
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-4xl space-y-6 px-3.5 py-8 sm:px-6">
       <header className="space-y-2">
         <p className="flex items-center gap-1.5 text-sm text-slate-600">
           <Link href={courseHref} className="hover:text-brand-700 hover:underline">

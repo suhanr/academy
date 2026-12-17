@@ -35,13 +35,13 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
   return (
     <main>
       <section className="bg-gradient-to-br from-slate-950 via-slate-900 to-brand-900 text-white">
-        <div className="mx-auto max-w-[76rem] px-5 py-12 sm:px-8">
+        <div className="mx-auto max-w-[76rem] px-3.5 py-12 sm:px-8">
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t("courses.heroTitle")}</h1>
           <p className="mt-2 max-w-2xl text-brand-100">{t("courses.intro")}</p>
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-[76rem] gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[260px_1fr]">
+      <div className="mx-auto grid max-w-[76rem] gap-8 px-3.5 py-8 sm:px-8 lg:grid-cols-[260px_1fr]">
         <aside aria-label={t("filter.title")}>
           <form method="get" action="/courses" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-card lg:sticky lg:top-24">
             <h2 className="flex items-center gap-2 font-semibold">
@@ -135,7 +135,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
           )}
         </section>
       </div>
-      <div className="mx-auto max-w-[76rem] px-5 pb-12 sm:px-8">
+      <div className="mx-auto max-w-[76rem] px-3.5 pb-12 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-6">
           <div>
             <h2 className="text-lg font-bold text-brand-900">{t("request.ctaTitle")}</h2>

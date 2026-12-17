@@ -30,7 +30,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ sl
   const cert = await getOrIssueCertificate(user.id, course.id);
   if (!cert) {
     return (
-      <main className="mx-auto max-w-xl px-4 py-16 text-center">
+      <main className="mx-auto max-w-xl px-3.5 py-16 text-center">
         <Icon name="award" className="mx-auto h-10 w-10 text-slate-400" />
         <p className="mt-4 text-slate-800">{t("cert.notReady")}</p>
         <Link href={`/learn/${encodeURIComponent(slug)}`} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">
@@ -43,7 +43,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ sl
   const verifyUrl = `${host}/verify/${cert.code}`;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-5xl space-y-6 px-3.5 py-8 sm:px-6">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
           <Icon name="arrowLeft" className="h-4 w-4" />

@@ -15,7 +15,7 @@ async function check(form: FormData): Promise<void> {
 export default async function VerifyIndexPage() {
   const t = getT(await getLang());
   return (
-    <main className="mx-auto max-w-lg px-4 py-14 sm:px-6">
+    <main className="mx-auto max-w-lg px-3.5 py-14 sm:px-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
           <Icon name="shield" className="h-6 w-6" />

@@ -19,7 +19,7 @@ export default async function RequestCoursePage() {
   const tone = { OPEN: "text-amber-700", PLANNED: "text-brand-700", DONE: "text-emerald-700", DECLINED: "text-slate-500" } as const;
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-2xl space-y-6 px-3.5 py-10 sm:px-6">
       <header className="space-y-2">
         <h1 className="text-3xl font-extrabold tracking-tight">{t("request.title")}</h1>
         <p className="text-slate-700">{t("request.intro")}</p>

@@ -57,7 +57,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   return (
     <main>
       <section className="bg-slate-950 text-white">
-        <div className="mx-auto max-w-[76rem] px-5 pb-12 pt-8 sm:px-8 lg:pb-24">
+        <div className="mx-auto max-w-[76rem] px-3.5 pb-12 pt-8 sm:px-8 lg:pb-24">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-slate-300">
             <Link href="/courses" className="hover:text-white hover:underline">
               {t("nav.courses")}
@@ -98,7 +98,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-[76rem] gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[1fr_340px]">
+      <div className="mx-auto grid max-w-[76rem] gap-8 px-3.5 py-8 sm:px-8 lg:grid-cols-[1fr_340px]">
         <aside className="lg:order-2 lg:-mt-52">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lift lg:sticky lg:top-24">
             <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} image={course.thumbnailUrl} />
@@ -270,7 +270,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </div>
 
       {related.length > 0 ? (
-        <section aria-labelledby="related-title" className="mx-auto max-w-[76rem] px-5 pb-4 sm:px-8">
+        <section aria-labelledby="related-title" className="mx-auto max-w-[76rem] px-3.5 pb-4 sm:px-8">
           <h2 id="related-title" className="text-xl font-bold">
             {t("course.related")}
           </h2>
