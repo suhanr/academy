@@ -135,6 +135,17 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
           )}
         </section>
       </div>
+      <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-6">
+          <div>
+            <h2 className="text-lg font-bold text-brand-900">{t("request.ctaTitle")}</h2>
+            <p className="text-brand-900">{t("request.ctaBody")}</p>
+          </div>
+          <Link href="/courses/request" className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">
+            {t("request.ctaButton")}
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }

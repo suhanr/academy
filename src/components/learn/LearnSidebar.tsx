@@ -21,6 +21,7 @@ export function LearnSidebar({
   modules,
   labels,
   certificateHref,
+  cardsLink,
 }: {
   base: string;
   courseTitle: string;
@@ -29,6 +30,8 @@ export function LearnSidebar({
   modules: SidebarModule[];
   labels: { contents: string; completed: string; certificate: string };
   certificateHref: string | null;
+  /** The flashcard review page, when the course has a deck. */
+  cardsLink?: { href: string; label: string; due: string } | null;
 }) {
   const pathname = usePathname();
   return (
@@ -49,6 +52,19 @@ export function LearnSidebar({
           </Link>
         ) : null}
       </div>
+      {cardsLink ? (
+        <Link
+          href={cardsLink.href}
+          aria-current={pathname === cardsLink.href ? "page" : undefined}
+          className={`flex min-h-11 items-center justify-between gap-3 rounded-2xl border bg-white px-4 text-sm font-semibold shadow-card hover:bg-brand-50 ${pathname === cardsLink.href ? "border-brand-500 text-brand-800" : "border-slate-200 text-slate-800"}`}
+        >
+          <span className="flex items-center gap-2">
+            <Icon name="layers" className="h-4 w-4" />
+            {cardsLink.label}
+          </span>
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{cardsLink.due}</span>
+        </Link>
+      ) : null}
       <nav className="space-y-3">
         {modules.map((m) => {
           const hasCurrent = m.lessons.some((l) => pathname.endsWith(`/${encodeURIComponent(l.id)}`));

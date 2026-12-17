@@ -5,6 +5,7 @@ import { getLang, getT } from "@/lib/i18n";
 import { safeDecodeSlug } from "@/lib/slug";
 import { requireUser } from "@/server/auth/guards";
 import { getLearnCourse } from "@/server/learning/queries";
+import { deckSummary } from "@/server/study/flashcards";
 
 // Per-user pages: never cached or indexed.
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function LearnLayout({
   const lang = await getLang();
   const t = getT(lang);
   const base = `/learn/${encodeURIComponent(course.slug)}`;
+  const deck = await deckSummary(user.id, course.id);
 
   const modules = course.modules.map((m) => ({
     id: m.id,
@@ -48,6 +50,7 @@ export default async function LearnLayout({
         modules={modules}
         labels={{ contents: t("learn.contents"), completed: t("learn.completed"), certificate: t("learn.certificate") }}
         certificateHref={course.progress.total > 0 && course.progress.percent === 100 ? `/certificate/${encodeURIComponent(course.slug)}` : null}
+        cardsLink={deck.total > 0 ? { href: `${base}/cards`, label: t("cards.nav"), due: `${formatNumber(deck.due, lang)} ${t("cards.due")}` } : null}
       />
       <div className="min-w-0">{children}</div>
     </div>

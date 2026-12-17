@@ -58,20 +58,32 @@ enum NoticeKind {
   UPDATE
 }
 
+enum ReportStatus {
+  OPEN
+  RESOLVED
+}
+
+enum CourseRequestStatus {
+  OPEN
+  PLANNED
+  DONE
+  DECLINED
+}
+
 enum SubmissionStatus {
   SUBMITTED
   GRADED
 }
 
 model User {
-  id              String           @id @default(cuid())
-  email           String           @unique // stored lowercase and trimmed
+  id              String                 @id @default(cuid())
+  email           String                 @unique // stored lowercase and trimmed
   name            String
   passwordHash    String
-  role            Role             @default(STUDENT)
+  role            Role                   @default(STUDENT)
   emailVerifiedAt DateTime?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
   sessions        Session[]
   emailTokens     EmailToken[]
   orders          Order[]
@@ -82,6 +94,11 @@ model User {
   certificates    Certificate[]
   learningDays    LearningDay[]
   submissions     AssignmentSubmission[]
+  lessonNotes     LessonNote[]
+  lessonReports   LessonReport[]
+  courseRequests  CourseRequest[]
+  cardReviews     CardReview[]
+  quizStarts      QuizStart[]
 }
 
 model Session {
@@ -142,6 +159,7 @@ model Course {
   notices         Notice[]
   assignments     Assignment[]
   coupons         Coupon[]
+  flashcards      Flashcard[]
 
   @@index([status])
 }
@@ -162,18 +180,22 @@ model Module {
 }
 
 model Lesson {
-  id          String           @id @default(cuid())
-  moduleId    String
-  module      Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  title       String
-  description String?
-  durationSec Int?
-  position    Int
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  video       Video?
-  quiz        Quiz?
-  progress    LessonProgress[]
+  id            String           @id @default(cuid())
+  moduleId      String
+  module        Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  durationSec   Int?
+  position      Int
+  // Anyone may watch this lesson without an account (the course page links to /preview/...).
+  isFreePreview Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  video         Video?
+  quiz          Quiz?
+  progress      LessonProgress[]
+  notes         LessonNote[]
+  reports       LessonReport[]
 
   @@index([moduleId, position])
 }
@@ -269,14 +291,19 @@ model LessonProgress {
 }
 
 model Quiz {
-  id          String         @id @default(cuid())
-  lessonId    String         @unique
-  lesson      Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  passPercent Int            @default(60)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  questions   QuizQuestion[]
-  attempts    QuizAttempt[]
+  id              String         @id @default(cuid())
+  lessonId        String         @unique
+  lesson          Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  passPercent     Int            @default(60)
+  // Timed mock test: minutes allowed per attempt (null = untimed) and the share of one right
+  // answer's mark taken off for every wrong answer (0 = no negative marking).
+  timeLimitMin    Int?
+  negativePercent Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  questions       QuizQuestion[]
+  attempts        QuizAttempt[]
+  starts          QuizStart[]
 }
 
 model QuizQuestion {
@@ -369,16 +396,16 @@ model SiteSetting {
 // what the owner can edit (title, alt text). Replacing the file keeps the id, so every place
 // that uses the image updates at once.
 model Media {
-  id         String   @id @default(cuid())
-  title      String
-  altText    String   @default("")
-  fileName   String
-  mimeType   String
-  sizeBytes  Int
-  width      Int?
-  height     Int?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id        String   @id @default(cuid())
+  title     String
+  altText   String   @default("")
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([createdAt])
 }
@@ -457,4 +484,91 @@ model Coupon {
   active       Boolean   @default(true)
   createdAt    DateTime  @default(now())
   orders       Order[]
+}
+
+// When a student began a timed quiz; the server rejects answers that arrive after the time limit.
+model QuizStart {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  startedAt DateTime @default(now())
+
+  @@unique([userId, quizId])
+}
+
+// A student's private note on a lesson.
+model LessonNote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, lessonId])
+}
+
+// "Report a mistake" on a lesson; the trainer works through these in /admin/reports.
+model LessonReport {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId   String
+  lesson     Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  message    String
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([lessonId])
+}
+
+// A course a student asks the trainer to create (/courses/request, managed in /admin/requests).
+model CourseRequest {
+  id        String              @id @default(cuid())
+  userId    String
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  details   String              @default("")
+  status    CourseRequestStatus @default(OPEN)
+  createdAt DateTime            @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+// A flashcard of a course deck. position is deliberately not unique (see Module).
+model Flashcard {
+  id        String       @id @default(cuid())
+  courseId  String
+  course    Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  front     String
+  back      String
+  position  Int
+  createdAt DateTime     @default(now())
+  reviews   CardReview[]
+
+  @@index([courseId, position])
+}
+
+// One student's spaced-repetition state for one card; a card without a row is new and due now.
+model CardReview {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cardId         String
+  card           Flashcard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  ease           Float     @default(2.5)
+  intervalDays   Int       @default(0)
+  reps           Int       @default(0)
+  dueAt          DateTime
+  lastReviewedAt DateTime  @default(now())
+
+  @@unique([userId, cardId])
+  @@index([userId, dueAt])
 }

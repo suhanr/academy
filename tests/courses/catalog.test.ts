@@ -172,11 +172,11 @@ describe("getPublishedCourseBySlug", () => {
           id: m1.id,
           title: "First",
           lessons: [
-            { id: expect.any(String), title: "1.1", durationSec: null, hasQuiz: false },
-            { id: expect.any(String), title: "1.2", durationSec: 90, hasQuiz: false },
+            { id: expect.any(String), title: "1.1", durationSec: null, hasQuiz: false, isFreePreview: false },
+            { id: expect.any(String), title: "1.2", durationSec: 90, hasQuiz: false, isFreePreview: false },
           ],
         },
-        { id: m2.id, title: "Second", lessons: [{ id: expect.any(String), title: "2.1", durationSec: 30, hasQuiz: false }] },
+        { id: m2.id, title: "Second", lessons: [{ id: expect.any(String), title: "2.1", durationSec: 30, hasQuiz: false, isFreePreview: false }] },
       ],
     });
   });

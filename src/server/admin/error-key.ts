@@ -34,6 +34,8 @@ const LEARN_KEYS: Record<LearnErrorCode, MessageKey> = {
   ALREADY_BOOKED: "error.generic",
   SESSION_CLOSED: "error.generic",
   ALREADY_GRADED: "error.generic",
+  TIME_UP: "error.generic",
+  TOO_MANY: "error.generic",
 };
 
 /** Prisma P2028: transaction timed out / could not start under contention. Worth retrying. */
@@ -57,5 +59,5 @@ export function isExpectedAdminError(e: unknown): boolean {
 
 /** Every key an admin form or button can show, so server pages can pass translations to client components. */
 export const ADMIN_ERROR_KEYS: readonly MessageKey[] = [
-  ...new Set<MessageKey>([...Object.values(COURSE_KEYS), ...Object.values(ORDER_KEYS), ...Object.values(LEARN_KEYS), "admin.error.quizFormat", "admin.error.invalidVideoLink", "error.busy", "error.generic"]),
+  ...new Set<MessageKey>([...Object.values(COURSE_KEYS), ...Object.values(ORDER_KEYS), ...Object.values(LEARN_KEYS), "admin.error.quizFormat", "admin.error.cardFormat", "admin.error.invalidVideoLink", "error.busy", "error.generic"]),
 ];

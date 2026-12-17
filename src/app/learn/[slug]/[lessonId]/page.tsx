@@ -1,17 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { AdminField } from "@/components/admin/AdminField";
+import { AdminForm } from "@/components/admin/AdminForm";
 import { Icon } from "@/components/ui/Icon";
 import { LearnActionButton } from "@/components/learn/CompleteButton";
 import { LessonPlayer } from "@/components/learn/LessonPlayer";
 import { StudyTimer } from "@/components/learn/StudyTimer";
 import { QuizRunner } from "@/components/learn/QuizRunner";
-import { formatNumber } from "@/lib/format";
+import { formatDateTime, formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
 import { safeDecodeSlug } from "@/lib/slug";
 import { requireUser } from "@/server/auth/guards";
-import { completeLessonAction, savePositionAction, submitQuizAction } from "@/server/learning/actions";
+import { completeLessonAction, savePositionAction, startQuizAction, submitQuizAction } from "@/server/learning/actions";
 import { learnErrors } from "@/server/learning/error-key";
 import { getLearnCourse, getLessonView } from "@/server/learning/queries";
+import { addNoteAction, deleteNoteAction, reportLessonAction } from "@/server/study/actions";
+import { listLessonNotes, NOTE_LIMITS } from "@/server/study/notes";
+import { REPORT_LIMITS } from "@/server/study/reports";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +33,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   const flat = course.modules.flatMap((m) => m.lessons);
   const index = flat.findIndex((l) => l.id === lessonId);
   if (index === -1) notFound();
-  const lesson = await getLessonView(user.id, lessonId);
+  const [lesson, notes] = await Promise.all([getLessonView(user.id, lessonId), listLessonNotes(user.id, lessonId)]);
   if (!lesson) notFound();
 
   const lang = await getLang();
@@ -90,8 +96,17 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
           questions={lesson.quiz.questions}
           passed={lesson.quiz.passed}
           action={submitQuizAction.bind(null, lessonId)}
+          timed={lesson.quiz.timeLimitMin !== null ? { start: startQuizAction.bind(null, lessonId) } : undefined}
           errors={errors}
           labels={{
+            timedIntro: t("learn.quiz.timedIntro")
+              .replace("{min}", formatNumber(lesson.quiz.timeLimitMin ?? 0, lang))
+              .replace("{neg}", lesson.quiz.negativePercent > 0 ? t("learn.quiz.negative").replace("{pct}", formatNumber(lesson.quiz.negativePercent, lang)) : t("learn.quiz.noNegative")),
+            start: t("learn.quiz.start"),
+            timeLeft: t("learn.quiz.timeLeft"),
+            timeUp: t("learn.quiz.timeUp"),
+            submitAnyway: t("learn.quiz.submitAnyway"),
+            tally: t("learn.quiz.tally"),
             title: t("learn.quiz.title"),
             passMark: `${t("learn.quiz.passMark")}: ${formatNumber(lesson.quiz.passPercent, lang)}%`,
             submit: t("learn.quiz.submit"),
@@ -116,6 +131,56 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
           errors={errors}
         />
       ) : null}
+
+      <section aria-labelledby="notes-title" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+        <h2 id="notes-title" className="text-lg font-bold">
+          {t("notes.title")}
+        </h2>
+        <AdminForm
+          action={addNoteAction.bind(null, lessonId)}
+          submitLabel={t("notes.add")}
+          pendingLabel={t("learn.working")}
+          errors={errors}
+          resetOnSuccess
+        >
+          <AdminField id="note-body" name="body" label={t("notes.label")} kind="textarea" rows={3} required maxLength={NOTE_LIMITS.maxLength} />
+        </AdminForm>
+        {notes.length === 0 ? (
+          <p className="text-sm text-slate-600">{t("notes.empty")}</p>
+        ) : (
+          <ul className="space-y-3">
+            {notes.map((n) => (
+              <li key={n.id} className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 p-3">
+                <div className="min-w-0">
+                  <p className="whitespace-pre-wrap break-words">{n.body}</p>
+                  <p className="mt-1 text-xs text-slate-500">{formatDateTime(n.createdAt, lang)}</p>
+                </div>
+                <ActionButton action={deleteNoteAction.bind(null, n.id)} label={t("notes.delete")} pendingLabel={t("learn.working")} errors={errors} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <details className="rounded-2xl border border-slate-200 bg-white shadow-card">
+        <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-6 py-3 text-sm font-semibold text-slate-700 hover:text-brand-700">
+          <Icon name="help" className="h-4 w-4" />
+          {t("report.summary")}
+        </summary>
+        <div className="space-y-3 border-t border-slate-100 p-6">
+          <p className="text-sm text-slate-700">{t("report.intro")}</p>
+          <AdminForm
+            action={reportLessonAction.bind(null, lessonId)}
+            submitLabel={t("report.submit")}
+            pendingLabel={t("learn.working")}
+            successMessage={t("report.sent")}
+            errors={errors}
+            resetOnSuccess
+          >
+            <AdminField id="report-message" name="message" label={t("report.label")} kind="textarea" rows={4} required maxLength={REPORT_LIMITS.maxLength} />
+          </AdminForm>
+        </div>
+      </details>
 
       {course.progress.total > 0 && course.progress.percent === 100 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">

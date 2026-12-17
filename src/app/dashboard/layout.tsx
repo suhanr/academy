@@ -19,6 +19,7 @@ export default async function PortalLayout({ children }: { children: React.React
     { href: "/dashboard", label: t("portal.nav.dashboard"), icon: "dashboard", exact: true },
     { href: "/dashboard/classroom", label: t("portal.nav.classroom"), icon: "video" },
     { href: "/dashboard/assignments", label: t("portal.nav.assignments"), icon: "file", badge: open },
+    { href: "/dashboard/notes", label: t("portal.nav.notes"), icon: "book" },
     { href: "/dashboard/certificates", label: t("portal.nav.certificates"), icon: "award" },
     { href: "/live", label: t("portal.nav.live"), icon: "calendar" },
     { href: "/dashboard/profile", label: t("portal.nav.profile"), icon: "user" },

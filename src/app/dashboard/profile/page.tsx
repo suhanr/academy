@@ -1,10 +1,13 @@
+import { ActionButton } from "@/components/admin/ActionButton";
 import { AdminForm } from "@/components/admin/AdminForm";
 import { Panel } from "@/components/portal/Shell";
-import { formatBdt, formatDate } from "@/lib/format";
+import { formatBdt, formatDate, formatDateTime } from "@/lib/format";
 import { getLang, getT, type MessageKey } from "@/lib/i18n";
+import { readSessionToken } from "@/server/auth/cookies";
 import { requireUser } from "@/server/auth/guards";
+import { describeUserAgent, listDevices, MAX_DEVICES } from "@/server/auth/session";
 import { learnErrors } from "@/server/learning/error-key";
-import { changePasswordAction, updateProfileAction } from "@/server/portal/actions";
+import { changePasswordAction, revokeDeviceAction, updateProfileAction } from "@/server/portal/actions";
 import { listStudentOrders } from "@/server/portal/overview";
 
 export const metadata = { title: "Profile" };
@@ -15,7 +18,7 @@ export default async function ProfilePage() {
   const user = await requireUser();
   const lang = await getLang();
   const t = getT(lang);
-  const orders = await listStudentOrders(user.id);
+  const [orders, devices] = await Promise.all([listStudentOrders(user.id), listDevices(user.id, await readSessionToken())]);
   const errors = { ...learnErrors(t), "portal.error.wrongPassword": t("portal.error.wrongPassword"), "auth.weakPassword": t("auth.weakPassword") };
   const statusTone = { PENDING: "text-amber-700", PAID: "text-emerald-700", CANCELLED: "text-slate-500" } as const;
   return (
@@ -56,6 +59,29 @@ export default async function ProfilePage() {
           </AdminForm>
         </Panel>
       </div>
+
+      <Panel title={t("devices.title")}>
+        <p className="mb-3 text-sm text-slate-600">{t("devices.intro").replace("{n}", String(MAX_DEVICES))}</p>
+        <ul className="space-y-2">
+          {devices.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-slate-200 p-3">
+              <div className="min-w-0">
+                <p className="font-medium">
+                  {describeUserAgent(d.userAgent) || t("devices.unknown")}
+                  {d.current ? <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{t("devices.current")}</span> : null}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {d.ip ? `${d.ip} · ` : ""}
+                  {formatDateTime(d.createdAt, lang)}
+                </p>
+              </div>
+              {d.current ? null : (
+                <ActionButton action={revokeDeviceAction.bind(null, d.id)} label={t("devices.logout")} pendingLabel={t("learn.working")} errors={errors} />
+              )}
+            </li>
+          ))}
+        </ul>
+      </Panel>
 
       <Panel title={t("portal.payments.title")}>
         {orders.length === 0 ? (

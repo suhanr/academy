@@ -13,6 +13,7 @@ import {
   deleteVideoAction,
   retryVideoAction,
   saveQuizAction,
+  setLessonPreviewAction,
   updateLessonAction,
 } from "@/server/admin/actions";
 import { adminErrors } from "@/server/admin/form-messages";
@@ -65,6 +66,24 @@ export default async function LessonContentPage({ params }: { params: Promise<{ 
             defaultValue={lesson.durationSec ? Math.max(1, Math.round(lesson.durationSec / 60)) : null}
           />
         </AdminForm>
+      </section>
+
+      <section aria-labelledby="preview-heading" className={`${card} max-w-2xl`}>
+        <h2 id="preview-heading" className="text-xl font-semibold">
+          {t("admin.preview.title")}
+        </h2>
+        <p className="text-sm text-slate-700">{t("admin.preview.intro")}</p>
+        <p role="status" className={`rounded-lg p-3 text-sm ${lesson.isFreePreview ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-700"}`}>
+          {lesson.isFreePreview ? t("admin.preview.on") : t("admin.preview.off")}
+        </p>
+        <ActionButton
+          key={String(lesson.isFreePreview)}
+          action={setLessonPreviewAction.bind(null, lessonId, !lesson.isFreePreview)}
+          label={lesson.isFreePreview ? t("admin.preview.turnOff") : t("admin.preview.turnOn")}
+          pendingLabel={t("admin.working")}
+          variant={lesson.isFreePreview ? "default" : "primary"}
+          errors={errors}
+        />
       </section>
 
       <section aria-labelledby="video-heading" className={`${card} max-w-2xl`}>
@@ -147,6 +166,8 @@ export default async function LessonContentPage({ params }: { params: Promise<{ 
           successMessage={t("admin.saved")}
         >
           <AdminField id="passPercent" name="passPercent" label={t("admin.quiz.fieldPass")} kind="number" required maxLength={3} defaultValue={quiz?.passPercent ?? 60} />
+          <AdminField id="timeLimitMin" name="timeLimitMin" label={t("admin.quiz.fieldTime")} hint={t("admin.quiz.hintTime")} kind="number" maxLength={3} defaultValue={quiz?.timeLimitMin ?? null} />
+          <AdminField id="negativePercent" name="negativePercent" label={t("admin.quiz.fieldNegative")} hint={t("admin.quiz.hintNegative")} kind="number" maxLength={3} defaultValue={quiz?.negativePercent ?? 0} />
           <AdminField
             id="questions"
             name="questions"

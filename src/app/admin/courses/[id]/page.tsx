@@ -54,6 +54,9 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
         <Link href={`/admin/courses/${encodeURIComponent(course.id)}/live`} className="inline-block text-sm font-medium text-brand-700 underline">
           {t("admin.live.link")}
         </Link>
+        <Link href={`/admin/courses/${encodeURIComponent(course.id)}/cards`} className="ml-4 inline-block text-sm font-medium text-brand-700 underline">
+          {t("admin.cards.link")}
+        </Link>
         <ActionButton
           // Remount per status so the confirmation state never carries over to the other action.
           key={course.status}

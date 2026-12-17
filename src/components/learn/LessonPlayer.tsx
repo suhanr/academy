@@ -19,8 +19,9 @@ export function LessonPlayer({
   startAt: number;
   /** The viewer's identity, drawn faintly over the picture to discourage screen-recording leaks. */
   watermark: string;
-  savePosition: (positionSec: number) => Promise<LearnResult>;
-  onEnded: () => Promise<LearnResult>;
+  /** Omitted on the public free-preview page, where nothing is saved. */
+  savePosition?: (positionSec: number) => Promise<LearnResult>;
+  onEnded?: () => Promise<LearnResult>;
   labels: Labels;
 }) {
   const wrapper = useRef<HTMLDivElement>(null);
@@ -74,13 +75,13 @@ export function LessonPlayer({
     const el = video.current;
     if (!el) return;
     const save = () => {
-      if (el.currentTime > 0) void savePosition(el.currentTime).catch(() => undefined);
+      if (savePosition && el.currentTime > 0) void savePosition(el.currentTime).catch(() => undefined);
     };
     const timer = setInterval(() => {
       if (!el.paused) save();
     }, 15_000);
     const ended = () => {
-      void onEnded().catch(() => undefined);
+      if (onEnded) void onEnded().catch(() => undefined);
     };
     el.addEventListener("pause", save);
     el.addEventListener("ended", ended);
