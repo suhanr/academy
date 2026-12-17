@@ -57,6 +57,11 @@
   --color-slate-950: #010916;
 
   --color-ink: #010916;
+  --color-steel: #414447;
+  --color-play: #2e5ef0;
+  --color-sky: #6ea6f6;
+  --breakpoint-tb: 50.625rem;
+  --breakpoint-dt: 75rem;
   --color-paper: #eef1f5;
   --color-sheet: #ffffff;
 
@@ -197,6 +202,7 @@ details[open] > summary .plus {
   transform: skewX(-18deg) translateX(520%);
 }
 
+@layer components {
 /* Primary button: solid signal blue, square shoulders, the arrow travels on hover. */
 .btn-gloss {
   display: inline-flex;
@@ -205,7 +211,7 @@ details[open] > summary .plus {
   gap: 0.6rem;
   min-height: 2.875rem;
   padding: 0 1.25rem;
-  border-radius: 0.25rem;
+  border-radius: 0;
   color: #fff;
   font-weight: 500;
   background: var(--color-brand-600);
@@ -240,8 +246,8 @@ details[open] > summary .plus {
   gap: 0.6rem;
   min-height: 2.875rem;
   padding: 0 1.25rem;
-  border-radius: 0.25rem;
-  color: var(--color-brand-700);
+  border-radius: 0;
+  color: var(--color-brand-600);
   font-weight: 500;
   background: #fff;
   border: 1px solid #fff;
@@ -259,7 +265,7 @@ details[open] > summary .plus {
   gap: 0.6rem;
   min-height: 2.875rem;
   padding: 0 1.25rem;
-  border-radius: 0.25rem;
+  border-radius: 0;
   color: #fff;
   font-weight: 500;
   background: var(--color-ink);
@@ -278,7 +284,7 @@ details[open] > summary .plus {
   gap: 0.6rem;
   min-height: 2.875rem;
   padding: 0 1.25rem;
-  border-radius: 0.25rem;
+  border-radius: 0;
   color: #fff;
   font-weight: 500;
   background: rgb(1 9 22 / 0.35);
@@ -290,6 +296,8 @@ details[open] > summary .plus {
 .btn-glass:hover {
   background: rgb(1 9 22 / 0.55);
   border-color: rgb(255 255 255 / 0.4);
+}
+
 }
 
 /* A white block: hairline edge, square-ish corners. */
@@ -597,6 +605,243 @@ a.sheet:hover,
     animation: recede linear both;
     animation-timeline: view();
     animation-range: exit 0% exit 100%;
+  }
+}
+
+
+@layer components {
+/* ---------- School system: public pages ---------- */
+/* Steel and ghost buttons complete the square set: white (primary), steel (secondary), ghost. */
+.btn-steel,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 2.875rem;
+  padding: 0 1.25rem;
+  border-radius: 0;
+  color: #fff;
+  font-weight: 500;
+  transition: background 0.25s;
+}
+.btn-steel {
+  background: var(--color-steel);
+}
+.btn-steel:hover {
+  background: #53565a;
+}
+.btn-ghost {
+  background: rgb(255 255 255 / 0.18);
+}
+.btn-ghost:hover {
+  background: rgb(255 255 255 / 0.28);
+}
+.btn-steel svg,
+.btn-ghost svg {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.btn-steel:hover svg {
+  transform: translateX(3px);
+}
+
+/* Mono label: Martian Mono 12px, 11px on phones. */
+.label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+html:lang(bn) .label {
+  text-transform: none;
+  font-size: 12.5px;
+}
+
+/* Jost display, set tight. Bangla falls to Li Subha, which needs air between lines. */
+.jost {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 0.92;
+  font-synthesis-weight: none;
+}
+html:lang(bn) .jost {
+  letter-spacing: 0;
+  line-height: 1.18;
+}
+.t-h1 { font-size: 40px; }
+.t-h2 { font-size: 40px; }
+.t-row { font-size: 24px; line-height: 1; }
+.t-quote { font-size: 30px; line-height: 0.98; }
+.t-word { font-size: 34px; line-height: 0.98; }
+.t-card { font-size: 40px; line-height: 0.9; }
+.t-count { font-size: 80px; line-height: 0.82; letter-spacing: -0.02em; }
+.t-faq { font-size: 48px; }
+.t-plan { font-size: 52px; line-height: 0.9; }
+@media (max-width: 809px) {
+  .label { font-size: 11px; }
+}
+@media (min-width: 810px) {
+  .t-h1 { font-size: 68px; }
+  .t-h2 { font-size: 64px; }
+  .t-row { font-size: 44px; }
+  .t-quote { font-size: 44px; }
+  .t-word { font-size: 48px; }
+  .t-card { font-size: 56px; }
+  .t-count { font-size: 112px; }
+  .t-faq { font-size: 64px; }
+  .t-plan { font-size: 64px; }
+}
+@media (min-width: 1200px) {
+  .t-h1 { font-size: 88px; }
+  .t-h2 { font-size: 88px; }
+  .t-row { font-size: 60px; }
+  .t-quote { font-size: 64px; }
+  .t-word { font-size: 72px; }
+  .t-card { font-size: 88px; }
+  .t-faq { font-size: 80px; }
+}
+html:lang(bn) .t-row,
+html:lang(bn) .t-quote,
+html:lang(bn) .t-word,
+html:lang(bn) .t-card,
+html:lang(bn) .t-plan {
+  line-height: 1.2;
+}
+html:lang(bn) .t-count {
+  line-height: 0.95;
+}
+
+/* Hero ground: blue at the top, falling into the night navy. */
+.hero-ground {
+  background: linear-gradient(#0d6adc 0%, #0f66d6 45%, #0a3e8a 74%, #010916 100%);
+}
+@keyframes photo-in {
+  from { transform: scale(1.08); }
+  to { transform: none; }
+}
+.photo-in {
+  animation: photo-in 2.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Headline letters arrive one by one out of a blur. */
+@keyframes letter-in {
+  from { opacity: 0; filter: blur(10px); transform: translateY(48px); }
+  to { opacity: 1; filter: none; transform: none; }
+}
+.letter {
+  display: inline-block;
+  animation: letter-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes lift-in {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: none; }
+}
+.lift-in {
+  animation: lift-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.scroll-hint {
+  position: relative;
+  width: 40px;
+  height: 7px;
+  border: 1px solid rgb(255 255 255 / 0.8);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.scroll-hint::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  width: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: #fff;
+  animation: hint 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes hint {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(26px); }
+}
+
+/* The running head of every chapter: index, name, bracketed note on one hairline. */
+.sec-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 0.18);
+}
+.sec-head.on-light {
+  border-top-color: rgb(1 9 22 / 0.18);
+}
+.sec-head.on-blue {
+  border-top-color: rgb(255 255 255 / 0.4);
+}
+
+/* Curriculum rows lift a tilted preview card on hover. */
+.c-row .c-preview {
+  opacity: 0;
+  transform: translateY(-50%) rotate(-3deg) scale(0.94);
+  transition: opacity 0.35s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.c-row:hover .c-preview {
+  opacity: 1;
+  transform: translateY(-50%) rotate(-3deg);
+}
+.c-row .c-title {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.c-row:hover .c-title {
+  transform: translateX(12px);
+}
+
+/* Drag rail: a horizontal track without a visible scrollbar. */
+.rail {
+  overflow-x: auto;
+  scrollbar-width: none;
+  cursor: grab;
+  overscroll-behavior-x: contain;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.rail.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* Faculty portrait: the bio slides up over the photo. */
+.bio-over {
+  transform: translateY(101%);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.portrait:hover .bio-over,
+.portrait:focus-within .bio-over {
+  transform: none;
+}
+
+/* Footer links */
+.f-link {
+  color: #fff;
+  transition: color 0.2s;
+}
+.f-link:hover {
+  color: var(--color-sky);
+}
+
+}
+
+@supports (animation-timeline: view()) {
+  @keyframes rise-up {
+    from { opacity: 0; transform: translateY(80px); }
+    to { opacity: 1; transform: none; }
+  }
+  .rise-up {
+    animation: rise-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 90%;
   }
 }
 
