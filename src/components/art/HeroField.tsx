@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 /**
  * Motion for the whole hero, drawn behind the text: drifting dots, columns of falling 0s and 1s,
  * floating word chips (the words of the headline's idea:
- * prompt, language, logic, response, pattern, data), a slow light sweep and two turning rings.
+ * prompt, language, logic, response, pattern, data), and two turning rings.
  * Plain HTML and CSS only (no script). Everything is faint and mostly in the dark parts, so the
  * text stays the focus. Positions are fixed numbers so server and client render the same markup.
  */
@@ -48,7 +48,6 @@ export function HeroField({ words }: { words: [string, string, string, string, s
       <div className="m-spin-rev absolute -right-[10%] top-[42%] aspect-square w-[min(34rem,70%)] rounded-full border border-white/10" style={css({ "--dur": "32s" })} />
 
       {/* A soft band of light crossing now and then */}
-      <div className="hf-sweep absolute inset-y-0 left-0 w-[16%] bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.07),transparent)]" style={css({ "--dur": "8s" })} />
 
 
       {/* Binary rain */}
