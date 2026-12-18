@@ -1,9 +1,8 @@
 import type { CSSProperties } from "react";
 
 /**
- * Motion for the whole hero, drawn behind the text: drifting dots, columns of falling 0s and 1s,
- * floating word chips (the words of the headline's idea:
- * prompt, language, logic, response, pattern, data), and two turning rings.
+ * Motion for the whole hero, drawn behind the text: drifting dots, columns of falling 0s and 1s and two
+ * turning rings.
  * Plain HTML and CSS only (no script). Everything is faint and mostly in the dark parts, so the
  * text stays the focus. Positions are fixed numbers so server and client render the same markup.
  */
@@ -31,16 +30,7 @@ const COLUMNS = [
   { left: 90, dur: 10.5, delay: -3, mobile: true },
 ];
 
-const CHIPS = [
-  { key: 0, left: 8, top: 17, dx: 14, dur: 5.5, delay: 0, mobile: true },
-  { key: 1, left: 47, top: 9, dx: -12, dur: 6.5, delay: -2, mobile: false },
-  { key: 2, left: 30, top: 58, dx: 16, dur: 6, delay: -4, mobile: true },
-  { key: 3, left: 3, top: 64, dx: 10, dur: 7, delay: -1, mobile: false },
-  { key: 4, left: 40, top: 46, dx: -14, dur: 5, delay: -3, mobile: false },
-  { key: 5, left: 70, top: 76, dx: 12, dur: 6.2, delay: -5, mobile: true },
-] as const;
-
-export function HeroField({ words }: { words: [string, string, string, string, string, string] }) {
+export function HeroField() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       {/* Two slow rings: one behind the text, one at the far side */}
@@ -70,16 +60,6 @@ export function HeroField({ words }: { words: [string, string, string, string, s
         />
       ))}
 
-      {/* Word chips floating around, some right behind the text */}
-      {CHIPS.map((c) => (
-        <span
-          key={c.key}
-          className={`hf-chip absolute rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-[13px] text-white/45 blur-[0.6px] ${c.mobile ? "" : "hidden tb:block"}`}
-          style={css({ left: `${c.left}%`, top: `${c.top}%`, "--dx": `${c.dx}px`, "--dur": `${c.dur}s`, "--delay": `${c.delay}s` })}
-        >
-          {words[c.key]}
-        </span>
-      ))}
     </div>
   );
 }
