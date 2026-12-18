@@ -110,7 +110,7 @@ export default async function HomePage() {
 
           {/* Desktop: a standard 16:9 glass card in the lower right. It is see-through, so the big "AI Academy"
               wordmark shows through it; the card turns solid once the video plays. */}
-          <div className="lift-in order-first w-[62%] tb:w-[44%] dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto" style={{ animationDelay: ".9s" }}>
+          <div className="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto" style={{ animationDelay: ".9s" }}>
             <VideoCard
               embedUrl={videoId ? youTubePlayUrl(videoId) : null}
               fallbackHref={courseHref}
@@ -127,7 +127,7 @@ export default async function HomePage() {
                   ) : (
                     <div className="absolute inset-0 dt:hidden"><HeroMotion mini /></div>
                   )}
-                  <p className="label absolute bottom-4 left-4 right-4 hidden justify-between tb:flex text-white/85 dt:bottom-auto dt:top-4">
+                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85 dt:bottom-auto dt:top-4">
                     <span className="whitespace-nowrap">{t("home.hero.watch")}</span>
                     <span className="truncate pl-3">{course ? course.title : t("brand.name")}</span>
                   </p>
@@ -147,7 +147,7 @@ export default async function HomePage() {
           </div>
 
           {/* Phones and tablets: the same picture, in the flow, since the text covers the background. */}
-          <div className="lift-in relative mt-2 dt:hidden" style={{ animationDelay: "1s" }}>
+          <div className="lift-in relative order-first mx-auto -mb-2 w-[68%] tb:w-[52%] dt:hidden" style={{ animationDelay: ".1s" }}>
             <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
           </div>
         </div>
