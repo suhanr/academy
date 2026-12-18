@@ -14,6 +14,8 @@ import { DragRail } from "@/components/home/DragRail";
 import { FitText } from "@/components/home/FitText";
 import { VideoCard } from "@/components/home/VideoCard";
 import { VoiceTabs } from "@/components/home/VoiceTabs";
+import { ConsoleLog } from "@/components/fx/ConsoleLog";
+import { Decode } from "@/components/fx/Decode";
 import { RevealWords } from "@/components/home/Section";
 import { Icon } from "@/components/ui/Icon";
 import { formatBdt, formatNumber, formatTotalDuration } from "@/lib/format";
@@ -74,7 +76,7 @@ export default async function HomePage() {
   return (
     <main className="bg-ink text-white">
       {/* ---------- Hero ---------- */}
-      <section className="hero-ground relative flex flex-col overflow-hidden pb-5 pt-[78px] dt:min-h-[max(100svh,860px)] dt:pb-0 dt:pt-0">
+      <section id="top" className="hero-ground relative flex flex-col overflow-hidden pb-5 pt-[78px] dt:min-h-[max(100svh,860px)] dt:pb-0 dt:pt-0">
         {/* The motion picture fills the whole hero on phones and tablets; on a desktop it is the right-hand panel. */}
         <div className="absolute inset-0 overflow-hidden dt:inset-auto dt:right-0 dt:top-0 dt:h-[92%] dt:w-[72%]">
           <div className="photo-in absolute inset-0">
@@ -159,16 +161,25 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- 01 Manifesto ---------- */}
-      <section aria-label={t("home.sec.belief")} className="px-page pb-[220px] pt-[200px]">
+      <section id="belief" aria-label={t("home.sec.belief")} className="px-page pb-[220px] pt-[200px]">
         <Head index="01" title={t("home.sec.belief")} note={t("home.sec.beliefMeta")} />
-        <RevealWords text={t("home.belief")} className="jost t-word mt-24 max-w-[86rem] [--dim:rgb(255_255_255/0.16)]" />
+        <div className="xframe mt-24 max-w-[90rem] px-5 py-10 tb:px-10 tb:py-14">
+          <i aria-hidden="true" className="xh" />
+          <i aria-hidden="true" className="xh" />
+          <i aria-hidden="true" className="xh" />
+          <i aria-hidden="true" className="xh" />
+          <RevealWords text={t("home.belief")} className="jost t-word max-w-[86rem] [--dim:rgb(255_255_255/0.16)]" />
+          <div data-reveal className="mt-12 max-w-[26rem]">
+            <ConsoleLog title="Console.log" lines={["> common_sense.build();", "> ai.tools.learn();", "> ai.thinking.read();", "ready = true;"]} />
+          </div>
+        </div>
       </section>
 
       {course ? (
         <>
           {/* ---------- 02 Curriculum ---------- */}
           {modules.length > 0 ? (
-            <section aria-labelledby="curriculum-title" className="px-page pb-[200px]">
+            <section id="curriculum" aria-labelledby="curriculum-title" className="px-page pb-[200px]">
               <Head index="02" title={t("home.sec.curriculum")} note={`${n(modules.length)} ${t("home.numbers.modules")}`} />
               <TitleRow id="curriculum-title" title={t("home.curriculum.title")} lead={t("home.curriculum.lead")} />
               <ol className="mt-[72px] border-b border-white/16">
@@ -401,7 +412,7 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- Apply ---------- */}
-      <section aria-labelledby="apply-title" className="bg-brand-600 px-page py-[140px]">
+      <section id="apply" aria-labelledby="apply-title" className="bg-brand-600 px-page py-[140px]">
         <Head index={course ? "10" : "03"} title={t("nav.register")} tone="blue" />
         <div className="mt-16 flex flex-col gap-16 dt:flex-row dt:gap-5">
           <div className="dt:flex-1">
@@ -430,19 +441,19 @@ function Head({ index, title, note, tone = "dark" }: { index: string; title: str
   const cls = tone === "light" ? "on-light text-slate-950" : tone === "blue" ? "on-blue text-white" : "text-white";
   const dim = tone === "light" ? "text-[#3f4654]" : "opacity-70";
   return (
-    <div className={`sec-head label ${cls}`}>
+    <div data-reveal="head" className={`sec-head label ${cls}`}>
       <span className="flex gap-4">
-        <span>\{index}</span>
-        <span className={dim}>{title}</span>
+        <Decode text={`\\${index}`} />
+        <Decode text={title} className={dim} />
       </span>
-      {note ? <span className={`${dim} hidden text-right tb:inline`}>[ {note} ]</span> : null}
+      {note ? <Decode text={`[ ${note} ]`} className={`${dim} hidden text-right tb:inline`} /> : null}
     </div>
   );
 }
 
 function TitleRow({ id, title, lead, tone = "dark" }: { id: string; title: string; lead: string; tone?: "dark" | "light" }) {
   return (
-    <div className="flex flex-col gap-6 pt-16 dt:flex-row dt:items-end dt:justify-between">
+    <div data-reveal className="flex flex-col gap-6 pt-16 dt:flex-row dt:items-end dt:justify-between">
       <h2 id={id} className={`jost t-h2 max-w-5xl ${tone === "light" ? "text-slate-950" : "text-white"}`}>
         {title}
       </h2>

@@ -1110,3 +1110,55 @@ html:lang(bn) .t-count {
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(0, 64px, 0); }
 }
+
+/* ---------- Site-wide motion language: dock, chapter tabs, decode, console, reveals ---------- */
+/* Floating glass bar at the bottom of the screen. */
+.dock { transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease; pointer-events: none; }
+.dock-out { transform: translateY(160%); opacity: 0; }
+.dock-bar { pointer-events: auto; background: rgb(1 9 22 / 0.8); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: inset 0 0 0 1px rgb(156 200 255 / 0.28), 0 18px 40px rgb(1 9 22 / 0.45); }
+.dock-link { position: relative; display: inline-flex; height: 40px; align-items: center; border-radius: 10px; padding: 0 14px; font-size: 14.5px; color: rgb(255 255 255 / 0.72); transition: color 0.2s, background-color 0.2s; }
+.dock-link:hover { color: #fff; background: rgb(255 255 255 / 0.08); }
+.dock-link.is-active { color: #fff; }
+.dock-link::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 5px; height: 2px; border-radius: 2px; background: var(--color-sky); transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.dock-link.is-active::after { transform: scaleX(1); }
+.dock-cta { display: inline-flex; height: 40px; align-items: center; gap: 10px; border-radius: 10px; background: #fff; padding: 0 16px 0 6px; font-size: 14.5px; font-weight: 500; color: var(--color-brand-600); transition: background-color 0.2s, transform 0.2s; }
+.dock-cta:hover { background: var(--color-sky); color: var(--color-ink); }
+.dock-plus { position: relative; display: block; height: 28px; width: 28px; border-radius: 8px; background: var(--color-brand-600); transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.dock-plus::before, .dock-plus::after { content: ""; position: absolute; left: 50%; top: 50%; background: #fff; transform: translate(-50%, -50%); }
+.dock-plus::before { width: 12px; height: 2px; }
+.dock-plus::after { width: 2px; height: 12px; }
+.dock-cta:hover .dock-plus { transform: rotate(90deg); }
+
+/* Chapter tabs across the top of the home page, like a code editor's file tabs. */
+.toptabs { background: rgb(1 9 22 / 0.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid rgb(156 200 255 / 0.18); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.02em; }
+.toptab { position: relative; display: flex; align-items: center; padding: 0 16px; color: rgb(255 255 255 / 0.42); border-right: 1px solid rgb(156 200 255 / 0.1); transition: color 0.2s, background-color 0.2s; }
+.toptab:hover { color: rgb(255 255 255 / 0.85); }
+.toptab.is-active { color: #fff; background: rgb(255 255 255 / 0.06); }
+.toptab::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--color-sky); transform: scaleX(0); transform-origin: left; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.toptab.is-active::after { transform: scaleX(1); }
+
+/* A frame with a "+" crosshair in each corner and a hairline border. */
+.xframe { position: relative; border: 1px solid rgb(156 200 255 / 0.16); }
+.xframe > .xh { position: absolute; width: 15px; height: 15px; color: var(--color-sky); background: linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat, linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat; }
+.xframe > .xh:nth-of-type(1) { left: -8px; top: -8px; }
+.xframe > .xh:nth-of-type(2) { right: -8px; top: -8px; }
+.xframe > .xh:nth-of-type(3) { left: -8px; bottom: -8px; }
+.xframe > .xh:nth-of-type(4) { right: -8px; bottom: -8px; }
+
+/* A console window: a tab, line numbers, mono text, a blinking caret. */
+.console-log { overflow: hidden; border: 1px solid rgb(156 200 255 / 0.2); border-radius: 10px; background: rgb(1 9 22 / 0.7); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.console-tab { display: inline-block; border-right: 1px solid rgb(156 200 255 / 0.2); border-bottom: 1px solid rgb(156 200 255 / 0.2); padding: 6px 14px; font-size: 11px; color: #fff; background: rgb(255 255 255 / 0.05); }
+.console-body { margin: 0; padding: 12px 16px 14px 0; font-size: 12.5px; line-height: 1.75; color: rgb(214 232 255 / 0.9); white-space: pre-wrap; }
+.console-no { display: inline-block; width: 38px; margin-right: 14px; text-align: right; color: rgb(255 255 255 / 0.28); }
+.console-caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: -2px; background: var(--color-sky); animation: caret 1s steps(2, start) infinite; }
+@keyframes caret { to { visibility: hidden; } }
+
+/* Reveal on scroll: only hidden while scripting is on, and never with reduced motion. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-reveal]:not(.is-in) { opacity: 0; transform: translateY(18px); }
+  [data-reveal] { transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-reveal="head"] { position: relative; overflow-x: clip; }
+  [data-reveal="head"]::after { content: ""; position: absolute; left: 0; top: -1px; height: 1px; width: 100%; background: linear-gradient(90deg, transparent, var(--color-sky), #fff, transparent); transform: translateX(-110%); opacity: 0; }
+  [data-reveal="head"].is-in::after { animation: head-scan 1.4s 0.1s cubic-bezier(0.4, 0, 0.2, 1) both; }
+}
+@keyframes head-scan { 0% { transform: translateX(-110%); opacity: 1; } 100% { transform: translateX(110%); opacity: 0; } }
