@@ -29,7 +29,7 @@ export function HeaderShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   return (
-    <header ref={ref} className={`no-print z-40 text-white has-[details[open]]:bg-ink ${overlay ? `fixed inset-x-0 top-0 transition-colors duration-200 ${scrolled ? "bg-ink" : ""}` : "sticky top-0 bg-ink"}`}>
+    <header ref={ref} className={`no-print z-40 text-white has-[details[open]]:bg-ink ${overlay ? `fixed inset-x-0 top-0 transition-colors dt:top-[26px] dt:[--hdr:104px] duration-200 ${scrolled ? "bg-ink" : ""}` : "sticky top-0 bg-ink"}`}>
       {children}
     </header>
   );

@@ -48,7 +48,7 @@ export async function SiteHeader() {
             <span className="group-open:hidden">{t("nav.menu")}</span>
             <Icon name="close" className="hidden h-5 w-5 group-open:block" />
           </summary>
-          <div className="fixed inset-x-0 top-[78px] z-50 max-h-[calc(100dvh-78px)] overflow-y-auto bg-ink px-page pb-8 pt-4">
+          <div className="fixed inset-x-0 top-[var(--hdr,78px)] z-50 max-h-[calc(100dvh-var(--hdr,78px))] overflow-y-auto bg-ink px-page pb-8 pt-4">
             <nav aria-label="Main" className="border-b border-white/15">
               {nav.map((n, i) => (
                 <Link key={n.href} href={n.href} className="group/link flex min-h-16 items-center justify-between gap-6 border-t border-white/15 py-3">
