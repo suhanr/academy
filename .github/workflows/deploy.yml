@@ -1,10 +1,10 @@
 name: Deploy
 
-# Push to main -> the images build and the server deploys. Nothing waits for the tests: the
-# tests (ci.yml) and the infrastructure/security checks (checks.yml) start at the same time and
-# only report; a red result there does NOT stop a deploy. The safety net is on the server:
-# remote-deploy.sh health-checks the new version and rolls back to the previous one if it is
-# unhealthy. Database migrations are never reverted, so a bad migration needs a fix-forward.
+# Push to main -> build the images -> deploy on the server. Nothing else runs on a push to main:
+# no tests, no infrastructure checks, so a change is live as fast as the image builds. Tests and
+# checks still run on pull requests and by hand (ci.yml, checks.yml). The safety net is on the
+# server: remote-deploy.sh health-checks the new version and rolls back to the previous one if it
+# is unhealthy. Database migrations are never reverted, so a bad migration needs a fix-forward.
 # The server side is deploy/remote-deploy.sh, reached through the forced command of the deploy key
 # (deploy/entry.sh): this workflow can only send `sync` and `deploy <image-ref>`, never a shell.
 on:
@@ -16,21 +16,10 @@ permissions:
   contents: read
 
 jobs:
-  # Report-only: these never block the deploy.
-  ci:
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
-
-  checks:
-    uses: ./.github/workflows/checks.yml
-    permissions:
-      contents: read
-
   # Pushing an image to the registry changes nothing on the server. Only the `deploy` job below
   # touches it. The two images build side by side.
   build:
-    # A manual run on another branch still runs CI, but never builds or deploys.
+    # A manual run on another branch never builds or deploys.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45

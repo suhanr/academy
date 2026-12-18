@@ -763,6 +763,9 @@ html:lang(bn) .t-count {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: none; }
 }
+.em-line {
+  border-bottom: 0.06em solid #9cc8ff;
+}
 .lift-in {
   animation: lift-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -1053,4 +1056,41 @@ html:lang(bn) .t-count {
     animation-iteration-count: 1 !important;
     animation-timeline: auto !important;
   }
+}
+
+/* ---------- Hero picture: the common-sense tower (CommonSenseStack) ----------
+   One 16 s loop. Each "lit" group fades in at its own moment (base, then the thinking layer, then
+   the tools), holds, and fades out just before the loop restarts. The resting style is the lit
+   one, so with reduced motion (the global rule above) the tower is shown finished. */
+@keyframes hs-a { 0%, 6% { opacity: 0; } 16%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes hs-ab { 0%, 24% { opacity: 0; } 32%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes hs-b { 0%, 32% { opacity: 0; } 42%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes hs-bc { 0%, 48% { opacity: 0; } 56%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes hs-c { 0%, 58% { opacity: 0; } 68%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
+.hs-a { animation: hs-a 16s ease-in-out infinite; }
+.hs-ab { animation: hs-ab 16s ease-in-out infinite; }
+.hs-b { animation: hs-b 16s ease-in-out infinite; }
+.hs-bc { animation: hs-bc 16s ease-in-out infinite; }
+.hs-c { animation: hs-c 16s ease-in-out infinite; }
+@keyframes hs-climb {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(var(--rise, -80px)); opacity: 0; }
+}
+.hs-climb {
+  opacity: 0;
+  animation: hs-climb 2.6s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes hs-ripple {
+  0% { transform: scale(0.55); opacity: 0.55; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+.hs-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: hs-ripple 4s ease-out infinite;
+  animation-delay: var(--delay, 0s);
 }

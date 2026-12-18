@@ -2,9 +2,8 @@ name: CI
 
 on:
   # Tests only (unit + browser). The slower infrastructure and security checks are in checks.yml.
-  # No `push` trigger: a push to main runs this workflow once, as the `ci` job of deploy.yml
-  # (workflow_call), which gates the build and deploy. A separate push run would test the same
-  # commit twice. Branches with an open PR are covered by the pull_request run.
+  # No `push` trigger: a push to main only builds and deploys (deploy.yml). Tests run on pull
+  # requests and by hand.
   pull_request:
   # Manual run on any ref (e.g. the dev branch).
   workflow_dispatch:

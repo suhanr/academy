@@ -6,10 +6,30 @@ import { useState, type ReactNode } from "react";
  * The hero's video card: a poster with a round play button. The YouTube player only loads after
  * a click, so the page stays light and nothing plays by itself.
  */
-export function VideoCard({ embedUrl, fallbackHref, title, playLabel, poster, className = "" }: { embedUrl: string | null; fallbackHref: string; title: string; playLabel: string; poster: ReactNode; className?: string }) {
+export function VideoCard({
+  embedUrl,
+  fallbackHref,
+  title,
+  playLabel,
+  poster,
+  className = "",
+  idleClassName = "",
+  playingClassName = "",
+}: {
+  embedUrl: string | null;
+  fallbackHref: string;
+  title: string;
+  playLabel: string;
+  poster: ReactNode;
+  className?: string;
+  /** Extra classes while the poster shows, and once the video plays (e.g. a see-through card that grows on play). */
+  idleClassName?: string;
+  playingClassName?: string;
+}) {
   const [playing, setPlaying] = useState(false);
+  const active = playing && !!embedUrl;
   return (
-    <div className={`relative overflow-hidden rounded-[20px] bg-ink ${className}`}>
+    <div className={`relative overflow-hidden rounded-[20px] bg-ink ${className} ${active ? playingClassName : idleClassName}`}>
       {playing && embedUrl ? (
         <iframe
           src={embedUrl}
