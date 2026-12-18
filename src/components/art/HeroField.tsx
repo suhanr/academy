@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 
 /**
- * Motion for the whole hero, drawn behind the text: drifting dots, light streaks crossing the
- * screen, columns of falling 0s and 1s, floating word chips (the words of the headline's idea:
+ * Motion for the whole hero, drawn behind the text: drifting dots, columns of falling 0s and 1s,
+ * floating word chips (the words of the headline's idea:
  * prompt, language, logic, response, pattern, data), a slow light sweep and two turning rings.
  * Plain HTML and CSS only (no script). Everything is faint and mostly in the dark parts, so the
  * text stays the focus. Positions are fixed numbers so server and client render the same markup.
@@ -19,15 +19,6 @@ const DOTS = Array.from({ length: 34 }, (_, i) => ({
   delay: -((i * 1.3) % 7),
 }));
 
-const STREAKS = [
-  { top: 14, dur: 4.2, delay: 0 },
-  { top: 27, dur: 5.6, delay: -2.1 },
-  { top: 41, dur: 3.8, delay: -1 },
-  { top: 56, dur: 6.2, delay: -3.4 },
-  { top: 68, dur: 4.6, delay: -0.6 },
-  { top: 80, dur: 5.2, delay: -2.8 },
-  { top: 91, dur: 4, delay: -1.7 },
-];
 
 const BITS = "0 1 1 0 1 0 0 1 1 0 1 0 1 1 0 0 1 0 1 1 0 1 0 0 1 0 1 1 0 1";
 const COLUMNS = [
@@ -59,10 +50,6 @@ export function HeroField({ words }: { words: [string, string, string, string, s
       {/* A soft band of light crossing now and then */}
       <div className="hf-sweep absolute inset-y-0 left-0 w-[16%] bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.07),transparent)]" style={css({ "--dur": "8s" })} />
 
-      {/* Light streaks crossing the hero */}
-      {STREAKS.map((s) => (
-        <span key={s.top} className="hf-streak absolute -left-[22%] h-px w-[22%] bg-[linear-gradient(90deg,transparent,rgb(188_216_255/0.85),transparent)]" style={css({ top: `${s.top}%`, "--dur": `${s.dur}s`, "--delay": `${s.delay}s` })} />
-      ))}
 
       {/* Binary rain */}
       {COLUMNS.map((c) => (
