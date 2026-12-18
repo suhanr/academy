@@ -1073,7 +1073,7 @@ html:lang(bn) .t-count {
 }
 
 /* ---------- Hero field: motion over the whole hero, behind the text (HeroField) ----------
-   Dots drift, binary falls, word chips float, two rings turn. All faint, so the
+   Dots drift, binary falls, two rings turn. All faint, so the
    text stays the focus. Resting styles are the visible ones, so reduced motion shows a still field. */
 @keyframes hf-drift {
   0%, 100% { transform: translate3d(0, 0, 0); }
@@ -1085,11 +1085,6 @@ html:lang(bn) .t-count {
   to { transform: translateY(105vh); }
 }
 .hf-fall { animation: hf-fall var(--dur, 9s) linear infinite; animation-delay: var(--delay, 0s); }
-@keyframes hf-chip {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(var(--dx, 10px), -16px, 0); }
-}
-.hf-chip { animation: hf-chip var(--dur, 6s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
 
 /* ---------- Hero backdrop: light pools, a beam and a grid floor (HeroBackdrop). Blue, white and black only. ---------- */
 .hb-floor {

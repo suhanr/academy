@@ -95,7 +95,7 @@ export default async function HomePage() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden w-[68%] bg-[linear-gradient(90deg,rgb(1_9_22/0.82)_0%,rgb(1_9_22/0.64)_45%,transparent_100%)] dt:block" />
 
         {/* Motion over the whole hero, behind the text. */}
-        <HeroField words={[t("home.field.prompt"), t("home.scene.tag1"), t("home.scene.tag2"), t("home.scene.tag3"), t("home.field.pattern"), t("home.field.data")]} />
+        <HeroField />
 
         {/* Desktop: the three-step picture, fitted to the box right of the text and above the video card. Kept light so the text stays the focus. */}
         <div aria-hidden="true" className="pointer-events-none absolute left-[58%] right-page top-[12%] hidden h-[44%] opacity-75 dt:block">
