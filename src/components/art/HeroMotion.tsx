@@ -44,9 +44,9 @@ export function HeroMotion({ prompt, promptLabel, mini = false, calm = false, ch
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-[linear-gradient(160deg,#0f66d6_0%,#0a3e8a_55%,#06204a_100%)]">
       {/* Drifting light */}
-      <div className="m-aurora absolute -right-[10%] -top-[20%] h-[80%] w-[70%] rounded-full bg-[radial-gradient(closest-side,rgba(110,166,246,.55),transparent)]" style={{ "--dur": `${26 * f}s` } as React.CSSProperties} />
-      <div className="m-aurora absolute bottom-[-25%] left-[20%] h-[75%] w-[65%] rounded-full bg-[radial-gradient(closest-side,rgba(46,94,240,.55),transparent)]" style={{ "--dur": `${32 * f}s`, animationDelay: "-9s" } as React.CSSProperties} />
-      <div className="m-aurora absolute right-[15%] top-[30%] h-[45%] w-[40%] rounded-full bg-[radial-gradient(closest-side,rgba(227,236,251,.22),transparent)]" style={{ "--dur": `${24 * f}s`, animationDelay: "-15s" } as React.CSSProperties} />
+      <div className={`${calm ? "" : "m-aurora"} absolute -right-[10%] -top-[20%] h-[80%] w-[70%] rounded-full bg-[radial-gradient(closest-side,rgba(110,166,246,.55),transparent)]` } style={{ "--dur": `${26 * f}s` } as React.CSSProperties} />
+      <div className={`${calm ? "" : "m-aurora"} absolute bottom-[-25%] left-[20%] h-[75%] w-[65%] rounded-full bg-[radial-gradient(closest-side,rgba(46,94,240,.55),transparent)]` } style={{ "--dur": `${32 * f}s`, animationDelay: "-9s" } as React.CSSProperties} />
+      <div className={`${calm ? "" : "m-aurora"} absolute right-[15%] top-[30%] h-[45%] w-[40%] rounded-full bg-[radial-gradient(closest-side,rgba(227,236,251,.22),transparent)]` } style={{ "--dur": `${24 * f}s`, animationDelay: "-15s" } as React.CSSProperties} />
 
       <svg viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" fill="none">
         <defs>

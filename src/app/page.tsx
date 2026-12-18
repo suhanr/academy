@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CommonSenseStack, type StackLabels } from "@/components/art/CommonSenseStack";
 import { HeroBackdrop } from "@/components/art/HeroBackdrop";
+import { HeroVortex } from "@/components/art/HeroVortex";
 import { HeroField } from "@/components/art/HeroField";
 import { HeroMotion } from "@/components/art/HeroMotion";
 import { ProfessionArt } from "@/components/art/ProfessionArt";
@@ -88,6 +89,8 @@ export default async function HomePage() {
 
         {/* Slow animated backdrop in the site's blue, white and black: drifting light, a beam, a moving grid floor. */}
         <HeroBackdrop />
+        {/* A faint twisting vortex of strands, dots and comets, in blue and white. */}
+        <HeroVortex />
 
         {/* Motion over the whole hero, behind the text. */}
         <HeroField words={[t("home.field.prompt"), t("home.scene.tag1"), t("home.scene.tag2"), t("home.scene.tag3"), t("home.field.pattern"), t("home.field.data")]} />
