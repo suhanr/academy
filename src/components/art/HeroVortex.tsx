@@ -19,16 +19,20 @@ const TILT = 0.24; // radians the funnel leans towards the viewer
 const CT = Math.cos(TILT);
 const ST = Math.sin(TILT);
 const BANDS = 5; // depth bands: far to near
-const WAIST_AT = 0.79; // where the narrow waist sits along the funnel (0 top, 1 bottom)
 const TOP_R = 410;
 const WAIST_R = 80;
-const BOTTOM_R = 145;
+// Desktop: waist low in the frame, a fairly wide base. Phone: a slimmer waist and a tighter base.
+const SHAPE = {
+  wide: { waistAt: 0.79, bottomR: 145 },
+  narrow: { waistAt: 0.7, bottomR: 105 },
+};
+type Shape = (typeof SHAPE)["wide"];
 const TWIST = 0.4 * Math.PI;
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 /** Funnel radius at height t (0 top, 1 bottom). */
-const radiusAt = (t: number) =>
-  t < WAIST_AT ? TOP_R + (WAIST_R - TOP_R) * smooth(t / WAIST_AT) : WAIST_R + (BOTTOM_R - WAIST_R) * smooth((t - WAIST_AT) / (1 - WAIST_AT));
+const radiusAt = (t: number, sh: Shape) =>
+  t < sh.waistAt ? TOP_R + (WAIST_R - TOP_R) * smooth(t / sh.waistAt) : WAIST_R + (sh.bottomR - WAIST_R) * smooth((t - sh.waistAt) / (1 - sh.waistAt));
 
 type Comet = { strand: number; t: number; speed: number; len: number };
 type Dot = { strand: number; t: number; speed: number; r: number; a: number };
@@ -55,6 +59,7 @@ export function HeroVortex() {
     let h = 0;
     let dpr = 1;
     let unit = 1;
+    let shape: Shape = SHAPE.wide;
     let strands = 80;
     let comets: Comet[] = [];
     let dots: Dot[] = [];
@@ -71,7 +76,8 @@ export function HeroVortex() {
     let pushTo = 0;
 
     const build = () => {
-      strands = w < 700 ? 56 : 90;
+      shape = w < 700 ? SHAPE.narrow : SHAPE.wide;
+      strands = w < 700 ? 72 : 90;
       phases = Array.from({ length: strands }, (_, i) => (i / strands) * TAU);
       wobble = Array.from({ length: strands }, (_, i) => i * 1.7);
       const n = Math.round(strands * (w < 700 ? 1.4 : 1.7));
@@ -98,23 +104,23 @@ export function HeroVortex() {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       // Radius units to pixels: the waist is about 90px across the half-width on a 1280x580 frame.
-      unit = w < 900 ? Math.min(h / 560, w * 0.0036) : Math.max(h / 560, w / 1250);
+      unit = w < 900 ? Math.min(h / 560, w * 0.0023) : Math.max(h / 560, w / 1250);
       build();
       draw();
     };
 
     // Project a point of the funnel (strand phase, height t) to the screen.
     const cx = () => w * 0.5;
-    const waistY = () => h * WAIST_AT;
+    const waistY = () => h * shape.waistAt;
     const funnelH = () => h * 1.12;
     const reach = () => 170 * Math.min(1.4, unit);
     const power = () => 80 * Math.min(1.4, unit);
     const place = (i: number, t: number, out: number[]) => {
-      const r = radiusAt(t) * unit;
+      const r = radiusAt(t, shape) * unit;
       const a = phases[i] + TWIST * t + Math.sin(t * 6 + wobble[i]) * 0.06 + rot;
       const px = Math.cos(a) * r;
       const pz = Math.sin(a) * r;
-      const py = (t - WAIST_AT) * funnelH();
+      const py = (t - shape.waistAt) * funnelH();
       const y2 = py * CT - pz * ST;
       const z2 = py * ST + pz * CT;
       const f = 1500 * unit;
@@ -144,7 +150,7 @@ export function HeroVortex() {
     const draw = () => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const faint = w < 700 ? 0.8 : 1;
+      const faint = w < 700 ? 0.75 : 1;
 
       // Strands, batched by depth band so far ones are dimmer.
       const paths: Path2D[] = Array.from({ length: BANDS }, () => new Path2D());
