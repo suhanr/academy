@@ -464,12 +464,13 @@ function Letters({ text, lang, className }: { text: string; lang: Lang; classNam
   return (
     <h1 className={className} aria-label={plain(text)}>
       {toLines(text).map((words, li) => (
-        <span key={li} aria-hidden="true" className={`block ${lang === "bn" ? (li === 0 ? "whitespace-nowrap" : "text-balance") : ""}`}>
+        <span key={li} aria-hidden="true" className={`block ${lang === "bn" ? "whitespace-nowrap" : ""}`}>
           {words.map(({ w, em }, k) => {
             const n = wi++;
             const joined = em && words[k + 1]?.em; // keep the underline unbroken between two stressed words
             return (
               <span key={k}>
+                {lang === "bn" && li > 0 && k === words.length - 2 ? <br className="tb:hidden" /> : null}
                 <span className={`inline-block whitespace-nowrap ${em ? "em-line font-bold" : ""}`}>
                   {lang === "bn" ? (
                     <span className="letter" style={{ animationDelay: `${0.1 + n * 0.09}s` }}>
