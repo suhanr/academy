@@ -74,11 +74,7 @@ export default async function HomePage() {
         {/* The motion picture fills the whole hero on phones and tablets; on a desktop it is the right-hand panel. */}
         <div className="absolute inset-0 overflow-hidden dt:inset-auto dt:right-0 dt:top-0 dt:h-[92%] dt:w-[72%]">
           <div className="photo-in absolute inset-0">
-            <HeroMotion calm>
-              <div className="absolute inset-0 hidden dt:block">
-                <CommonSenseStack labels={stack} variant="wide" idPrefix="hsw" />
-              </div>
-            </HeroMotion>
+            <HeroMotion calm />
           </div>
         </div>
         {/* Phones and tablets: a night shade over the picture keeps the white text readable. */}
@@ -86,6 +82,11 @@ export default async function HomePage() {
         {/* Shades: blue from the left, night from the bottom. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_30%,#0e67d800_46%)] dt:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_80%,#01091699_92%,#010916_100%)] dt:block" />
+
+        {/* Desktop: the three-step picture, fitted to the box right of the text and above the video card. Kept light so the text stays the focus. */}
+        <div aria-hidden="true" className="pointer-events-none absolute left-[58%] right-page top-[13%] hidden h-[52%] opacity-75 dt:block">
+          <CommonSenseStack labels={stack} variant="wide" idPrefix="hsw" />
+        </div>
 
         <div className="relative mt-12 flex flex-col gap-6 px-page tb:mt-20 dt:static dt:mb-16 dt:ml-[var(--gutter)] dt:mt-0 dt:w-[min(52rem,62%)] dt:gap-7 dt:px-0 dt:pt-[max(215px,23svh)]">
           <Letters text={t("home.hero.h1")} lang={lang} className="jost relative text-[34px] font-medium leading-[1.14] text-white tb:text-[52px] dt:text-[43px] min-[1320px]:text-[50px] min-[1600px]:text-[60px]" />

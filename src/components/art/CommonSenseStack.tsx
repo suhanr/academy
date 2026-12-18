@@ -162,7 +162,7 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
 export function CommonSenseStack({ labels, variant, idPrefix }: { labels: StackLabels; variant: "wide" | "inline"; idPrefix: string }) {
   if (variant === "wide") {
     return (
-      <svg aria-hidden="true" viewBox="-190 -50 1250 1000" preserveAspectRatio="xMaxYMid meet" className="absolute inset-0 h-full w-full" fill="none">
+      <svg aria-hidden="true" viewBox="372 72 556 580" preserveAspectRatio="xMidYMid meet" className="h-full w-full" fill="none">
         <Drawing labels={labels} p={idPrefix} />
       </svg>
     );
