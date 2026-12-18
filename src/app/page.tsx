@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CommonSenseStack, type StackLabels } from "@/components/art/CommonSenseStack";
@@ -97,7 +98,7 @@ export default async function HomePage() {
         </div>
 
         <div className="relative mt-12 flex flex-col gap-6 px-page tb:mt-20 dt:static dt:mb-16 dt:ml-[var(--gutter)] dt:mt-0 dt:w-[min(52rem,62%)] dt:gap-7 dt:px-0 dt:pt-[max(170px,18svh)]">
-          <Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[52px] dt:text-[43px] min-[1320px]:text-[50px] min-[1600px]:text-[60px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/10.6),52px)]" : "text-[34px]"}`} />
+          <Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] dt:text-[64px] min-[1320px]:text-[72px] min-[1600px]:text-[84px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />
           <p className="lift-in relative max-w-[44rem] text-base leading-[1.75] text-white/85 tb:text-[17px] dt:max-w-[38rem]" style={{ animationDelay: ".5s" }}>
             <Rich text={t("home.hero.lead")} />
           </p>
@@ -450,13 +451,17 @@ function TitleRow({ id, title, lead, tone = "dark" }: { id: string; title: strin
  * splitting it into code points would pull its conjuncts and vowel signs apart.
  */
 // Copy with light markup: "\n" starts a new line, {braces} mark the words to stress.
-type Word = { w: string; em: boolean };
+type Word = { w: string; em: boolean; tail?: string };
 function toLines(text: string): Word[][] {
   return text.split("\n").map((line) => {
     const words: Word[] = [];
     line.split(/(\{[^}]*\})/).forEach((part) => {
       const em = part.startsWith("{") && part.endsWith("}");
-      (em ? part.slice(1, -1) : part).split(/\s+/).filter(Boolean).forEach((w) => words.push({ w, em }));
+      const text = em ? part.slice(1, -1) : part;
+      // Punctuation right after a stressed word ("{…},") stays glued to it: no space, no line break.
+      const m = !em && words.length > 0 ? /^([,.;:!?।]+)/.exec(text) : null;
+      if (m) words[words.length - 1].tail = m[1];
+      (m ? text.slice(m[1].length) : text).split(/\s+/).filter(Boolean).forEach((w) => words.push({ w, em }));
     });
     return words;
   });
@@ -470,12 +475,12 @@ function Letters({ text, lang, className }: { text: string; lang: Lang; classNam
     <h1 className={className} aria-label={plain(text)}>
       {toLines(text).map((words, li) => (
         <span key={li} aria-hidden="true" className={`block ${lang === "bn" ? "whitespace-nowrap" : ""}`}>
-          {words.map(({ w, em }, k) => {
+          {words.map(({ w, em, tail }, k) => {
             const n = wi++;
             const joined = em && words[k + 1]?.em; // keep the underline unbroken between two stressed words
             return (
-              <span key={k}>
-                {lang === "bn" && k === words.length - 2 ? <br className="tb:hidden" /> : null}
+              <Fragment key={k}>
+                <span className="whitespace-nowrap">
                 <span className={`inline-block whitespace-nowrap ${em ? "em-line font-bold" : ""}`}>
                   {lang === "bn" ? (
                     <span className="letter" style={{ animationDelay: `${0.1 + n * 0.09}s` }}>
@@ -493,8 +498,10 @@ function Letters({ text, lang, className }: { text: string; lang: Lang; classNam
                     </>
                   )}
                 </span>
+                {tail ? <span className="letter">{tail}</span> : null}
+                </span>
                 {k < words.length - 1 && !joined ? " " : null}
-              </span>
+              </Fragment>
             );
           })}
         </span>
