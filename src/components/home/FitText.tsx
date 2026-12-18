@@ -14,7 +14,10 @@ export function FitText({ text, className = "" }: { text: string; className?: st
     const fit = () => {
       l.style.fontSize = "100px";
       const w = l.getBoundingClientRect().width;
-      if (w > 0) l.style.fontSize = `${(100 * b.clientWidth) / w}px`;
+      // Fit the text to the box's content width, so padding on the box is respected and nothing is clipped.
+      const cs = getComputedStyle(b);
+      const room = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (w > 0 && room > 0) l.style.fontSize = `${(100 * room) / w}px`;
     };
     fit();
     const ro = new ResizeObserver(fit);
