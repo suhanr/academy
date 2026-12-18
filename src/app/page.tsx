@@ -92,7 +92,7 @@ export default async function HomePage() {
         {/* A faint twisting vortex of strands, dots and comets, in blue and white. */}
         <HeroVortex />
         {/* Desktop: a light dark gradient (the site's night colour) behind the text column so the words stand out. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden w-[62%] bg-[linear-gradient(90deg,rgb(1_9_22/0.5)_0%,rgb(1_9_22/0.34)_45%,transparent_100%)] dt:block" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden w-[68%] bg-[linear-gradient(90deg,rgb(1_9_22/0.82)_0%,rgb(1_9_22/0.64)_45%,transparent_100%)] dt:block" />
 
         {/* Motion over the whole hero, behind the text. */}
         <HeroField words={[t("home.field.prompt"), t("home.scene.tag1"), t("home.scene.tag2"), t("home.scene.tag3"), t("home.field.pattern"), t("home.field.data")]} />
