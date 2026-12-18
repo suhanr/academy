@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CommonSenseStack, type StackLabels } from "@/components/art/CommonSenseStack";
 import { HeroMotion } from "@/components/art/HeroMotion";
 import { ProfessionArt } from "@/components/art/ProfessionArt";
 import { TeacherArt } from "@/components/art/TeacherArt";
@@ -40,8 +41,18 @@ export default async function HomePage() {
   const n = (v: number) => formatNumber(v, lang);
   const n2 = (v: number) => new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }).format(v);
   const courseHref = course ? `/courses/${course.slug}` : "/courses";
+  const stack: StackLabels = {
+    base: t("home.scene.base"),
+    mid: t("home.scene.mid"),
+    top: t("home.scene.top"),
+    step1: t("home.scene.step1"),
+    step2: t("home.scene.step2"),
+    n1: n2(1),
+    n2: n2(2),
+    tags: [t("home.scene.tag1"), t("home.scene.tag2"), t("home.scene.tag3")],
+  };
 
-  // The hero shows the owner's photo when one is set in /admin/settings, otherwise the motion graphic.
+  // The hero picture is the motion graphic. The owner's photo (/admin/settings) still shows on the video card.
   const photo = isMedia(heroImage) ? heroImage : null;
   const portrait = isMedia(course?.instructorImage) ? course.instructorImage : null;
 
@@ -59,68 +70,79 @@ export default async function HomePage() {
   return (
     <main className="bg-ink text-white">
       {/* ---------- Hero ---------- */}
-      <section className="hero-ground relative overflow-hidden pb-5 pt-[78px] dt:h-screen dt:min-h-[900px] dt:pb-0 dt:pt-0">
-        {/* The picture fills the whole hero on phones and tablets; on a desktop it is the right-hand panel. */}
+      <section className="hero-ground relative flex flex-col overflow-hidden pb-5 pt-[78px] dt:min-h-[max(100svh,860px)] dt:pb-0 dt:pt-0">
+        {/* The motion picture fills the whole hero on phones and tablets; on a desktop it is the right-hand panel. */}
         <div className="absolute inset-0 overflow-hidden dt:inset-auto dt:right-0 dt:top-0 dt:h-[92%] dt:w-[72%]">
           <div className="photo-in absolute inset-0">
-            {photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <HeroMotion prompt={t("home.hero.prompt")} promptLabel={t("home.hero.promptLabel")} />
-            )}
+            <HeroMotion calm>
+              <div className="absolute inset-0 hidden dt:block">
+                <CommonSenseStack labels={stack} variant="wide" idPrefix="hsw" />
+              </div>
+            </HeroMotion>
           </div>
         </div>
         {/* Phones and tablets: a night shade over the picture keeps the white text readable. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(1_9_22/0.6)_0%,rgb(1_9_22/0.3)_38%,rgb(1_9_22/0.55)_70%,#010916_100%)] dt:hidden" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(1_9_22/0.5)_0%,rgb(1_9_22/0.25)_30%,rgb(1_9_22/0.45)_65%,#010916_100%)] dt:hidden" />
         {/* Shades: blue from the left, night from the bottom. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_27%,#0e67d800_42%)] dt:block" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_74%,#01091699_90%,#010916_100%)] dt:block" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_30%,#0e67d800_46%)] dt:block" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_80%,#01091699_92%,#010916_100%)] dt:block" />
 
-        <div className="relative mt-16 flex flex-col gap-7 px-page tb:mt-24 dt:absolute dt:left-page dt:top-[240px] dt:mt-0 dt:w-[760px] dt:px-0">
-          <Letters text={t("home.hero.h1")} lang={lang} className="jost t-h1 text-white" />
-          <p className="lift-in max-w-[470px] text-lg font-medium leading-[1.4] text-white" style={{ animationDelay: ".5s" }}>
-            {t("home.hero.lead")}
+        <div className="relative mt-12 flex flex-col gap-6 px-page tb:mt-20 dt:static dt:mb-16 dt:ml-[var(--gutter)] dt:mt-0 dt:w-[min(52rem,62%)] dt:gap-7 dt:px-0 dt:pt-[max(215px,23svh)]">
+          <Letters text={t("home.hero.h1")} lang={lang} className="jost relative text-[34px] font-medium leading-[1.14] text-white tb:text-[52px] dt:text-[43px] min-[1320px]:text-[50px] min-[1600px]:text-[60px]" />
+          <p className="lift-in relative max-w-[44rem] text-base leading-[1.75] text-white/85 tb:text-[17px] dt:max-w-[38rem]" style={{ animationDelay: ".5s" }}>
+            <Rich text={t("home.hero.lead")} />
           </p>
-          <div className="lift-in flex flex-col gap-3 tb:flex-row tb:flex-wrap tb:gap-x-9" style={{ animationDelay: ".65s" }}>
-            <Link href={courseHref} className="btn-light h-[50px] justify-between tb:h-auto tb:justify-center">
-              {t("home.hero.cta")}
-              <Icon name="arrowRight" className="h-4 w-4" />
+
+          {/* Desktop: the card fills the lower right (from 42% of the width to the page edge, down from 68% of the height).
+              It is see-through, so the big "AI Academy" under it still reads; once played it grows to 16:9 and turns solid. */}
+          <div className="lift-in w-full dt:absolute dt:bottom-10 dt:right-page dt:h-[max(200px,calc(32%-40px))] dt:w-[calc(58%-var(--gutter))]" style={{ animationDelay: ".9s" }}>
+            <VideoCard
+              embedUrl={videoId ? youTubePlayUrl(videoId) : null}
+              fallbackHref={courseHref}
+              title={t("home.hero.videoTitle")}
+              playLabel={t("home.hero.play")}
+              className="w-full dt:absolute dt:bottom-0 dt:right-0 dt:w-full"
+              idleClassName="aspect-[2/1] dt:aspect-auto dt:h-full dt:bg-transparent dt:ring-1 dt:ring-white/30"
+              playingClassName="aspect-video dt:z-20 dt:h-auto"
+              poster={
+                <div className="absolute inset-0">
+                  <div className="absolute inset-0 dt:opacity-45">
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70" />
+                    ) : (
+                      <HeroMotion mini />
+                    )}
+                  </div>
+                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85 dt:bottom-auto dt:top-4">
+                    <span>{t("home.hero.watch")}</span>
+                    <span className="truncate pl-3">{course ? course.title : t("brand.name")}</span>
+                  </p>
+                </div>
+              }
+            />
+          </div>
+
+          <div className="lift-in relative flex flex-wrap gap-3 tb:gap-x-9" style={{ animationDelay: ".65s" }}>
+            <Link href={courseHref} className="btn-light h-[50px] min-w-0 flex-1 justify-center gap-2 px-3! tb:h-auto tb:flex-none tb:px-5!">
+              <span className="whitespace-nowrap">{t("home.hero.cta")}</span>
+              <Icon name="arrowRight" className="h-4 w-4 max-[400px]:hidden" />
             </Link>
-            <Link href="/about" className="btn-steel h-[50px] tb:h-auto">
+            <Link href="/about" className="btn-steel h-[50px] min-w-0 flex-1 px-3! tb:h-auto tb:flex-none tb:px-5!">
               {t("home.hero.about")}
             </Link>
           </div>
+
+          {/* Phones and tablets: the same picture, in the flow, since the text covers the background. */}
+          <div className="lift-in relative mt-2 dt:hidden" style={{ animationDelay: "1s" }}>
+            <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
+          </div>
         </div>
 
-        <div className="lift-in relative mx-page mt-10 dt:absolute dt:bottom-10 dt:right-page dt:mx-0 dt:mt-0" style={{ animationDelay: ".9s" }}>
-          <VideoCard
-            embedUrl={videoId ? youTubePlayUrl(videoId) : null}
-            fallbackHref={courseHref}
-            title={t("home.hero.videoTitle")}
-            playLabel={t("home.hero.play")}
-            className="aspect-[2/1] w-full dt:aspect-auto dt:h-[210px] dt:w-[420px]"
-            poster={
-              <div className="absolute inset-0">
-                {photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70" />
-                ) : (
-                  <HeroMotion mini />
-                )}
-                <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85">
-                  <span>{t("home.hero.watch")}</span>
-                  <span className="truncate pl-3">{course ? course.title : t("brand.name")}</span>
-                </p>
-              </div>
-            }
-          />
-        </div>
-
-        <p aria-hidden="true" className="jost absolute bottom-[22px] left-[calc(var(--gutter)-0.375rem)] hidden select-none text-[124px] leading-[0.8] text-white dt:block">
+        <p aria-hidden="true" className="jost relative mb-[22px] ml-[calc(var(--gutter)-0.375rem)] mt-auto hidden select-none text-[124px] leading-[0.8] text-white dt:block">
           {t("brand.name")}
         </p>
-        <FitText text={t("brand.name")} className="jost mt-10 px-3 leading-[0.8] text-white dt:hidden" />
+        <FitText text={t("brand.name")} className="jost relative mt-10 px-3 leading-[0.8] text-white dt:hidden" />
         <span aria-hidden="true" className="scroll-hint absolute bottom-6 left-1/2 hidden -translate-x-1/2 dt:block" />
       </section>
 
@@ -421,30 +443,73 @@ function TitleRow({ id, title, lead, tone = "dark" }: { id: string; title: strin
  * The hero headline arrives letter by letter out of a blur. Bangla goes word by word, because
  * splitting it into code points would pull its conjuncts and vowel signs apart.
  */
+// Copy with light markup: "\n" starts a new line, {braces} mark the words to stress.
+type Word = { w: string; em: boolean };
+function toLines(text: string): Word[][] {
+  return text.split("\n").map((line) => {
+    const words: Word[] = [];
+    line.split(/(\{[^}]*\})/).forEach((part) => {
+      const em = part.startsWith("{") && part.endsWith("}");
+      (em ? part.slice(1, -1) : part).split(/\s+/).filter(Boolean).forEach((w) => words.push({ w, em }));
+    });
+    return words;
+  });
+}
+const plain = (text: string) => text.replace(/[{}]/g, "").replace(/\s*\n\s*/g, " ");
+
 function Letters({ text, lang, className }: { text: string; lang: Lang; className: string }) {
-  const words = text.split(/\s+/).filter(Boolean);
   let i = 0;
+  let wi = 0;
   return (
-    <h1 className={className} aria-label={text}>
-      {words.map((w, wi) => (
-        <span key={wi} aria-hidden="true">
-          <span className="inline-block whitespace-nowrap">
-            {lang === "bn" ? (
-              <span className="letter" style={{ animationDelay: `${0.1 + wi * 0.09}s` }}>
-                {w}
-              </span>
-            ) : (
-              [...w].map((ch, ci) => (
-                <span key={ci} className="letter" style={{ animationDelay: `${0.1 + i++ * 0.025}s` }}>
-                  {ch}
+    <h1 className={className} aria-label={plain(text)}>
+      {toLines(text).map((words, li) => (
+        <span key={li} aria-hidden="true" className="block">
+          {words.map(({ w, em }, k) => {
+            const n = wi++;
+            const joined = em && words[k + 1]?.em; // keep the underline unbroken between two stressed words
+            return (
+              <span key={k}>
+                <span className={`inline-block whitespace-nowrap ${em ? "em-line font-bold" : ""}`}>
+                  {lang === "bn" ? (
+                    <span className="letter" style={{ animationDelay: `${0.1 + n * 0.09}s` }}>
+                      {w}
+                      {joined ? "\u00a0" : null}
+                    </span>
+                  ) : (
+                    <>
+                      {[...w].map((ch, ci) => (
+                        <span key={ci} className="letter" style={{ animationDelay: `${0.1 + i++ * 0.025}s` }}>
+                          {ch}
+                        </span>
+                      ))}
+                      {joined ? "\u00a0" : null}
+                    </>
+                  )}
                 </span>
-              ))
-            )}
-          </span>
-          {wi < words.length - 1 ? " " : null}
+                {k < words.length - 1 && !joined ? " " : null}
+              </span>
+            );
+          })}
         </span>
       ))}
     </h1>
+  );
+}
+
+/** Running text with the {stressed} parts in bold white. */
+function Rich({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\{[^}]*\})/).map((part, k) =>
+        part.startsWith("{") && part.endsWith("}") ? (
+          <strong key={k} className="font-semibold text-white">
+            {part.slice(1, -1)}
+          </strong>
+        ) : (
+          <span key={k}>{part}</span>
+        ),
+      )}
+    </>
   );
 }
 

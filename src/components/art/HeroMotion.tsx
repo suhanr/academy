@@ -5,6 +5,8 @@
  * calm background motion. The reduced-motion rule in globals.css stops all of it.
  */
 
+import type { ReactNode } from "react";
+
 const SKY = "#6ea6f6";
 
 // A wave drawn from x=-500 to 1500 so a 500px slide loops without a seam.
@@ -35,7 +37,8 @@ const SPARKS = Array.from({ length: 16 }, (_, i) => ({
   delay: -((i * 1.7) % 12),
 }));
 
-export function HeroMotion({ prompt, promptLabel, mini = false }: { prompt?: string; promptLabel?: string; mini?: boolean }) {
+/** `calm` is the hero: only the drifting light, dots, waves and sparks; `children` (the picture) are drawn on top. */
+export function HeroMotion({ prompt, promptLabel, mini = false, calm = false, children }: { prompt?: string; promptLabel?: string; mini?: boolean; calm?: boolean; children?: ReactNode }) {
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-[linear-gradient(160deg,#0f66d6_0%,#0a3e8a_55%,#06204a_100%)]">
       {/* Drifting light */}
@@ -62,6 +65,7 @@ export function HeroMotion({ prompt, promptLabel, mini = false }: { prompt?: str
         <rect width="1000" height="800" fill="url(#hm-dots)" />
 
         {/* Orbit system, tilted like a disc seen from the side */}
+        {!calm ? (
         <g transform="translate(660 380) rotate(-16) scale(1 .42)">
           {[
             { r: 380, dur: "140s", nodes: [0, 140, 250], rev: false },
@@ -82,14 +86,17 @@ export function HeroMotion({ prompt, promptLabel, mini = false }: { prompt?: str
             </g>
           ))}
         </g>
+        ) : null}
         {/* The core: a soft pulse where the orbits meet */}
+        {!calm ? (
         <g transform="translate(660 380)">
           <circle r="120" fill="url(#hm-glow)" opacity=".22" className="m-pulse" style={{ "--dur": "8s" } as React.CSSProperties} />
           <circle r="7" fill="#fff" />
         </g>
+        ) : null}
 
         {/* Neural constellation: links carry signals, nodes breathe */}
-        {!mini ? (
+        {!mini && !calm ? (
           <g>
             {LINKS.map(([a, b], i) => {
               const [x1, y1] = NODES[a]!;
@@ -126,8 +133,10 @@ export function HeroMotion({ prompt, promptLabel, mini = false }: { prompt?: str
         ))}
       </svg>
 
+      {children}
+
       {/* A prompt being typed, and the answer arriving under it */}
-      {!mini && prompt ? (
+      {!mini && !calm && prompt ? (
         <div className="absolute bottom-[30%] right-[8%] hidden w-[min(78%,400px)] space-y-3 dt:block">
           <div className="m-float bg-white p-5 text-slate-950 shadow-[0_30px_60px_rgba(1,9,22,.35)]" style={{ "--dur": "9s" } as React.CSSProperties}>
             <span className="label block text-brand-600">{promptLabel}</span>
