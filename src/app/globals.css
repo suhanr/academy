@@ -1059,7 +1059,7 @@ html:lang(bn) .t-count {
 }
 
 /* ---------- Hero picture: the common-sense tower (CommonSenseStack) ----------
-   One 16 s loop. Each "lit" group fades in at its own moment (base, then the thinking layer, then
+   One 9 s loop. Each "lit" group fades in at its own moment (base, then the thinking layer, then
    the tools), holds, and fades out just before the loop restarts. The resting style is the lit
    one, so with reduced motion (the global rule above) the tower is shown finished. */
 @keyframes hs-a { 0%, 6% { opacity: 0; } 16%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
@@ -1067,11 +1067,11 @@ html:lang(bn) .t-count {
 @keyframes hs-b { 0%, 32% { opacity: 0; } 42%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
 @keyframes hs-bc { 0%, 48% { opacity: 0; } 56%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
 @keyframes hs-c { 0%, 58% { opacity: 0; } 68%, 90% { opacity: 1; } 97%, 100% { opacity: 0; } }
-.hs-a { animation: hs-a 16s ease-in-out infinite; }
-.hs-ab { animation: hs-ab 16s ease-in-out infinite; }
-.hs-b { animation: hs-b 16s ease-in-out infinite; }
-.hs-bc { animation: hs-bc 16s ease-in-out infinite; }
-.hs-c { animation: hs-c 16s ease-in-out infinite; }
+.hs-a { animation: hs-a 9s ease-in-out infinite; }
+.hs-ab { animation: hs-ab 9s ease-in-out infinite; }
+.hs-b { animation: hs-b 9s ease-in-out infinite; }
+.hs-bc { animation: hs-bc 9s ease-in-out infinite; }
+.hs-c { animation: hs-c 9s ease-in-out infinite; }
 @keyframes hs-climb {
   0% { transform: translateY(0); opacity: 0; }
   15% { opacity: 1; }
@@ -1080,7 +1080,7 @@ html:lang(bn) .t-count {
 }
 .hs-climb {
   opacity: 0;
-  animation: hs-climb 2.6s ease-in-out infinite;
+  animation: hs-climb 1.5s ease-in-out infinite;
   animation-delay: var(--delay, 0s);
 }
 @keyframes hs-ripple {
@@ -1091,6 +1091,36 @@ html:lang(bn) .t-count {
   transform-box: fill-box;
   transform-origin: center;
   opacity: 0;
-  animation: hs-ripple 4s ease-out infinite;
+  animation: hs-ripple 2.4s ease-out infinite;
   animation-delay: var(--delay, 0s);
 }
+
+/* ---------- Hero field: motion over the whole hero, behind the text (HeroField) ----------
+   Dots drift, light streaks cross, binary falls, word chips float, two rings turn. All faint, so the
+   text stays the focus. Resting styles are the visible ones, so reduced motion shows a still field. */
+@keyframes hf-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--dx, 18px), var(--dy, -26px), 0); }
+}
+.hf-drift { animation: hf-drift var(--dur, 6s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
+@keyframes hf-streak {
+  from { transform: translateX(0); opacity: 0; }
+  10%, 85% { opacity: 1; }
+  to { transform: translateX(560%); opacity: 0; }
+}
+.hf-streak { animation: hf-streak var(--dur, 5s) linear infinite; animation-delay: var(--delay, 0s); }
+@keyframes hf-fall {
+  from { transform: translateY(-105%); }
+  to { transform: translateY(105vh); }
+}
+.hf-fall { animation: hf-fall var(--dur, 9s) linear infinite; animation-delay: var(--delay, 0s); }
+@keyframes hf-chip {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--dx, 10px), -16px, 0); }
+}
+.hf-chip { animation: hf-chip var(--dur, 6s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
+@keyframes hf-sweep {
+  from { transform: translateX(-60%) skewX(-18deg); }
+  to { transform: translateX(520%) skewX(-18deg); }
+}
+.hf-sweep { animation: hf-sweep var(--dur, 7s) ease-in-out infinite; animation-delay: var(--delay, 0s); }

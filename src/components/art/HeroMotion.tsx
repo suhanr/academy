@@ -39,12 +39,14 @@ const SPARKS = Array.from({ length: 16 }, (_, i) => ({
 
 /** `calm` is the hero: only the drifting light, dots, waves and sparks; `children` (the picture) are drawn on top. */
 export function HeroMotion({ prompt, promptLabel, mini = false, calm = false, children }: { prompt?: string; promptLabel?: string; mini?: boolean; calm?: boolean; children?: ReactNode }) {
+  // The hero runs about twice as fast as the small posters.
+  const f = calm ? 0.45 : 1;
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-[linear-gradient(160deg,#0f66d6_0%,#0a3e8a_55%,#06204a_100%)]">
       {/* Drifting light */}
-      <div className="m-aurora absolute -right-[10%] -top-[20%] h-[80%] w-[70%] rounded-full bg-[radial-gradient(closest-side,rgba(110,166,246,.55),transparent)]" style={{ "--dur": "26s" } as React.CSSProperties} />
-      <div className="m-aurora absolute bottom-[-25%] left-[20%] h-[75%] w-[65%] rounded-full bg-[radial-gradient(closest-side,rgba(46,94,240,.55),transparent)]" style={{ "--dur": "32s", animationDelay: "-9s" } as React.CSSProperties} />
-      <div className="m-aurora absolute right-[15%] top-[30%] h-[45%] w-[40%] rounded-full bg-[radial-gradient(closest-side,rgba(227,236,251,.22),transparent)]" style={{ "--dur": "24s", animationDelay: "-15s" } as React.CSSProperties} />
+      <div className="m-aurora absolute -right-[10%] -top-[20%] h-[80%] w-[70%] rounded-full bg-[radial-gradient(closest-side,rgba(110,166,246,.55),transparent)]" style={{ "--dur": `${26 * f}s` } as React.CSSProperties} />
+      <div className="m-aurora absolute bottom-[-25%] left-[20%] h-[75%] w-[65%] rounded-full bg-[radial-gradient(closest-side,rgba(46,94,240,.55),transparent)]" style={{ "--dur": `${32 * f}s`, animationDelay: "-9s" } as React.CSSProperties} />
+      <div className="m-aurora absolute right-[15%] top-[30%] h-[45%] w-[40%] rounded-full bg-[radial-gradient(closest-side,rgba(227,236,251,.22),transparent)]" style={{ "--dur": `${24 * f}s`, animationDelay: "-15s" } as React.CSSProperties} />
 
       <svg viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" fill="none">
         <defs>
@@ -124,12 +126,12 @@ export function HeroMotion({ prompt, promptLabel, mini = false, calm = false, ch
           { y: 670, amp: 32, dur: "38s", o: 0.45 },
           { y: 700, amp: 14, dur: "26s", o: 0.3 },
         ].map((w) => (
-          <path key={w.y} d={wave(w.y, w.amp)} stroke="url(#hm-line)" strokeWidth="1.5" opacity={w.o} className="m-wave" style={{ "--dur": w.dur } as React.CSSProperties} />
+          <path key={w.y} d={wave(w.y, w.amp)} stroke="url(#hm-line)" strokeWidth="1.5" opacity={w.o} className="m-wave" style={{ "--dur": `${parseFloat(w.dur) * f}s` } as React.CSSProperties} />
         ))}
 
         {/* Rising sparks */}
         {SPARKS.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r={p.r} fill="#fff" className="m-rise" style={{ "--dur": `${p.dur}s`, "--delay": `${p.delay}s` } as React.CSSProperties} />
+          <circle key={i} cx={p.x} cy={p.y} r={p.r} fill="#fff" className="m-rise" style={{ "--dur": `${p.dur * f}s`, "--delay": `${p.delay * f}s` } as React.CSSProperties} />
         ))}
       </svg>
 
