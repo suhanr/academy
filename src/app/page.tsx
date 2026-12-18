@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CommonSenseStack, type StackLabels } from "@/components/art/CommonSenseStack";
+import { HeroField } from "@/components/art/HeroField";
 import { HeroMotion } from "@/components/art/HeroMotion";
 import { ProfessionArt } from "@/components/art/ProfessionArt";
 import { TeacherArt } from "@/components/art/TeacherArt";
@@ -83,40 +84,39 @@ export default async function HomePage() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_30%,#0e67d800_46%)] dt:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_80%,#01091699_92%,#010916_100%)] dt:block" />
 
+        {/* Motion over the whole hero, behind the text. */}
+        <HeroField words={[t("home.field.prompt"), t("home.scene.tag1"), t("home.scene.tag2"), t("home.scene.tag3"), t("home.field.pattern"), t("home.field.data")]} />
+
         {/* Desktop: the three-step picture, fitted to the box right of the text and above the video card. Kept light so the text stays the focus. */}
-        <div aria-hidden="true" className="pointer-events-none absolute left-[58%] right-page top-[13%] hidden h-[52%] opacity-75 dt:block">
+        <div aria-hidden="true" className="pointer-events-none absolute left-[58%] right-page top-[12%] hidden h-[44%] opacity-75 dt:block">
           <CommonSenseStack labels={stack} variant="wide" idPrefix="hsw" />
         </div>
 
-        <div className="relative mt-12 flex flex-col gap-6 px-page tb:mt-20 dt:static dt:mb-16 dt:ml-[var(--gutter)] dt:mt-0 dt:w-[min(52rem,62%)] dt:gap-7 dt:px-0 dt:pt-[max(215px,23svh)]">
-          <Letters text={t("home.hero.h1")} lang={lang} className="jost relative text-[34px] font-medium leading-[1.14] text-white tb:text-[52px] dt:text-[43px] min-[1320px]:text-[50px] min-[1600px]:text-[60px]" />
+        <div className="relative mt-12 flex flex-col gap-6 px-page tb:mt-20 dt:static dt:mb-16 dt:ml-[var(--gutter)] dt:mt-0 dt:w-[min(52rem,62%)] dt:gap-7 dt:px-0 dt:pt-[max(170px,18svh)]">
+          <Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-medium leading-[1.14] text-white tb:text-[52px] dt:text-[43px] min-[1320px]:text-[50px] min-[1600px]:text-[60px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/13.8),52px)]" : "text-[34px]"}`} />
           <p className="lift-in relative max-w-[44rem] text-base leading-[1.75] text-white/85 tb:text-[17px] dt:max-w-[38rem]" style={{ animationDelay: ".5s" }}>
             <Rich text={t("home.hero.lead")} />
           </p>
 
-          {/* Desktop: the card fills the lower right (from 42% of the width to the page edge, down from 68% of the height).
-              It is see-through, so the big "AI Academy" under it still reads; once played it grows to 16:9 and turns solid. */}
-          <div className="lift-in w-full dt:absolute dt:bottom-10 dt:right-page dt:h-[max(200px,calc(32%-40px))] dt:w-[calc(58%-var(--gutter))]" style={{ animationDelay: ".9s" }}>
+          {/* Desktop: a standard 16:9 card in the lower right. It sits above the big "AI Academy" wordmark, so some of its letters
+              disappear behind the card. */}
+          <div className="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto" style={{ animationDelay: ".9s" }}>
             <VideoCard
               embedUrl={videoId ? youTubePlayUrl(videoId) : null}
               fallbackHref={courseHref}
               title={t("home.hero.videoTitle")}
               playLabel={t("home.hero.play")}
-              className="w-full dt:absolute dt:bottom-0 dt:right-0 dt:w-full"
-              idleClassName="aspect-[2/1] dt:aspect-auto dt:h-full dt:bg-transparent dt:ring-1 dt:ring-white/30"
-              playingClassName="aspect-video dt:z-20 dt:h-auto"
+              className="aspect-video w-full dt:absolute dt:inset-0 dt:aspect-auto dt:h-full dt:ring-1 dt:ring-white/25"
               poster={
                 <div className="absolute inset-0">
-                  <div className="absolute inset-0 dt:opacity-45">
-                    {photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70" />
-                    ) : (
-                      <HeroMotion mini />
-                    )}
-                  </div>
-                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85 dt:bottom-auto dt:top-4">
-                    <span>{t("home.hero.watch")}</span>
+                  {photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70" />
+                  ) : (
+                    <HeroMotion mini />
+                  )}
+                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85">
+                    <span className="whitespace-nowrap">{t("home.hero.watch")}</span>
                     <span className="truncate pl-3">{course ? course.title : t("brand.name")}</span>
                   </p>
                 </div>
@@ -464,7 +464,7 @@ function Letters({ text, lang, className }: { text: string; lang: Lang; classNam
   return (
     <h1 className={className} aria-label={plain(text)}>
       {toLines(text).map((words, li) => (
-        <span key={li} aria-hidden="true" className="block">
+        <span key={li} aria-hidden="true" className={`block ${lang === "bn" ? (li === 0 ? "whitespace-nowrap" : "text-balance") : ""}`}>
           {words.map(({ w, em }, k) => {
             const n = wi++;
             const joined = em && words[k + 1]?.em; // keep the underline unbroken between two stressed words
