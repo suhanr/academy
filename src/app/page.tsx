@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CommonSenseStack, type StackLabels } from "@/components/art/CommonSenseStack";
+import { HeroBackdrop } from "@/components/art/HeroBackdrop";
 import { HeroField } from "@/components/art/HeroField";
 import { HeroMotion } from "@/components/art/HeroMotion";
 import { ProfessionArt } from "@/components/art/ProfessionArt";
@@ -84,6 +85,9 @@ export default async function HomePage() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_30%,#0e67d800_46%)] dt:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_80%,#01091699_92%,#010916_100%)] dt:block" />
 
+        {/* Slow animated backdrop in the site's blue, white and black: drifting light, a beam, a moving grid floor. */}
+        <HeroBackdrop />
+
         {/* Motion over the whole hero, behind the text. */}
         <HeroField words={[t("home.field.prompt"), t("home.scene.tag1"), t("home.scene.tag2"), t("home.scene.tag3"), t("home.field.pattern"), t("home.field.data")]} />
 
@@ -98,24 +102,26 @@ export default async function HomePage() {
             <Rich text={t("home.hero.lead")} />
           </p>
 
-          {/* Desktop: a standard 16:9 card in the lower right. It sits above the big "AI Academy" wordmark, so some of its letters
-              disappear behind the card. */}
+          {/* Desktop: a standard 16:9 glass card in the lower right. It is see-through, so the big "AI Academy"
+              wordmark shows through it; the card turns solid once the video plays. */}
           <div className="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto" style={{ animationDelay: ".9s" }}>
             <VideoCard
               embedUrl={videoId ? youTubePlayUrl(videoId) : null}
               fallbackHref={courseHref}
               title={t("home.hero.videoTitle")}
               playLabel={t("home.hero.play")}
-              className="aspect-video w-full dt:absolute dt:inset-0 dt:aspect-auto dt:h-full dt:ring-1 dt:ring-white/25"
+              className="aspect-video w-full dt:absolute dt:inset-0 dt:aspect-auto dt:h-full dt:ring-1 dt:ring-white/35"
+              idleClassName="dt:bg-white/[0.07]!"
+              playingClassName="dt:bg-ink"
               poster={
                 <div className="absolute inset-0">
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70" />
+                    <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70 dt:hidden" />
                   ) : (
-                    <HeroMotion mini />
+                    <div className="absolute inset-0 dt:hidden"><HeroMotion mini /></div>
                   )}
-                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85">
+                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85 dt:bottom-auto dt:top-4">
                     <span className="whitespace-nowrap">{t("home.hero.watch")}</span>
                     <span className="truncate pl-3">{course ? course.title : t("brand.name")}</span>
                   </p>
@@ -144,7 +150,6 @@ export default async function HomePage() {
           {t("brand.name")}
         </p>
         <FitText text={t("brand.name")} className="jost relative mt-10 px-3 leading-[0.8] text-white dt:hidden" />
-        <span aria-hidden="true" className="scroll-hint absolute bottom-6 left-1/2 hidden -translate-x-1/2 dt:block" />
       </section>
 
       {/* ---------- 01 Manifesto ---------- */}

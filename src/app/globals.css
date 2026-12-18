@@ -769,29 +769,6 @@ html:lang(bn) .t-count {
 .lift-in {
   animation: lift-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.scroll-hint {
-  position: relative;
-  width: 40px;
-  height: 7px;
-  border: 1px solid rgb(255 255 255 / 0.8);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.scroll-hint::after {
-  content: "";
-  position: absolute;
-  top: 1px;
-  left: 2px;
-  width: 8px;
-  height: 3px;
-  border-radius: 2px;
-  background: #fff;
-  animation: hint 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-}
-@keyframes hint {
-  0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(26px); }
-}
 
 /* The running head of every chapter: index, name, bracketed note on one hairline. */
 .sec-head {
@@ -1118,3 +1095,33 @@ html:lang(bn) .t-count {
   to { transform: translateX(520%) skewX(-18deg); }
 }
 .hf-sweep { animation: hf-sweep var(--dur, 7s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
+
+/* ---------- Hero backdrop: light pools, a beam and a grid floor (HeroBackdrop). Blue, white and black only. ---------- */
+@keyframes hb-pool {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
+  50% { transform: translate3d(var(--dx, 8%), var(--dy, 6%), 0) scale(1.18); opacity: 1; }
+}
+.hb-pool { animation: hb-pool var(--dur, 14s) ease-in-out infinite; will-change: transform; }
+@keyframes hb-beam {
+  0%, 100% { transform: rotate(-9deg); opacity: 0.55; }
+  50% { transform: rotate(11deg); opacity: 1; }
+}
+.hb-beam { transform-origin: 70% 0; animation: hb-beam 11s ease-in-out infinite; }
+.hb-floor {
+  perspective: 420px;
+  -webkit-mask-image: linear-gradient(transparent, #000 55%);
+  mask-image: linear-gradient(transparent, #000 55%);
+}
+.hb-grid {
+  transform: rotateX(62deg);
+  transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(rgb(170 210 255 / 0.5) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(170 210 255 / 0.4) 1px, transparent 1px);
+  background-size: 64px 64px;
+  animation: hb-grid 3.2s linear infinite;
+}
+@keyframes hb-grid {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 64px, 0 0; }
+}
