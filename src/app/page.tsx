@@ -74,28 +74,32 @@ export default async function HomePage() {
   return (
     <main className="bg-ink text-white">
       {/* ---------- Hero ---------- */}
-      <section className="hero-ground relative flex flex-col overflow-hidden pb-5 pt-[78px] dt:min-h-[max(100svh,860px)] dt:pb-0 dt:pt-0">
-        {/* The motion picture fills the whole hero on phones and tablets; on a desktop it is the right-hand panel. */}
-        <div className="absolute inset-0 overflow-hidden dt:inset-auto dt:right-0 dt:top-0 dt:h-[92%] dt:w-[72%]">
+      <section className="hero-ground relative flex flex-col overflow-hidden max-dt:bg-[linear-gradient(#0a4fae_0%,#09397d_38%,#062350_72%,#010916_100%)]! pb-5 pt-[78px] dt:min-h-[max(100svh,860px)] dt:pb-0 dt:pt-0">
+        {/* Desktop only: the motion picture is the right-hand panel. Phones and tablets use a plain gradient. */}
+        <div className="absolute inset-0 hidden overflow-hidden dt:inset-auto dt:right-0 dt:top-0 dt:block dt:h-[92%] dt:w-[72%]">
           <div className="photo-in absolute inset-0">
             <HeroMotion calm />
           </div>
         </div>
-        {/* Phones and tablets: a night shade over the picture keeps the white text readable. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(1_9_22/0.5)_0%,rgb(1_9_22/0.25)_30%,rgb(1_9_22/0.45)_65%,#010916_100%)] dt:hidden" />
         {/* Shades: blue from the left, night from the bottom. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_30%,#0e67d800_46%)] dt:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_80%,#01091699_92%,#010916_100%)] dt:block" />
 
         {/* Slow animated backdrop in the site's blue, white and black: drifting light, a beam, a moving grid floor. */}
-        <HeroBackdrop />
-        {/* A faint twisting vortex of strands, dots and comets, in blue and white. */}
-        <HeroVortex />
+        <div className="hidden dt:block">
+          <HeroBackdrop />
+        </div>
+        {/* Desktop: a faint twisting vortex of strands, dots and comets, in blue and white. Phones and tablets show only the plain blue-to-night gradient of the section. */}
+        <div className="absolute inset-0 hidden dt:block">
+          <HeroVortex />
+        </div>
         {/* Desktop: a light dark gradient (the site's night colour) behind the text column so the words stand out. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden w-[68%] bg-[linear-gradient(90deg,rgb(1_9_22/0.82)_0%,rgb(1_9_22/0.64)_45%,transparent_100%)] dt:block" />
 
         {/* Motion over the whole hero, behind the text. */}
-        <HeroField />
+        <div className="hidden dt:block">
+          <HeroField />
+        </div>
 
         {/* Desktop: the three-step picture, fitted to the box right of the text and above the video card. Kept light so the text stays the focus. */}
         <div aria-hidden="true" className="pointer-events-none absolute left-[58%] right-page top-[12%] hidden h-[44%] opacity-75 dt:block">
@@ -147,7 +151,7 @@ export default async function HomePage() {
           </div>
 
           {/* Phones and tablets: the same picture, in the flow, since the text covers the background. */}
-          <div className="lift-in relative order-first mx-auto -mb-2 w-[68%] tb:w-[52%] dt:hidden" style={{ animationDelay: ".1s" }}>
+          <div className="lift-in relative mt-2 dt:hidden" style={{ animationDelay: "1s" }}>
             <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
           </div>
         </div>
