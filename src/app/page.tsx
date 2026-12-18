@@ -82,15 +82,23 @@ export default async function HomePage() {
           </div>
         </div>
         {/* Phones and tablets: a night shade over the picture keeps the white text readable. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(1_9_22/0.5)_0%,rgb(1_9_22/0.25)_30%,rgb(1_9_22/0.45)_65%,#010916_100%)] dt:hidden" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(1_9_22/0.55)_0%,rgb(1_9_22/0.4)_30%,rgb(1_9_22/0.5)_65%,#010916_100%)] dt:hidden" />
         {/* Shades: blue from the left, night from the bottom. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_30%,#0e67d800_46%)] dt:block" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_80%,#01091699_92%,#010916_100%)] dt:block" />
 
         {/* Slow animated backdrop in the site's blue, white and black: drifting light, a beam, a moving grid floor. */}
         <HeroBackdrop />
-        {/* A faint twisting vortex of strands, dots and comets, in blue and white. */}
-        <HeroVortex />
+        {/* Desktop: a faint twisting vortex of strands, dots and comets, in blue and white. Phones get a calm, still background instead (below). */}
+        <div className="absolute inset-0 hidden dt:block">
+          <HeroVortex />
+        </div>
+        {/* Phones and tablets: a calm, still night-sky backdrop. One soft glow at the top, one low behind the picture, nothing moving, no lines. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden dt:hidden">
+          <span className="absolute left-1/2 top-[-6%] h-[40%] w-[130%] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(90_160_255/0.34),transparent)]" />
+          <span className="absolute bottom-[2%] left-1/2 h-[34%] w-[120%] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(30_100_220/0.42),transparent)]" />
+          <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,transparent_55%,rgb(1_9_22/0.3)_100%)]" />
+        </div>
         {/* Desktop: a light dark gradient (the site's night colour) behind the text column so the words stand out. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden w-[68%] bg-[linear-gradient(90deg,rgb(1_9_22/0.82)_0%,rgb(1_9_22/0.64)_45%,transparent_100%)] dt:block" />
 
@@ -147,7 +155,7 @@ export default async function HomePage() {
           </div>
 
           {/* Phones and tablets: the same picture, in the flow, since the text covers the background. */}
-          <div className="lift-in relative order-first mx-auto -mb-2 w-[68%] tb:w-[52%] dt:hidden" style={{ animationDelay: ".1s" }}>
+          <div className="lift-in relative mt-2 dt:hidden" style={{ animationDelay: "1s" }}>
             <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
           </div>
         </div>
