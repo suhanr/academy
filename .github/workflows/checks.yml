@@ -2,10 +2,8 @@ name: Checks
 
 # Infrastructure and security checks: deploy scripts, compose/nginx files, the production image,
 # the server scripts against local Docker, dependency audit, trivy and gitleaks.
-# Pull requests and manual runs get all of them. On a push to main, deploy.yml decides: when the
-# change touches the deploy machinery (deploy/, Dockerfile, workflows, dependencies, migrations)
-# they must pass BEFORE the deploy; for any other change they run next to the deploy and report
-# afterwards (the tests in ci.yml still gate every deploy).
+# Pull requests and manual runs get all of them. A push to main does not run them (deploy.yml
+# only builds and deploys).
 on:
   pull_request:
   workflow_dispatch:
