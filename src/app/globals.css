@@ -876,12 +876,6 @@ html:lang(bn) .t-count {
   animation: m-aurora var(--dur, 22s) ease-in-out infinite;
   will-change: transform;
 }
-@keyframes m-wave {
-  to { transform: translateX(-500px); }
-}
-.m-wave {
-  animation: m-wave var(--dur, 20s) linear infinite;
-}
 @keyframes m-twinkle {
   0%, 100% { opacity: 0.25; }
   50% { opacity: 1; }
@@ -1080,33 +1074,5 @@ html:lang(bn) .t-count {
   50% { transform: translate3d(var(--dx, 18px), var(--dy, -26px), 0); }
 }
 .hf-drift { animation: hf-drift var(--dur, 6s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
-@keyframes hf-fall {
-  from { transform: translateY(-105%); }
-  to { transform: translateY(105vh); }
-}
-.hf-fall { animation: hf-fall var(--dur, 9s) linear infinite; animation-delay: var(--delay, 0s); }
 
-/* ---------- Hero backdrop: light pools, a beam and a grid floor (HeroBackdrop). Blue, white and black only. ---------- */
-.hb-floor {
-  perspective: 420px;
-  -webkit-mask-image: linear-gradient(transparent, #000 55%);
-  mask-image: linear-gradient(transparent, #000 55%);
-}
-/* The plane is tilted once and never repainted; only the grid inside it slides, as a GPU transform, so the
-   lines glide smoothly instead of stepping a pixel at a time (which looked like trembling). */
-.hb-plane {
-  transform: rotateX(62deg) translateZ(0);
-  transform-origin: 50% 100%;
-}
-.hb-grid {
-  background-image:
-    linear-gradient(rgb(170 210 255 / 0.42) 2px, transparent 2px),
-    linear-gradient(90deg, rgb(170 210 255 / 0.34) 2px, transparent 2px);
-  background-size: 64px 64px;
-  will-change: transform;
-  animation: hb-grid 6s linear infinite;
-}
-@keyframes hb-grid {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, 64px, 0); }
-}
+/* ---------- Hero backdrop: light pools and a vignette (HeroBackdrop). Blue, white and black only. ---------- */

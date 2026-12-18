@@ -1,8 +1,7 @@
 import type { CSSProperties } from "react";
 
 /**
- * Motion for the whole hero, drawn behind the text: drifting dots, columns of falling 0s and 1s and two
- * turning rings.
+ * Motion for the whole hero, drawn behind the text: drifting dots and two turning rings.
  * Plain HTML and CSS only (no script). Everything is faint and mostly in the dark parts, so the
  * text stays the focus. Positions are fixed numbers so server and client render the same markup.
  */
@@ -19,17 +18,6 @@ const DOTS = Array.from({ length: 34 }, (_, i) => ({
 }));
 
 
-const BITS = "0 1 1 0 1 0 0 1 1 0 1 0 1 1 0 0 1 0 1 1 0 1 0 0 1 0 1 1 0 1";
-const COLUMNS = [
-  { left: 6, dur: 9, delay: -2, mobile: true },
-  { left: 19, dur: 12, delay: -7, mobile: false },
-  { left: 33, dur: 10, delay: -4, mobile: true },
-  { left: 47, dur: 13, delay: -9, mobile: false },
-  { left: 61, dur: 9.5, delay: -1, mobile: true },
-  { left: 74, dur: 11, delay: -6, mobile: false },
-  { left: 90, dur: 10.5, delay: -3, mobile: true },
-];
-
 export function HeroField() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -39,17 +27,6 @@ export function HeroField() {
 
       {/* A soft band of light crossing now and then */}
 
-
-      {/* Binary rain */}
-      {COLUMNS.map((c) => (
-        <span
-          key={c.left}
-          className={`hf-fall absolute -top-full font-mono text-[11px] leading-[1.7] tracking-[0.35em] text-white/[0.16] [text-orientation:upright] [writing-mode:vertical-rl] ${c.mobile ? "" : "hidden tb:block"}`}
-          style={css({ left: `${c.left}%`, "--dur": `${c.dur}s`, "--delay": `${c.delay}s` })}
-        >
-          {BITS}
-        </span>
-      ))}
 
       {/* Dots drifting and twinkling */}
       {DOTS.map((d, i) => (

@@ -147,7 +147,7 @@ export default async function HomePage() {
           </div>
 
           {/* Phones and tablets: the same picture, in the flow, since the text covers the background. */}
-          <div className="lift-in relative mt-2 dt:hidden" style={{ animationDelay: "1s" }}>
+          <div className="lift-in relative order-first mx-auto -mb-2 w-[68%] tb:w-[52%] dt:hidden" style={{ animationDelay: ".1s" }}>
             <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
           </div>
         </div>
