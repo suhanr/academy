@@ -93,7 +93,7 @@ export default async function HomePage() {
         </div>
 
         <div className="relative mt-12 flex flex-col gap-6 px-page tb:mt-20 dt:static dt:mb-16 dt:ml-[var(--gutter)] dt:mt-0 dt:w-[min(52rem,62%)] dt:gap-7 dt:px-0 dt:pt-[max(170px,18svh)]">
-          <Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-medium leading-[1.14] text-white tb:text-[52px] dt:text-[43px] min-[1320px]:text-[50px] min-[1600px]:text-[60px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/13.8),52px)]" : "text-[34px]"}`} />
+          <Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[52px] dt:text-[43px] min-[1320px]:text-[50px] min-[1600px]:text-[60px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/10.6),52px)]" : "text-[34px]"}`} />
           <p className="lift-in relative max-w-[44rem] text-base leading-[1.75] text-white/85 tb:text-[17px] dt:max-w-[38rem]" style={{ animationDelay: ".5s" }}>
             <Rich text={t("home.hero.lead")} />
           </p>
@@ -470,7 +470,7 @@ function Letters({ text, lang, className }: { text: string; lang: Lang; classNam
             const joined = em && words[k + 1]?.em; // keep the underline unbroken between two stressed words
             return (
               <span key={k}>
-                {lang === "bn" && li > 0 && k === words.length - 2 ? <br className="tb:hidden" /> : null}
+                {lang === "bn" && k === words.length - 2 ? <br className="tb:hidden" /> : null}
                 <span className={`inline-block whitespace-nowrap ${em ? "em-line font-bold" : ""}`}>
                   {lang === "bn" ? (
                     <span className="letter" style={{ animationDelay: `${0.1 + n * 0.09}s` }}>

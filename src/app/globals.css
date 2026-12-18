@@ -1096,19 +1096,13 @@ html:lang(bn) .t-count {
 }
 
 /* ---------- Hero field: motion over the whole hero, behind the text (HeroField) ----------
-   Dots drift, light streaks cross, binary falls, word chips float, two rings turn. All faint, so the
+   Dots drift, binary falls, word chips float, two rings turn. All faint, so the
    text stays the focus. Resting styles are the visible ones, so reduced motion shows a still field. */
 @keyframes hf-drift {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(var(--dx, 18px), var(--dy, -26px), 0); }
 }
 .hf-drift { animation: hf-drift var(--dur, 6s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
-@keyframes hf-streak {
-  from { transform: translateX(0); opacity: 0; }
-  10%, 85% { opacity: 1; }
-  to { transform: translateX(560%); opacity: 0; }
-}
-.hf-streak { animation: hf-streak var(--dur, 5s) linear infinite; animation-delay: var(--delay, 0s); }
 @keyframes hf-fall {
   from { transform: translateY(-105%); }
   to { transform: translateY(105vh); }
