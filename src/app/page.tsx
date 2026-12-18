@@ -12,6 +12,7 @@ import { Faq } from "@/components/Faq";
 import { CountUp } from "@/components/home/CountUp";
 import { DragRail } from "@/components/home/DragRail";
 import { FitText } from "@/components/home/FitText";
+import { HeroStory } from "@/components/home/HeroStory";
 import { VideoCard } from "@/components/home/VideoCard";
 import { VoiceTabs } from "@/components/home/VoiceTabs";
 import { RevealWords } from "@/components/home/Section";
@@ -44,6 +45,15 @@ export default async function HomePage() {
   const videoId = parseYouTubeId(heroVideo);
   const n = (v: number) => formatNumber(v, lang);
   const n2 = (v: number) => new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }).format(v);
+  // The lead, one sentence at a time, for the phone story. A sentence ends at । . ? or ! (a closing brace or quote may follow).
+  const leadSentences = t("home.hero.lead")
+    .split(/(?<=[।.?!]\}?["”']?)\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const sentenceSize = (x: string) => {
+    const len = x.replace(/[{}]/g, "").length;
+    return len < 70 ? "text-[26px] leading-[1.5] tb:text-[34px]" : len < 130 ? "text-[22px] leading-[1.6] tb:text-[30px]" : "text-[19px] leading-[1.65] tb:text-[27px]";
+  };
   const courseHref = course ? `/courses/${course.slug}` : "/courses";
   const stack: StackLabels = {
     base: t("home.scene.base"),
@@ -74,7 +84,7 @@ export default async function HomePage() {
   return (
     <main className="bg-ink text-white">
       {/* ---------- Hero ---------- */}
-      <section className="hero-ground relative flex flex-col overflow-hidden max-dt:bg-[linear-gradient(#0a4fae_0%,#09397d_38%,#062350_72%,#010916_100%)]! pb-5 pt-[78px] dt:min-h-[max(100svh,860px)] dt:pb-0 dt:pt-0">
+      <section className="hero-ground relative hidden flex-col overflow-hidden pb-5 pt-[78px] dt:flex dt:min-h-[max(100svh,860px)] dt:pb-0 dt:pt-0">
         {/* Desktop only: the motion picture is the right-hand panel. Phones and tablets use a plain gradient. */}
         <div className="absolute inset-0 hidden overflow-hidden dt:inset-auto dt:right-0 dt:top-0 dt:block dt:h-[92%] dt:w-[72%]">
           <div className="photo-in absolute inset-0">
@@ -149,17 +159,62 @@ export default async function HomePage() {
               {t("home.hero.about")}
             </Link>
           </div>
-
-          {/* Phones and tablets: the same picture, in the flow, since the text covers the background. */}
-          <div className="lift-in relative mt-2 dt:hidden" style={{ animationDelay: "1s" }}>
-            <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
-          </div>
         </div>
 
         <p aria-hidden="true" className="jost relative mb-[22px] ml-[calc(var(--gutter)-0.375rem)] mt-auto hidden select-none text-[124px] leading-[0.8] text-white dt:block">
           {t("brand.name")}
         </p>
-        <FitText text={t("brand.name")} className="jost relative mt-10 px-3 leading-[0.8] text-white dt:hidden" />
+      </section>
+
+      {/* Phones and tablets: the hero told as a story while you scroll (the desktop hero above is hidden here). */}
+      <section className="bg-ink dt:hidden">
+        <HeroStory
+          headline={<Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />}
+          sentences={leadSentences.map((sentence, k) => (
+            <p key={k} className={`${sentenceSize(sentence)} [&_strong]:font-semibold [&_strong]:text-[#8fc6ff]`}>
+              <Rich text={sentence} />
+            </p>
+          ))}
+          video={
+            <div className="flex flex-col gap-4">
+              <VideoCard
+                embedUrl={videoId ? youTubePlayUrl(videoId) : null}
+                fallbackHref={courseHref}
+                title={t("home.hero.videoTitle")}
+                playLabel={t("home.hero.play")}
+                className="aspect-video w-full ring-1 ring-white/25"
+                poster={
+                  <div className="absolute inset-0">
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70" />
+                    ) : (
+                      <div className="absolute inset-0"><HeroMotion mini /></div>
+                    )}
+                    <p className="label absolute bottom-3 left-4 right-4 flex justify-between text-white/85">
+                      <span className="whitespace-nowrap">{t("home.hero.watch")}</span>
+                    </p>
+                  </div>
+                }
+              />
+              <div className="flex gap-3">
+                <Link href={courseHref} className="btn-light h-[50px] min-w-0 flex-1 justify-center gap-2 px-3!">
+                  <span className="whitespace-nowrap">{t("home.hero.cta")}</span>
+                  <Icon name="arrowRight" className="h-4 w-4 max-[400px]:hidden" />
+                </Link>
+                <Link href="/about" className="btn-steel h-[50px] min-w-0 flex-1 px-3!">
+                  {t("home.hero.about")}
+                </Link>
+              </div>
+            </div>
+          }
+          scrollLabel={t("home.hero.scroll")}
+          skipLabel={t("home.hero.skip")}
+        />
+        <div className="px-page pb-5 pt-6">
+          <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
+        </div>
+        <FitText text={t("brand.name")} className="jost relative px-3 pb-5 leading-[0.8] text-white" />
       </section>
 
       {/* ---------- 01 Manifesto ---------- */}

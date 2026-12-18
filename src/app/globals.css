@@ -1076,3 +1076,18 @@ html:lang(bn) .t-count {
 .hf-drift { animation: hf-drift var(--dur, 6s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
 
 /* ---------- Hero backdrop: light pools and a vignette (HeroBackdrop). Blue, white and black only. ---------- */
+
+/* ---------- Phone hero story (HeroStory) ---------- */
+@keyframes story-hint {
+  0% { transform: scaleY(0); transform-origin: top; }
+  50% { transform: scaleY(1); transform-origin: top; }
+  51% { transform: scaleY(1); transform-origin: bottom; }
+  100% { transform: scaleY(0); transform-origin: bottom; }
+}
+.story-hint { animation: story-hint 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .story-track { height: auto !important; }
+  .story-stage { position: static; height: auto; padding: 96px 0 32px; }
+  .story-item { position: static !important; opacity: 1 !important; transform: none !important; pointer-events: auto !important; margin-bottom: 20px; }
+  .story-fx { display: none !important; }
+}
