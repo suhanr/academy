@@ -1,22 +1,13 @@
 /**
  * The hero's motion graphic, drawn in SVG and moved with CSS only (no video file, no script):
  * drifting light, a tilted orbit system, a small neural constellation whose links carry
- * signals, slow data waves and rising sparks. Every loop is long and eased so it reads as
+ * signals, and rising sparks. Every loop is long and eased so it reads as
  * calm background motion. The reduced-motion rule in globals.css stops all of it.
  */
 
 import type { ReactNode } from "react";
 
 const SKY = "#6ea6f6";
-
-// A wave drawn from x=-500 to 1500 so a 500px slide loops without a seam.
-function wave(y: number, amp: number, period = 250): string {
-  let d = `M-500 ${y}`;
-  for (let x = -500; x < 1500; x += period) {
-    d += ` Q${x + period / 4} ${y - amp} ${x + period / 2} ${y} T${x + period} ${y}`;
-  }
-  return d;
-}
 
 // Constellation nodes (x, y) and the links between them, placed to the right of the headline.
 const NODES: Array<[number, number]> = [
@@ -37,7 +28,7 @@ const SPARKS = Array.from({ length: 16 }, (_, i) => ({
   delay: -((i * 1.7) % 12),
 }));
 
-/** `calm` is the hero: only the drifting light, dots, waves and sparks; `children` (the picture) are drawn on top. */
+/** `calm` is the hero: only the drifting light, dots and sparks; `children` (the picture) are drawn on top. */
 export function HeroMotion({ prompt, promptLabel, mini = false, calm = false, children }: { prompt?: string; promptLabel?: string; mini?: boolean; calm?: boolean; children?: ReactNode }) {
   // The hero runs about twice as fast as the small posters.
   const f = calm ? 0.45 : 1;
@@ -118,16 +109,6 @@ export function HeroMotion({ prompt, promptLabel, mini = false, calm = false, ch
             ))}
           </g>
         ) : null}
-
-        {/* Data waves along the bottom */}
-        {[
-          { y: 610, amp: 26, dur: "22s", o: 0.9 },
-          { y: 640, amp: 18, dur: "30s", o: 0.6 },
-          { y: 670, amp: 32, dur: "38s", o: 0.45 },
-          { y: 700, amp: 14, dur: "26s", o: 0.3 },
-        ].map((w) => (
-          <path key={w.y} d={wave(w.y, w.amp)} stroke="url(#hm-line)" strokeWidth="1.5" opacity={w.o} className="m-wave" style={{ "--dur": `${parseFloat(w.dur) * f}s` } as React.CSSProperties} />
-        ))}
 
         {/* Rising sparks */}
         {SPARKS.map((p, i) => (
