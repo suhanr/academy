@@ -72,7 +72,8 @@ export function HeroStory({
   skipLabel,
 }: {
   headline: ReactNode;
-  sentences: { text: string; size: string }[];
+  /** `cue` marks the last sentence, the one that points to the video: it gets a video icon and a scroll indicator. */
+  sentences: { text: string; size: string; cue?: boolean }[];
   video: ReactNode;
   scrollLabel: string;
   skipLabel: string;
@@ -100,6 +101,7 @@ export function HeroStory({
     let raf = 0;
     let sh = 0;
     let th = 0;
+    let rest = 0; // how far the video block sits below the middle once it has arrived, so the stage has no big empty gap under it
     let last = 0;
     let tf = -1; // target focus (from the scroll position) and progress
     let tp = 0;
@@ -109,6 +111,8 @@ export function HeroStory({
     const measure = () => {
       sh = stageEl.clientHeight;
       th = trackEl.offsetHeight;
+      const v = items.current[count - 1];
+      rest = v ? Math.max(0, sh / 2 - v.offsetHeight / 2 - 26) : 0;
     };
     const target = () => {
       const top = trackEl.getBoundingClientRect().top;
@@ -125,7 +129,8 @@ export function HeroStory({
         const o = weight(d, isVideo ? 1.1 : 0.68);
         const s = 1 - Math.min(1, Math.abs(d)) * 0.06;
         el.style.opacity = o.toFixed(3);
-        el.style.transform = `translate3d(0,calc(-50% + ${(d * step).toFixed(1)}px),0) scale(${s.toFixed(3)})`;
+        const lift = isVideo ? rest * 0.8 : 0;
+        el.style.transform = `translate3d(0,calc(-50% + ${(d * step + lift).toFixed(1)}px),0) scale(${s.toFixed(3)})`;
         el.style.pointerEvents = o > 0.6 ? "auto" : "none";
         if (i > 0 && !isVideo) {
           // Reading light: words come on one after another as the sentence approaches, then stay lit.
@@ -207,6 +212,9 @@ export function HeroStory({
         </div>
         <div ref={scrim} className="story-fx pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgb(1_9_22/0.9),rgb(1_9_22/0.55)_75%)]" style={{ opacity: 0.3 }} />
 
+        {/* The bottom edge melts into the page colour, so the moving background does not end in a hard line. */}
+        <div aria-hidden="true" className="story-fx pointer-events-none absolute inset-x-0 bottom-0 h-[26%] bg-[linear-gradient(transparent,#010916_92%)]" />
+
         {/* Scenes */}
         <div
           ref={(el) => {
@@ -228,22 +236,40 @@ export function HeroStory({
             className={`${itemClass} text-white`}
             style={itemStyle(k + 1)}
           >
-            <div className="relative pl-4">
-              <span data-bar aria-hidden="true" className="absolute bottom-1 left-0 top-1 w-[3px] origin-center rounded-full bg-[#8fc6ff]" style={{ transform: "scaleY(0)" }} />
-              <p className={`${s.size} [text-wrap:pretty]`}>
-                {s.words.map((t, j) => (
-                  <Fragment key={j}>
-                    {j > 0 ? " " : null}
-                    {t.em ? (
-                      <strong data-w className="story-em font-semibold text-[#8fc6ff]">
-                        {t.w}
-                      </strong>
-                    ) : (
-                      <span data-w>{t.w}</span>
-                    )}
-                  </Fragment>
-                ))}
-              </p>
+            <div className={`relative ${s.cue ? "" : "pl-4"}`}>
+              {s.cue ? null : <span data-bar aria-hidden="true" className="absolute bottom-1 left-0 top-1 w-[3px] origin-center rounded-full bg-[#8fc6ff]" style={{ transform: "scaleY(0)" }} />}
+              <div className={s.cue ? "flex items-start gap-3.5" : ""}>
+                {s.cue ? (
+                  <span aria-hidden="true" className="story-cue-icon relative mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#8fc6ff]/70 bg-[#8fc6ff]/15 text-[#8fc6ff]">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
+                    </svg>
+                  </span>
+                ) : null}
+                <p className={`${s.size} [text-wrap:pretty]`}>
+                  {s.words.map((t, j) => (
+                    <Fragment key={j}>
+                      {j > 0 ? " " : null}
+                      {t.em ? (
+                        <strong data-w className={`${s.cue ? "" : "story-em "}font-semibold text-[#8fc6ff]`}>
+                          {t.w}
+                        </strong>
+                      ) : (
+                        <span data-w>{t.w}</span>
+                      )}
+                    </Fragment>
+                  ))}
+                </p>
+              </div>
+              {s.cue ? (
+                <div aria-hidden="true" className="story-chevs mt-5 flex flex-col items-center text-[#8fc6ff]">
+                  {[0, 1, 2].map((c) => (
+                    <svg key={c} viewBox="0 0 24 24" className="story-chev -mt-2.5 h-6 w-6 first:mt-0" style={{ animationDelay: `${c * 0.18}s` }} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
         ))}
