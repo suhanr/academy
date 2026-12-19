@@ -87,6 +87,8 @@ export function VideoCard({
   const [rate, setRate] = useState(1);
   const [menu, setMenu] = useState(false);
   const [more, setMore] = useState(false);
+  // On a phone the playing video opens as a full-screen layer (portrait), decided when the play button is pressed.
+  const [overlay, setOverlay] = useState(false);
   const [big, setBig] = useState(false);
   const [awake, setAwake] = useState(true);
   const [hover, setHover] = useState<number | null>(null);
@@ -94,6 +96,7 @@ export function VideoCard({
   const [failed, setFailed] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -115,6 +118,7 @@ export function VideoCard({
     setMenu(false);
     setMore(false);
     setBig(false);
+    setOverlay(false);
     setRate(1);
     if (document.fullscreenElement) void document.exitFullscreen?.();
   }, []);
@@ -135,6 +139,21 @@ export function VideoCard({
       if (active) el?.dispatchEvent(new CustomEvent("videocard-active", { bubbles: true, detail: false }));
     };
   }, [active]);
+
+  // The phone's full-screen layer holds the page still, and gives the screen back to portrait when full screen ends.
+  useEffect(() => {
+    if (!active || !overlay) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onChange = () => {
+      if (!document.fullscreenElement) screen.orientation?.unlock?.();
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("fullscreenchange", onChange);
+    };
+  }, [active, overlay]);
 
   // The speed menu closes on a click anywhere else.
   useEffect(() => {
@@ -174,11 +193,13 @@ export function VideoCard({
     if (v) v.muted = !v.muted;
   }, []);
   const fullscreen = useCallback(() => {
-    const el = cardRef.current;
+    const el = overlay ? overlayRef.current : cardRef.current;
     if (document.fullscreenElement) void document.exitFullscreen();
-    else if (document.fullscreenEnabled && el) void el.requestFullscreen?.();
-    else (videoRef.current as FullscreenVideo | null)?.webkitEnterFullscreen?.(); // iPhone: only the video itself can go full screen
-  }, []);
+    else if (document.fullscreenEnabled && el) {
+      // On a phone, full screen means landscape: turn the screen sideways where the browser allows it (Android; iPhone turns by itself).
+      void el.requestFullscreen?.().then(() => (overlay ? (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.("landscape") : undefined)).catch(() => undefined);
+    } else (videoRef.current as FullscreenVideo | null)?.webkitEnterFullscreen?.(); // iPhone: only the video itself can go full screen
+  }, [overlay]);
   const chooseRate = (r: number) => {
     if (videoRef.current) videoRef.current.playbackRate = r;
     setRate(r);
@@ -255,6 +276,228 @@ export function VideoCard({
   const square = "grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-white/15 bg-ink/55 text-white backdrop-blur-sm transition-colors hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff]";
   const icon = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "h-[18px] w-[18px]" } as const;
 
+  const interact = active
+    ? {
+        onPointerMove: wake,
+        // A tap while the controls are hidden only brings them back; it does not pause the video.
+        onPointerDownCapture: () => {
+          hiddenOnDown.current = !barShown.current;
+          wake();
+        },
+      }
+    : {};
+
+  const playerUi = (
+    <>
+      <video
+        ref={videoRef}
+        src={video!.src}
+        autoPlay
+        playsInline
+        preload="auto"
+        disablePictureInPicture
+        aria-label={title}
+        className="absolute inset-0 h-full w-full bg-black object-contain"
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setDuration(d);
+        }}
+        onCanPlay={() => {
+          setReady(true);
+          setBuffering(false);
+        }}
+        onWaiting={() => setBuffering(true)}
+        onPlaying={() => setBuffering(false)}
+        onTimeUpdate={(e) => {
+          if (!dragging.current) setTime(e.currentTarget.currentTime);
+        }}
+        onPlay={() => {
+          pausedRef.current = false;
+          setPaused(false);
+          wake();
+        }}
+        onPause={() => {
+          pausedRef.current = true;
+          setPaused(true);
+          setAwake(true);
+        }}
+        onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+        onRateChange={(e) => setRate(e.currentTarget.playbackRate)}
+        onEnded={stop}
+        onError={() => setFailed(true)}
+      />
+      {/* A clear layer over the video: a click plays or pauses. */}
+      <button type="button" tabIndex={-1} onClick={() => {
+          if (hiddenOnDown.current) {
+            hiddenOnDown.current = false;
+            return;
+          }
+          toggle();
+        }}
+        aria-label={paused ? labels.play : labels.pause}
+        className="absolute inset-0 cursor-pointer"
+      >
+        {ready && paused && !buffering ? (
+          <span className="absolute left-1/2 top-1/2 grid h-20 w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-play text-white shadow-[0_0_34px_rgb(46_94_240/0.65)] ring-2 ring-white/70">
+            <svg viewBox="0 0 24 24" className="ml-1 h-7 w-7" fill="currentColor" aria-hidden="true">
+              <path d="M7 4.5v15l13-7.5z" />
+            </svg>
+          </span>
+        ) : null}
+        {!ready || buffering ? <span className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : null}
+      </button>
+
+      <div className={`transition-opacity duration-300 ${showBar ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(transparent,rgb(1_9_22/0.82))]" />
+        <button type="button" onClick={stop} aria-label={labels.close} className={`${square} absolute right-3 top-3`}>
+          <svg {...icon} className="h-4 w-4" strokeWidth={2.4}>
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+
+        <div className="absolute inset-x-3 bottom-2.5 flex flex-col gap-1.5 text-white max-tb:flex-row max-tb:items-center">
+          {/* Seek bar: a thin amber line with a white handle; hover or drag shows the time. */}
+          <div
+            ref={barRef}
+            role="slider"
+            tabIndex={0}
+            aria-label={labels.seek}
+            aria-valuemin={0}
+            aria-valuemax={Math.floor(duration)}
+            aria-valuenow={Math.floor(time)}
+            aria-valuetext={`${clock(time)} / ${clock(duration)}`}
+            onPointerDown={onBarDown}
+            onPointerMove={onBarMove}
+            onPointerUp={onBarUp}
+            onPointerCancel={onBarUp}
+            onPointerLeave={() => {
+              if (!dragging.current) setHover(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") seekBy(-5);
+              else if (e.key === "ArrowRight") seekBy(5);
+              else if (e.key === "Home") seekTo(0);
+              else if (e.key === "End") seekTo(1);
+              else return;
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            className="group/bar relative h-5 cursor-pointer max-tb:order-3 max-tb:min-w-0 max-tb:flex-1 touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff]"
+          >
+            <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/25">
+              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: ACCENT }} />
+            </div>
+            <span className="absolute top-1/2 h-3.5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px] bg-white shadow" style={{ left: `${pct}%` }} />
+            {hover !== null && duration ? <Preview hover={hover} duration={duration} sprite={video?.sprite ?? null} /> : null}
+          </div>
+
+          <div className="flex items-center gap-1.5 max-tb:contents">
+            <button type="button" onClick={toggle} aria-label={paused ? labels.play : labels.pause} className={`${square} max-tb:order-1`}>
+              {paused ? (
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
+                  <path d="M7 4.5v15l13-7.5z" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
+                  <path d="M6 4.5h4v15H6zm8 0h4v15h-4z" />
+                </svg>
+              )}
+            </button>
+            <button type="button" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} max-tb:hidden`}>
+              <SkipIcon dir="back" />
+            </button>
+            <button type="button" onClick={() => seekBy(10)} aria-label={labels.forward} title={labels.forward} className={`${square} max-tb:hidden`}>
+              <SkipIcon dir="fwd" />
+            </button>
+            <span className="label ml-1.5 shrink-0 whitespace-nowrap tabular-nums text-white/90 max-tb:order-2 max-tb:ml-0.5">
+              {clock(time)} <span className="text-white/55 max-[380px]:hidden">/ {clock(duration)}</span>
+            </span>
+
+            <span className="flex-1 max-tb:hidden" />
+
+            <div ref={menuRef} className="relative max-tb:hidden">
+              <button type="button" onClick={() => setMenu((v) => !v)} aria-label={labels.speed} title={labels.speed} aria-haspopup="menu" aria-expanded={menu} className={`${square} label w-auto min-w-9 px-2 tabular-nums`}>
+                {rateText(rate)}
+              </button>
+              {menu ? (
+                <ul role="menu" className="absolute bottom-11 right-0 z-10 w-24 overflow-hidden rounded-xl border border-white/15 bg-ink/95 py-1 shadow-lift backdrop-blur">
+                  {RATES.map((r) => (
+                    <li key={r} role="none">
+                      <button type="button" role="menuitemradio" aria-checked={r === rate} onClick={() => chooseRate(r)} className="label flex w-full items-center justify-between px-3 py-1.5 text-left tabular-nums text-white/90 hover:bg-white/10">
+                        {rateText(r)}
+                        {r === rate ? <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: ACCENT }} /> : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+            <button type="button" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} className={`${square} max-tb:hidden`}>
+              <MuteIcon muted={muted} />
+            </button>
+            {/* On a phone the row keeps only play, time and full screen; the rest sits behind a three dot button. */}
+            <div ref={moreRef} className="relative tb:hidden max-tb:order-4">
+              <button type="button" onClick={() => setMore((v) => !v)} aria-label={labels.more} aria-haspopup="menu" aria-expanded={more} className={square}>
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="12" r="1.9" />
+                  <circle cx="12" cy="12" r="1.9" />
+                  <circle cx="19" cy="12" r="1.9" />
+                </svg>
+              </button>
+              {more ? (
+                <div role="menu" className="absolute bottom-11 right-0 z-10 w-52 space-y-2 rounded-xl border border-white/15 bg-ink/95 p-2 text-white shadow-lift backdrop-blur">
+                  <div className="flex gap-2">
+                    <button type="button" role="menuitem" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} flex-1`}>
+                      <SkipIcon dir="back" />
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => seekBy(10)} aria-label={labels.forward} title={labels.forward} className={`${square} flex-1`}>
+                      <SkipIcon dir="fwd" />
+                    </button>
+                    <button type="button" role="menuitem" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} title={muted ? labels.unmute : labels.mute} className={`${square} flex-1`}>
+                      <MuteIcon muted={muted} />
+                    </button>
+                  </div>
+                  <div>
+                    <p className="label px-1 pb-1 text-white/60">{labels.speed}</p>
+                    <div className="grid grid-cols-4 gap-1">
+                      {RATES.map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={r === rate}
+                          onClick={() => {
+                            chooseRate(r);
+                            setMore(false);
+                          }}
+                          className={`label rounded-md px-1 py-1.5 tabular-nums ${r === rate ? "text-ink" : "text-white/90 hover:bg-white/10"}`}
+                          style={r === rate ? { background: ACCENT } : undefined}
+                        >
+                          {rateText(r)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+            {/* A bigger view inside the page (desktop), and the browser's full screen. */}
+            <button type="button" onClick={() => setBig((v) => !v)} aria-label={big ? labels.shrink : labels.expand} title={big ? labels.shrink : labels.expand} aria-pressed={big} className={`${square} max-dt:hidden`}>
+              <svg {...icon}>{big ? <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /> : <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />}</svg>
+            </button>
+            {canFull ? (
+              <button type="button" onClick={fullscreen} aria-label={labels.fullscreen} title={labels.fullscreen} className={`${square} max-tb:order-5`}>
+                <svg {...icon}>
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+                </svg>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <div ref={wrapRef} className={`${wrapClassName} ${active ? wrapPlayingClassName : ""} ${active && big ? wrapBigClassName : ""}`} style={wrapStyle}>
       {/* On desktop a dimmed backdrop takes the page behind the card. It sits in <body>, because the card's box is moved by an animation and would trap a fixed layer. */}
@@ -262,24 +505,18 @@ export function VideoCard({
         ? createPortal(<button type="button" tabIndex={-1} aria-hidden="true" onClick={stop} className="fixed inset-0 z-[9] hidden cursor-default bg-ink/80 backdrop-blur-[2px] dt:block" />, document.body)
         : null}
       {/* The card is a thin glass frame around the picture. */}
-      <div ref={cardRef} className={`relative overflow-hidden rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25 [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} onPointerMove={active ? wake : undefined}
-        onPointerDownCapture={
-          active
-            ? () => {
-                // A tap while the controls are hidden only brings them back; it does not pause the video.
-                hiddenOnDown.current = !barShown.current;
-                wake();
-              }
-            : undefined
-        }
+      <div ref={cardRef} className={`relative overflow-hidden rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25 [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} {...(overlay ? {} : interact)}
       >
         {/* The picture area is exactly 16:9, so an ordinary video fills it with no bars. */}
         <div className="relative m-1.5 aspect-video overflow-hidden rounded-2xl bg-ink [:fullscreen_&]:absolute [:fullscreen_&]:inset-0 [:fullscreen_&]:m-0 [:fullscreen_&]:aspect-auto [:fullscreen_&]:rounded-none">
-          {!active ? (
+          {!active || overlay ? (
             <>
               {poster}
               {video && !failed ? (
-                <button type="button" onClick={() => setStarted(true)} aria-label={labels.play} className="group absolute inset-0 flex cursor-pointer items-center justify-center">
+                <button type="button" onClick={() => {
+                    setOverlay(window.matchMedia("(max-width: 50.6249rem)").matches);
+                    setStarted(true);
+                  }} aria-label={labels.play} className="group absolute inset-0 flex cursor-pointer items-center justify-center">
                   <PlayDot />
                 </button>
               ) : (
@@ -290,217 +527,19 @@ export function VideoCard({
               )}
             </>
           ) : (
-            <>
-              <video
-                ref={videoRef}
-                src={video!.src}
-                autoPlay
-                playsInline
-                preload="auto"
-                disablePictureInPicture
-                aria-label={title}
-                className="absolute inset-0 h-full w-full bg-black object-contain"
-                onLoadedMetadata={(e) => {
-                  const d = e.currentTarget.duration;
-                  if (Number.isFinite(d) && d > 0) setDuration(d);
-                }}
-                onCanPlay={() => {
-                  setReady(true);
-                  setBuffering(false);
-                }}
-                onWaiting={() => setBuffering(true)}
-                onPlaying={() => setBuffering(false)}
-                onTimeUpdate={(e) => {
-                  if (!dragging.current) setTime(e.currentTarget.currentTime);
-                }}
-                onPlay={() => {
-                  pausedRef.current = false;
-                  setPaused(false);
-                  wake();
-                }}
-                onPause={() => {
-                  pausedRef.current = true;
-                  setPaused(true);
-                  setAwake(true);
-                }}
-                onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
-                onRateChange={(e) => setRate(e.currentTarget.playbackRate)}
-                onEnded={stop}
-                onError={() => setFailed(true)}
-              />
-              {/* A clear layer over the video: a click plays or pauses. */}
-              <button type="button" tabIndex={-1} onClick={() => {
-                  if (hiddenOnDown.current) {
-                    hiddenOnDown.current = false;
-                    return;
-                  }
-                  toggle();
-                }}
-                aria-label={paused ? labels.play : labels.pause}
-                className="absolute inset-0 cursor-pointer"
-              >
-                {ready && paused && !buffering ? (
-                  <span className="absolute left-1/2 top-1/2 grid h-20 w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-play text-white shadow-[0_0_34px_rgb(46_94_240/0.65)] ring-2 ring-white/70">
-                    <svg viewBox="0 0 24 24" className="ml-1 h-7 w-7" fill="currentColor" aria-hidden="true">
-                      <path d="M7 4.5v15l13-7.5z" />
-                    </svg>
-                  </span>
-                ) : null}
-                {!ready || buffering ? <span className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : null}
-              </button>
-
-              <div className={`transition-opacity duration-300 ${showBar ? "opacity-100" : "pointer-events-none opacity-0"}`}>
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(transparent,rgb(1_9_22/0.82))]" />
-                <button type="button" onClick={stop} aria-label={labels.close} className={`${square} absolute right-3 top-3`}>
-                  <svg {...icon} className="h-4 w-4" strokeWidth={2.4}>
-                    <path d="M6 6l12 12M18 6 6 18" />
-                  </svg>
-                </button>
-
-                <div className="absolute inset-x-3 bottom-2.5 space-y-1.5 text-white">
-                  {/* Seek bar: a thin amber line with a white handle; hover or drag shows the time. */}
-                  <div
-                    ref={barRef}
-                    role="slider"
-                    tabIndex={0}
-                    aria-label={labels.seek}
-                    aria-valuemin={0}
-                    aria-valuemax={Math.floor(duration)}
-                    aria-valuenow={Math.floor(time)}
-                    aria-valuetext={`${clock(time)} / ${clock(duration)}`}
-                    onPointerDown={onBarDown}
-                    onPointerMove={onBarMove}
-                    onPointerUp={onBarUp}
-                    onPointerCancel={onBarUp}
-                    onPointerLeave={() => {
-                      if (!dragging.current) setHover(null);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "ArrowLeft") seekBy(-5);
-                      else if (e.key === "ArrowRight") seekBy(5);
-                      else if (e.key === "Home") seekTo(0);
-                      else if (e.key === "End") seekTo(1);
-                      else return;
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    className="group/bar relative h-5 cursor-pointer touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff]"
-                  >
-                    <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/25">
-                      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: ACCENT }} />
-                    </div>
-                    <span className="absolute top-1/2 h-3.5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px] bg-white shadow" style={{ left: `${pct}%` }} />
-                    {hover !== null && duration ? <Preview hover={hover} duration={duration} sprite={video?.sprite ?? null} /> : null}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button type="button" onClick={toggle} aria-label={paused ? labels.play : labels.pause} className={square}>
-                      {paused ? (
-                        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
-                          <path d="M7 4.5v15l13-7.5z" />
-                        </svg>
-                      ) : (
-                        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
-                          <path d="M6 4.5h4v15H6zm8 0h4v15h-4z" />
-                        </svg>
-                      )}
-                    </button>
-                    <button type="button" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} max-tb:hidden`}>
-                      <SkipIcon dir="back" />
-                    </button>
-                    <button type="button" onClick={() => seekBy(10)} aria-label={labels.forward} title={labels.forward} className={`${square} max-tb:hidden`}>
-                      <SkipIcon dir="fwd" />
-                    </button>
-                    <span className="label ml-1.5 shrink-0 whitespace-nowrap tabular-nums text-white/90">
-                      {clock(time)} <span className="text-white/55 max-[380px]:hidden">/ {clock(duration)}</span>
-                    </span>
-
-                    <span className="flex-1" />
-
-                    <div ref={menuRef} className="relative max-tb:hidden">
-                      <button type="button" onClick={() => setMenu((v) => !v)} aria-label={labels.speed} title={labels.speed} aria-haspopup="menu" aria-expanded={menu} className={`${square} label w-auto min-w-9 px-2 tabular-nums`}>
-                        {rateText(rate)}
-                      </button>
-                      {menu ? (
-                        <ul role="menu" className="absolute bottom-11 right-0 z-10 w-24 overflow-hidden rounded-xl border border-white/15 bg-ink/95 py-1 shadow-lift backdrop-blur">
-                          {RATES.map((r) => (
-                            <li key={r} role="none">
-                              <button type="button" role="menuitemradio" aria-checked={r === rate} onClick={() => chooseRate(r)} className="label flex w-full items-center justify-between px-3 py-1.5 text-left tabular-nums text-white/90 hover:bg-white/10">
-                                {rateText(r)}
-                                {r === rate ? <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: ACCENT }} /> : null}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                    <button type="button" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} className={`${square} max-tb:hidden`}>
-                      <MuteIcon muted={muted} />
-                    </button>
-                    {/* On a phone the row keeps only play, time and full screen; the rest sits behind a three dot button. */}
-                    <div ref={moreRef} className="relative tb:hidden">
-                      <button type="button" onClick={() => setMore((v) => !v)} aria-label={labels.more} aria-haspopup="menu" aria-expanded={more} className={square}>
-                        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
-                          <circle cx="5" cy="12" r="1.9" />
-                          <circle cx="12" cy="12" r="1.9" />
-                          <circle cx="19" cy="12" r="1.9" />
-                        </svg>
-                      </button>
-                      {more ? (
-                        <div role="menu" className="absolute bottom-11 right-0 z-10 w-52 space-y-2 rounded-xl border border-white/15 bg-ink/95 p-2 text-white shadow-lift backdrop-blur">
-                          <div className="flex gap-2">
-                            <button type="button" role="menuitem" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} flex-1`}>
-                              <SkipIcon dir="back" />
-                            </button>
-                            <button type="button" role="menuitem" onClick={() => seekBy(10)} aria-label={labels.forward} title={labels.forward} className={`${square} flex-1`}>
-                              <SkipIcon dir="fwd" />
-                            </button>
-                            <button type="button" role="menuitem" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} title={muted ? labels.unmute : labels.mute} className={`${square} flex-1`}>
-                              <MuteIcon muted={muted} />
-                            </button>
-                          </div>
-                          <div>
-                            <p className="label px-1 pb-1 text-white/60">{labels.speed}</p>
-                            <div className="grid grid-cols-4 gap-1">
-                              {RATES.map((r) => (
-                                <button
-                                  key={r}
-                                  type="button"
-                                  role="menuitemradio"
-                                  aria-checked={r === rate}
-                                  onClick={() => {
-                                    chooseRate(r);
-                                    setMore(false);
-                                  }}
-                                  className={`label rounded-md px-1 py-1.5 tabular-nums ${r === rate ? "text-ink" : "text-white/90 hover:bg-white/10"}`}
-                                  style={r === rate ? { background: ACCENT } : undefined}
-                                >
-                                  {rateText(r)}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                    {/* A bigger view inside the page (desktop), and the browser's full screen. */}
-                    <button type="button" onClick={() => setBig((v) => !v)} aria-label={big ? labels.shrink : labels.expand} title={big ? labels.shrink : labels.expand} aria-pressed={big} className={`${square} max-dt:hidden`}>
-                      <svg {...icon}>{big ? <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /> : <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />}</svg>
-                    </button>
-                    {canFull ? (
-                      <button type="button" onClick={fullscreen} aria-label={labels.fullscreen} title={labels.fullscreen} className={square}>
-                        <svg {...icon}>
-                          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
-                        </svg>
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </>
+            playerUi
           )}
         </div>
       </div>
+      {/* Phone: the playing video takes the whole screen (portrait); the 16:9 picture sits in the middle on black. The full screen button turns it landscape. */}
+      {active && overlay
+        ? createPortal(
+            <div ref={overlayRef} className="fixed inset-0 z-[60] flex items-center justify-center overscroll-none bg-black [&:fullscreen]:z-auto" {...interact}>
+              <div className="relative aspect-video w-[min(100%,calc(100dvh*16/9))] overflow-hidden bg-ink [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:w-full">{playerUi}</div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
