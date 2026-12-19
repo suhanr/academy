@@ -1,0 +1,92 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+/**
+ * The "Menu" button of the header and the panel it opens. The panel is a square card under the bar that grows
+ * downwards; its rows come in one after another, each with a small marker, the page name and an arrow, and
+ * thin lines between them. Language and log in sit at the foot. It closes with the button, Esc, a click
+ * outside, or when the page changes.
+ */
+export function MenuPanel({ items, menuLabel, closeLabel, children }: { items: { href: string; label: string }[]; menuLabel: string; closeLabel: string; children: ReactNode }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} data-menu-open={open ? "" : undefined} className="order-last dt:order-none">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls="site-menu"
+        aria-label={open ? closeLabel : menuLabel}
+        className="flex h-10 cursor-pointer items-center gap-2 px-2 text-base font-medium sm:px-3"
+      >
+        <span className={open ? "hidden" : ""}>{menuLabel}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-5 w-5 ${open ? "" : "hidden"}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
+          <path d="M5 5l14 14M19 5L5 19" />
+        </svg>
+      </button>
+
+      <div
+        id="site-menu"
+        inert={!open}
+        className={`fixed left-1/2 top-[66px] z-50 w-[min(calc(100vw-1.5rem),26rem)] -translate-x-1/2 border border-white/12 bg-ink shadow-[0_18px_50px_-14px_rgb(0_0_0/0.65)] transition-[opacity,visibility] duration-200 ${open ? "visible opacity-100" : "invisible opacity-0"}`}
+      >
+        <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+          <div className="max-h-[calc(100dvh-78px)] overflow-y-auto overflow-x-hidden">
+            <nav aria-label="Main">
+              <ul>
+                {items.map((n, i) => (
+                  <li
+                    key={n.href}
+                    className="border-t border-white/10 transition-[opacity,transform] duration-300 first:border-t-0"
+                    style={{ opacity: open ? 1 : 0, transform: open ? "none" : "translateY(-8px)", transitionDelay: open ? `${60 + i * 45}ms` : "0ms" }}
+                  >
+                    <Link href={n.href} className="group/row flex min-h-12 items-center gap-3 px-3 text-[17px] text-white/90 transition-colors hover:bg-white/8 hover:text-white">
+                      <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 border border-white/45 transition-colors group-hover/row:border-sky group-hover/row:bg-sky" />
+                      <span className="min-w-0 flex-1 truncate">{n.label}</span>
+                      <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-white/50 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px group-hover/row:text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square">
+                        <path d="M7 17 17 7M8 7h9v9" />
+                      </svg>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <div
+              className="border-t border-white/10 transition-opacity duration-300"
+              style={{ opacity: open ? 1 : 0, transitionDelay: open ? `${60 + items.length * 45}ms` : "0ms" }}
+            >
+              {children}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

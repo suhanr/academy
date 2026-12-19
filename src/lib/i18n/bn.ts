@@ -309,6 +309,7 @@ export const bn: Record<MessageKey, string> = {
   "nav.privacy": "গোপনীয়তা নীতি",
   "nav.refund": "রিফান্ড নীতি",
   "nav.menu": "মেনু",
+  "nav.menuClose": "মেনু বন্ধ করো",
   "nav.account": "অ্যাকাউন্ট মেনু",
   "nav.myLearning": "আমার শেখা",
   "nav.skip": "মূল অংশে যান",
