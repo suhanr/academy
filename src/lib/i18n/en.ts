@@ -321,6 +321,7 @@ export const en = {
   "video.back": "Back 10 seconds",
   "video.forward": "Forward 10 seconds",
   "video.expand": "Bigger view",
+  "video.volume": "Volume",
   "video.more": "More options",
   "video.shrink": "Smaller view",
   "search.placeholder": "Search courses",

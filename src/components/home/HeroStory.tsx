@@ -43,9 +43,9 @@ function settle(f: number) {
 }
 
 /** 1 in focus, dimmer one step away, 0 beyond. `behind` is the share kept by what was already read, `ahead` by what is next. */
-function weight(d: number, ahead: number) {
+function weight(d: number, ahead: number, behind = 0.8) {
   const a = Math.abs(d);
-  const k = d > 0 ? ahead : 0.8;
+  const k = d > 0 ? ahead : behind;
   if (a <= 1) return 1 - k * a;
   return Math.max(0, (1 - k) * (1 - (a - 1) / 0.6));
 }
@@ -83,6 +83,7 @@ export function HeroStory({
   const items = useRef<(HTMLDivElement | null)[]>([]);
   const scrim = useRef<HTMLDivElement>(null);
   const dim = useRef<HTMLDivElement>(null);
+  const bg = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const hint = useRef<HTMLDivElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
@@ -102,6 +103,7 @@ export function HeroStory({
     let raf = 0;
     let sh = 0;
     let th = 0;
+    let wide = false; // desktop: the items sit further apart
     let rest = 0; // how far the video block sits below the middle once it has arrived, so the stage has no big empty gap under it
     let last = 0;
     let tf = -1; // target focus (from the scroll position) and progress
@@ -111,6 +113,7 @@ export function HeroStory({
 
     const measure = () => {
       sh = stageEl.clientHeight;
+      wide = window.innerWidth >= 1200;
       th = trackEl.offsetHeight;
       const v = items.current[count - 1];
       rest = v ? Math.max(0, sh / 2 - v.offsetHeight / 2 - 26) : 0;
@@ -122,12 +125,12 @@ export function HeroStory({
     };
     const render = () => {
       const f = settle(cf);
-      const step = sh * 0.31;
+      const step = sh * (wide ? 0.42 : 0.31);
       items.current.forEach((el, i) => {
         if (!el) return;
         const isVideo = i === count - 1;
         const d = i - 1 - f;
-        const o = weight(d, isVideo ? 1.1 : 0.68);
+        const o = weight(d, isVideo ? 1.1 : 0.68, wide ? 0.92 : 0.8);
         const s = 1 - Math.min(1, Math.abs(d)) * 0.06;
         el.style.opacity = o.toFixed(3);
         // At the end the video sits low so there is no empty gap under its buttons. The cue sentence above it follows part of
@@ -202,6 +205,8 @@ export function HeroStory({
     const onActive = (e: Event) => {
       const on = (e as CustomEvent<boolean>).detail;
       if (dim.current) dim.current.style.opacity = on ? "1" : "0";
+      // The moving background stops drawing while the video plays (it is dimmed anyway), so the video gets the whole machine.
+      if (bg.current) bg.current.style.display = on ? "none" : "";
       // The buttons under the card step aside on desktop so the card can use the height (see globals.css).
       if (on) stageEl.dataset.playing = "";
       else delete stageEl.dataset.playing;
@@ -227,7 +232,7 @@ export function HeroStory({
     <div ref={track} className="story-track relative" style={{ height: `${Math.round((count - 1) * PER_ITEM + 100)}svh` }}>
       <div ref={stage} className="story-stage sticky top-0 h-svh overflow-hidden bg-[linear-gradient(#0a4a9e_0%,#07306a_55%,#010916_100%)]">
         {/* The opening picture: the moving background, then a dark layer that deepens once reading starts. */}
-        <div className="story-fx absolute inset-0">
+        <div ref={bg} className="story-fx absolute inset-0">
           <HeroVortex />
         </div>
         <div ref={scrim} className="story-fx pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgb(1_9_22/0.9),rgb(1_9_22/0.55)_75%)]" style={{ opacity: 0.3 }} />
@@ -243,7 +248,7 @@ export function HeroStory({
           className={`${itemClass} ${textWidth}`}
           style={itemStyle(0)}
         >
-          <div className="lift-in" style={{ animationDelay: "1.1s" }}>
+          <div className="lift-in dt:text-center" style={{ animationDelay: "1.1s" }}>
             {headline}
           </div>
         </div>
@@ -293,7 +298,7 @@ export function HeroStory({
             </div>
           </div>
         ))}
-        <div ref={dim} aria-hidden="true" className="story-fx pointer-events-none absolute inset-0 hidden bg-ink/80 opacity-0 backdrop-blur-[2px] transition-opacity duration-500 dt:block" />
+        <div ref={dim} aria-hidden="true" className="story-fx pointer-events-none absolute inset-0 hidden bg-ink/85 opacity-0 transition-opacity duration-500 dt:block" />
         <div
           ref={(el) => {
             items.current[count - 1] = el;
