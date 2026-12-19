@@ -60,7 +60,7 @@ export function VideoCard({
 
 function PlayDot() {
   return (
-    <span className="flex h-20 w-20 items-center justify-center rounded-full bg-play text-white transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-110">
+    <span className="play-pulse flex h-20 w-20 items-center justify-center rounded-full bg-play text-white shadow-[0_0_34px_rgb(46_94_240/0.65)] ring-2 ring-white/70 transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-110">
       <svg viewBox="0 0 24 24" className="ml-1 h-7 w-7" fill="currentColor" aria-hidden="true">
         <path d="M7 4.5v15l13-7.5z" />
       </svg>
