@@ -66,7 +66,7 @@ export default async function HomePage() {
     tags: [t("home.scene.tag1"), t("home.scene.tag2"), t("home.scene.tag3")],
   };
 
-  // The hero picture is the motion graphic. The owner's photo (/admin/settings) still shows on the video card.
+  // The hero picture is the motion graphic. The thumbnail the owner picks in /admin/settings shows on the video card.
   const photo = isMedia(heroImage) ? heroImage : null;
   const portrait = isMedia(course?.instructorImage) ? course.instructorImage : null;
 
@@ -122,8 +122,8 @@ export default async function HomePage() {
             <Rich text={t("home.hero.lead")} />
           </p>
 
-          {/* Desktop: a standard 16:9 glass card in the lower right. It is see-through, so the big "Shikhi.AI"
-              wordmark shows through it; the card turns solid once the video plays. */}
+          {/* Desktop: a standard 16:9 card in the lower right. It is solid: the thumbnail from /admin/settings fills it,
+              or the blue motion picture when there is none. */}
           <div className="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto" style={{ animationDelay: ".9s" }}>
             <VideoCard
               embedUrl={videoId ? youTubePlayUrl(videoId) : null}
@@ -131,19 +131,20 @@ export default async function HomePage() {
               title={t("home.hero.videoTitle")}
               playLabel={t("home.hero.play")}
               className="video-glow aspect-video w-full dt:absolute dt:inset-0 dt:aspect-auto dt:h-full"
-              idleClassName="dt:bg-[rgb(10_40_96/0.38)]! dt:backdrop-blur-[3px]"
-              playingClassName="dt:bg-ink"
               poster={
                 <div className="absolute inset-0">
                   {photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70 dt:hidden" />
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo} alt="" className="h-full w-full object-cover" />
+                      <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(transparent_55%,rgb(1_9_22/0.65))]" />
+                    </>
                   ) : (
-                    <div className="absolute inset-0 dt:hidden"><HeroMotion mini /></div>
+                    <div className="absolute inset-0"><HeroMotion mini /></div>
                   )}
-                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85 dt:bottom-auto dt:top-4">
+                  {/* The phone card carries a small "Introduction" label; the desktop card has none. */}
+                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85 dt:hidden">
                     <span className="whitespace-nowrap">{t("home.hero.watch")}</span>
-                    <span className="truncate pl-3">{course ? course.title : t("brand.name")}</span>
                   </p>
                 </div>
               }
@@ -178,12 +179,15 @@ export default async function HomePage() {
                 fallbackHref={courseHref}
                 title={t("home.hero.videoTitle")}
                 playLabel={t("home.hero.play")}
-                className="video-glow aspect-video w-full"
+                className="video-glow aspect-[10/7] w-full"
                 poster={
                   <div className="absolute inset-0">
                     {photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={photo} alt="" className="h-full w-full scale-125 object-cover opacity-70" />
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={photo} alt="" className="h-full w-full object-cover" />
+                        <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(transparent_55%,rgb(1_9_22/0.65))]" />
+                      </>
                     ) : (
                       <div className="absolute inset-0"><HeroMotion mini /></div>
                     )}

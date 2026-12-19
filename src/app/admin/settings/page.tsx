@@ -31,7 +31,6 @@ export default async function AdminSettingsPage() {
               ...courses.map((c) => ({ value: c.id, label: c.status === "PUBLISHED" ? c.title : `${c.title} (${t("admin.status.draft")})` })),
             ]}
           />
-          <MediaPicker name="heroImage" label={t("admin.settings.home.image")} labels={mediaLabels(t)} defaultValue={heroImage} />
         </AdminForm>
       </section>
       <section className="sheet max-w-2xl space-y-3 p-6">
@@ -39,6 +38,7 @@ export default async function AdminSettingsPage() {
         <p className="text-sm text-slate-700">{t("admin.settings.hero.help")}</p>
         <AdminForm action={saveHeroVideoAction} submitLabel={t("admin.settings.save")} pendingLabel={t("admin.settings.saving")} successMessage={t("admin.settings.saved")} errors={adminErrors(t)}>
           <AdminField id="videoUrl" name="videoUrl" label={t("admin.settings.hero.label")} kind="url" defaultValue={videoUrl} maxLength={300} />
+          <MediaPicker name="heroImage" label={t("admin.settings.hero.thumb")} labels={mediaLabels(t)} defaultValue={heroImage} />
         </AdminForm>
       </section>
     </main>
