@@ -19,8 +19,8 @@ import { RevealWords } from "@/components/home/Section";
 import { Icon } from "@/components/ui/Icon";
 import { formatBdt, formatNumber, formatTotalDuration } from "@/lib/format";
 import { getLang, getT, type Lang, type MessageKey } from "@/lib/i18n";
-import { parseYouTubeId } from "@/lib/youtube";
 import { getFeaturedCourse } from "@/server/home/featured";
+import { getHeroVideo } from "@/server/media/service";
 import { getSetting } from "@/server/settings/service";
 
 // Codes for the profession cards, in the style of a course catalogue.
@@ -41,8 +41,8 @@ export default async function HomePage() {
   const t = getT(lang);
   const tk = (key: string) => t(key as MessageKey);
   const locale = lang === "bn" ? "bn-BD" : "en-US";
-  const [course, heroVideo, heroImage] = await Promise.all([getFeaturedCourse(), getSetting("hero.videoUrl"), getSetting("hero.image")]);
-  const videoId = parseYouTubeId(heroVideo);
+  const [course, heroVideo, heroImage] = await Promise.all([getFeaturedCourse(), getSetting("hero.video"), getSetting("hero.image")]);
+  const video = await getHeroVideo(heroVideo);
   const playerLabels = {
     play: t("home.hero.play"),
     pause: t("video.pause"),
@@ -51,6 +51,12 @@ export default async function HomePage() {
     fullscreen: t("video.fullscreen"),
     close: t("video.close"),
     seek: t("video.seek"),
+    speed: t("video.speed"),
+    back: t("video.back"),
+    forward: t("video.forward"),
+    expand: t("video.expand"),
+    shrink: t("video.shrink"),
+    more: t("video.more"),
   };
   const n = (v: number) => formatNumber(v, lang);
   const n2 = (v: number) => new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }).format(v);
@@ -133,14 +139,15 @@ export default async function HomePage() {
 
           {/* Desktop: a standard 16:9 card in the lower right. It is solid: the thumbnail from /admin/settings fills it,
               or the blue motion picture when there is none. */}
-          {/* Playing: the box grows to the middle of the hero (about two thirds of its height, never wider than the screen allows). */}
+          {/* Playing: the box grows to the middle of the hero (60% of its height), and the "bigger view" button takes it to 82%. Both stay within the screen width. */}
           <VideoCard
-              videoId={videoId}
+              video={video}
               fallbackHref={courseHref}
               title={t("home.hero.videoTitle")}
               labels={playerLabels}
               wrapClassName="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto dt:transition-[right,bottom,height] dt:duration-700 dt:ease-[cubic-bezier(.22,1,.36,1)]"
-              wrapPlayingClassName="dt:bottom-[calc(50%-min(33svh,23vw))]! dt:right-[calc(50%-min(58.67svh,40.89vw))]! dt:h-[min(66svh,46vw)]!"
+              wrapPlayingClassName="dt:bottom-[calc(50%-min(30svh,21vw))]! dt:right-[calc(50%-min(53.33svh,37.33vw))]! dt:h-[min(60svh,42vw)]!"
+              wrapBigClassName="dt:bottom-[calc(50%-min(41svh,25.5vw))]! dt:right-[calc(50%-min(72.89svh,45.33vw))]! dt:h-[min(82svh,51vw)]!"
               wrapStyle={{ animationDelay: ".9s" }}
               className="video-glow aspect-video w-full dt:h-full dt:aspect-auto [&:fullscreen]:aspect-auto [&:fullscreen]:rounded-none"
               poster={
@@ -186,11 +193,11 @@ export default async function HomePage() {
           video={
             <div className="flex flex-col gap-9">
               <VideoCard
-                videoId={videoId}
+                video={video}
                 fallbackHref={courseHref}
                 title={t("home.hero.videoTitle")}
                 labels={playerLabels}
-                className="video-glow aspect-[10/7] w-full [&:fullscreen]:aspect-auto [&:fullscreen]:rounded-none"
+                className="video-glow w-full [&:fullscreen]:aspect-auto [&:fullscreen]:rounded-none"
                 poster={
                   <div className="absolute inset-0">
                     {photo ? (

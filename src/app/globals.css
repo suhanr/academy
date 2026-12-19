@@ -1105,14 +1105,6 @@ html:lang(bn) .t-count {
   70%, 100% { box-shadow: 0 0 0 22px rgb(80 140 255 / 0), 0 0 34px rgb(46 94 240 / 0.65); }
 }
 .play-pulse { animation: play-pulse 2.2s ease-out infinite; }
-/* The seek bar of the hero player: a thin line filled up to --p, with a small round handle. */
-.video-seek { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; }
-.video-seek::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, #8fc6ff var(--p, 0%), rgb(255 255 255 / 0.3) var(--p, 0%)); }
-.video-seek::-moz-range-track { height: 3px; border-radius: 2px; background: rgb(255 255 255 / 0.3); }
-.video-seek::-moz-range-progress { height: 3px; border-radius: 2px; background: #8fc6ff; }
-.video-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4.5px; border-radius: 50%; background: #fff; border: 0; }
-.video-seek::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 0; }
-.video-seek:focus-visible { outline: 2px solid #8fc6ff; outline-offset: 2px; }
 /* Key phrases: a blue underline that draws itself as the sentence comes into focus (--hl is set per frame). */
 .story-em {
   background-image: linear-gradient(#8fc6ff, #8fc6ff);

@@ -16,9 +16,8 @@ export function buildCsp(nonce: string, isDev: boolean): string {
     "font-src 'self'",
     "connect-src 'self'",
     "media-src 'self' blob:",
-    // The hero video: YouTube in its privacy-enhanced mode, nothing else may be framed. Its player API script is added
-    // from our own nonce-carrying code, which `strict-dynamic` above allows.
-    "frame-src https://www.youtube-nocookie.com",
+    // Videos play from this server (media-src); nothing is ever framed.
+    "frame-src 'none'",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

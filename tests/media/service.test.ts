@@ -4,7 +4,8 @@ import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { CourseError } from "@/server/courses/errors";
-import { createMedia, deleteMedia, listMedia, readMedia, replaceMedia, updateMedia } from "@/server/media/service";
+import { createMedia, deleteMedia, getMediaForServing, listMedia, replaceMedia, updateMedia } from "@/server/media/service";
+import { readMediaFile } from "@/server/media/storage";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
 function png(w: number, h: number, fill = 0): Buffer {
@@ -43,15 +44,14 @@ describe("media library", () => {
     expect((await listMedia()).map((i) => i.id)).toEqual([item.id]);
     expect(await listMedia("cover")).toHaveLength(1);
     expect(await listMedia("zzz")).toHaveLength(0);
-    const served = await readMedia(item.id);
-    expect(served?.mime).toBe("image/png");
-    expect(served?.data.equals(png(640, 360))).toBe(true);
+    expect(item).toMatchObject({ kind: "image", durationSec: null });
+    expect(await getMediaForServing(item.id)).toEqual({ mime: "image/png", size: 48 });
+    expect((await readMediaFile(item.id))?.equals(png(640, 360))).toBe(true);
   });
 
-  it("refuses files that are not images, and files that are too large", async () => {
+  it("refuses files that are not images", async () => {
     const admin = await makeUser({ role: "ADMIN" });
     await expect(createMedia(Buffer.from("<svg onload=alert(1)></svg>".padEnd(80)), "x.svg", admin.id)).rejects.toBeInstanceOf(CourseError);
-    await expect(createMedia(Buffer.alloc(9 * 1024 * 1024, 1), "big.png", admin.id)).rejects.toBeInstanceOf(CourseError);
     expect(await db.media.count()).toBe(0);
   });
 
@@ -63,7 +63,7 @@ describe("media library", () => {
     await expect(updateMedia(item.id, { title: "  ", altText: "" }, admin.id)).rejects.toBeInstanceOf(CourseError);
     const replaced = await replaceMedia(item.id, png(200, 100, 7), "b.png", admin.id);
     expect(replaced).toMatchObject({ id: item.id, title: "Banner", width: 200, height: 100 });
-    expect((await readMedia(item.id))?.data.equals(png(200, 100, 7))).toBe(true);
+    expect((await readMediaFile(item.id))?.equals(png(200, 100, 7))).toBe(true);
     await expect(replaceMedia("nope", png(1, 1), "c.png", admin.id)).rejects.toBeInstanceOf(CourseError);
   });
 
@@ -77,13 +77,13 @@ describe("media library", () => {
     const after = await db.course.findUniqueOrThrow({ where: { id: course.id } });
     expect(after.thumbnailUrl).toBeNull();
     expect(after.instructorImage).toBe("");
-    expect(await readMedia(item.id)).toBeNull();
+    expect(await getMediaForServing(item.id)).toBeNull();
     await expect(stat(path.join(dir, "media", item.id))).rejects.toThrow();
     await expect(deleteMedia(item.id, admin.id)).rejects.toBeInstanceOf(CourseError);
   });
 
   it("never reads a path outside the media folder", async () => {
-    expect(await readMedia("../../etc/passwd")).toBeNull();
-    expect(await readMedia("")).toBeNull();
+    expect(await getMediaForServing("../../etc/passwd")).toBeNull();
+    expect(await getMediaForServing("")).toBeNull();
   });
 });

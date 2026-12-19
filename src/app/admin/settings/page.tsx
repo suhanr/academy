@@ -12,7 +12,7 @@ import { getSetting } from "@/server/settings/service";
 export default async function AdminSettingsPage() {
   await requireAdminPage();
   const t = getT(await getLang());
-  const [videoUrl, featured, heroImage, courses] = await Promise.all([getSetting("hero.videoUrl"), getSetting("home.featuredCourse"), getSetting("hero.image"), listCourseOptions()]);
+  const [video, featured, heroImage, courses] = await Promise.all([getSetting("hero.video"), getSetting("home.featuredCourse"), getSetting("hero.image"), listCourseOptions()]);
   return (
     <main className="space-y-5">
       <h1 className="text-3xl">{t("admin.settings.title")}</h1>
@@ -37,7 +37,7 @@ export default async function AdminSettingsPage() {
         <h2 className="text-lg">{t("admin.settings.hero.title")}</h2>
         <p className="text-sm text-slate-700">{t("admin.settings.hero.help")}</p>
         <AdminForm action={saveHeroVideoAction} submitLabel={t("admin.settings.save")} pendingLabel={t("admin.settings.saving")} successMessage={t("admin.settings.saved")} errors={adminErrors(t)}>
-          <AdminField id="videoUrl" name="videoUrl" label={t("admin.settings.hero.label")} kind="url" defaultValue={videoUrl} maxLength={300} />
+          <MediaPicker name="video" kind="video" label={t("admin.settings.hero.label")} labels={mediaLabels(t)} defaultValue={video} />
           <MediaPicker name="heroImage" label={t("admin.settings.hero.thumb")} labels={mediaLabels(t)} defaultValue={heroImage} />
         </AdminForm>
       </section>

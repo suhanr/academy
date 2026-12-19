@@ -4,8 +4,6 @@
 
 export type ImageInfo = { mime: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; ext: "jpg" | "png" | "webp" | "gif"; width: number | null; height: number | null };
 
-export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-
 function jpegSize(b: Buffer): [number, number] | null {
   let i = 2;
   while (i + 9 < b.length) {
