@@ -302,7 +302,7 @@ export function VideoCard({
     <>
       <video
         ref={videoRef}
-        src={video!.src}
+        src={video?.src}
         autoPlay
         playsInline
         preload="auto"
