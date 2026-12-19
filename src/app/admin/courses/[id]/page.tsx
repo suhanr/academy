@@ -71,7 +71,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
         />
       </header>
 
-      <nav aria-label={t("admin.course.detailsTitle")} className="glass sticky top-[4rem] z-30 -mx-1 flex gap-1 overflow-x-auto rounded-2xl p-1.5 text-sm font-medium">
+      <nav aria-label={t("admin.course.detailsTitle")} className="glass sticky top-[5rem] z-30 -mx-1 flex gap-1 overflow-x-auto rounded-2xl p-1.5 text-sm font-medium">
         {[
           ["#basics", t("admin.course.sec.basics")],
           ["#images", t("admin.course.sec.images")],
