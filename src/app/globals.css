@@ -1085,6 +1085,17 @@ html:lang(bn) .t-count {
   100% { transform: scaleY(0); transform-origin: bottom; }
 }
 .story-hint { animation: story-hint 1.8s ease-in-out infinite; }
+/* The sentence that points to the video: a pulsing ring round its icon, and three chevrons that ripple downwards. */
+@keyframes story-chev {
+  0%, 100% { opacity: 0.2; transform: translateY(-3px); }
+  45% { opacity: 1; transform: translateY(3px); }
+}
+.story-chev { animation: story-chev 1.5s ease-in-out infinite; }
+@keyframes story-ring {
+  0% { box-shadow: 0 0 0 0 rgb(143 198 255 / 0.45); }
+  70%, 100% { box-shadow: 0 0 0 12px rgb(143 198 255 / 0); }
+}
+.story-cue-icon { animation: story-ring 2s ease-out infinite; }
 /* Key phrases: a blue underline that draws itself as the sentence comes into focus (--hl is set per frame). */
 .story-em {
   background-image: linear-gradient(#8fc6ff, #8fc6ff);

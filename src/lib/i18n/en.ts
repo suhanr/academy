@@ -775,7 +775,7 @@ export const en = {
   "admin.settings.home.image": "Hero background image",
   "admin.status.draft": "Draft",
   "home.hero.h1": "First, {common sense},\nthen AI",
-  "home.hero.lead": "By {common sense} I mean how well you can connect yourself to the way AI thinks. Learning AI tools is one thing; understanding how AI thinks is another. {If you still believe learning AI tools is what you need, your common sense needs building up.} Learning tools is one thing; being able to connect your own thinking to the language, logic and responses of AI or a computer is another. {Play the video to get an idea.}",
+  "home.hero.lead": "By {common sense} I mean how well you can connect yourself to the way AI thinks. Learning AI tools is one thing; understanding how AI thinks is another. {If you still believe learning AI tools is what you need, your common sense needs building up.} Learning tools is one thing; being able to connect your own thinking to the language, logic and responses of AI or a computer is another. {Watch the video below to understand this.}",
   "home.hero.play": "Play the introduction video",
   "home.hero.scroll": "Scroll",
   "home.hero.skip": "Jump to the video",

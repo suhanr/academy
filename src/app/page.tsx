@@ -170,7 +170,7 @@ export default async function HomePage() {
       <section className="bg-ink dt:hidden">
         <HeroStory
           headline={<Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />}
-          sentences={leadSentences.map((text) => ({ text, size: sentenceSize(text) }))}
+          sentences={leadSentences.map((text, k) => ({ text, size: sentenceSize(text), cue: k === leadSentences.length - 1 }))}
           video={
             <div className="flex flex-col gap-4">
               <VideoCard
@@ -207,7 +207,7 @@ export default async function HomePage() {
           scrollLabel={t("home.hero.scroll")}
           skipLabel={t("home.hero.skip")}
         />
-        <div className="px-page pb-5 pt-6">
+        <div className="px-page pb-5 pt-14">
           <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
         </div>
         <FitText text={t("brand.name")} className="jost relative px-3 pb-5 leading-[0.8] text-white" />
