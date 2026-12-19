@@ -36,16 +36,16 @@ export type GraphLabels = {
 
 type Id = "base" | "lang" | "logic" | "resp" | "mid" | "prompt" | "verify" | "tools";
 
-const H = 12; // card height in drawing units (the drawing is 100 wide, 120 tall)
+const H = 13; // card height in drawing units (the drawing is 100 wide, 120 tall)
 const NODES: { id: Id; cx: number; cy: number; w: number; icon: string; badge?: "step1" | "core" | "step2"; when: [number, number] }[] = [
-  { id: "base", cx: 50, cy: 106, w: 36, icon: "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z", badge: "step1", when: [0, 0.24] },
-  { id: "lang", cx: 18, cy: 86, w: 34, icon: "M4 5h16v11H9l-5 4z", when: [0.16, 0.38] },
-  { id: "logic", cx: 52, cy: 74, w: 34, icon: "M6 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 7v10M18 7c0 6-12 3-12 10", when: [0.2, 0.42] },
-  { id: "resp", cx: 83, cy: 88, w: 34, icon: "M4 7h16M4 12h12M4 17h8", when: [0.24, 0.46] },
-  { id: "mid", cx: 50, cy: 52, w: 46, icon: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z", badge: "core", when: [0.38, 0.62] },
-  { id: "prompt", cx: 20, cy: 26, w: 34, icon: "M4 6l6 6-6 6M13 18h7", when: [0.56, 0.78] },
-  { id: "verify", cx: 80, cy: 30, w: 34, icon: "M4 12l5 5L20 6", when: [0.6, 0.82] },
-  { id: "tools", cx: 50, cy: 8, w: 36, icon: "M13 2L4 14h7l-1 8 9-12h-7z", badge: "step2", when: [0.76, 1] },
+  { id: "base", cx: 50, cy: 106, w: 38, icon: "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z", badge: "step1", when: [0, 0.24] },
+  { id: "lang", cx: 19, cy: 86, w: 36, icon: "M4 5h16v11H9l-5 4z", when: [0.16, 0.38] },
+  { id: "logic", cx: 52, cy: 72, w: 36, icon: "M6 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 7v10M18 7c0 6-12 3-12 10", when: [0.2, 0.42] },
+  { id: "resp", cx: 82, cy: 88, w: 36, icon: "M4 7h16M4 12h12M4 17h8", when: [0.24, 0.46] },
+  { id: "mid", cx: 50, cy: 52, w: 54, icon: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z", badge: "core", when: [0.38, 0.62] },
+  { id: "prompt", cx: 20, cy: 26, w: 36, icon: "M4 6l6 6-6 6M13 18h7", when: [0.56, 0.78] },
+  { id: "verify", cx: 80, cy: 30, w: 36, icon: "M4 12l5 5L20 6", when: [0.6, 0.82] },
+  { id: "tools", cx: 50, cy: 8, w: 38, icon: "M13 2L4 14h7l-1 8 9-12h-7z", badge: "step2", when: [0.76, 1] },
 ];
 const NODE = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<Id, (typeof NODES)[number]>;
 
@@ -207,17 +207,17 @@ export function ThinkingGraph({ labels }: { labels: GraphLabels }) {
                 }`}
                 style={{ opacity: on ? 1 : 0.62 }}
               >
-                <span className={`grid aspect-square h-[62%] shrink-0 place-items-center border transition-colors duration-500 ${lit ? "border-[#58b3ff]/70 bg-[#58b3ff]/20 text-[#bfe3ff]" : "border-white/25 bg-white/[0.08] text-[#a6d0fc]"}`}>
+                <span className={`grid aspect-square h-[58%] shrink-0 place-items-center border transition-colors duration-500 ${lit ? "border-[#58b3ff]/70 bg-[#58b3ff]/20 text-[#bfe3ff]" : "border-white/25 bg-white/[0.08] text-[#a6d0fc]"}`}>
                   <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" strokeLinejoin="miter">
                     <path d={n.icon} />
                   </svg>
                 </span>
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block truncate font-semibold text-white" style={{ fontSize: "clamp(11px,2.9cqw,17px)" }}>{title[n.id]}</span>
-                  <span className="mt-[0.4cqw] block truncate text-white/70" style={{ fontSize: "clamp(9px,2cqw,12px)" }}>{sub[n.id]}</span>
+                  <span className="block truncate font-semibold text-white" style={{ fontSize: "clamp(13px,3.7cqw,23px)" }}>{title[n.id]}</span>
+                  <span className="mt-[0.4cqw] block truncate text-white/70" style={{ fontSize: "clamp(11px,2.6cqw,16px)" }}>{sub[n.id]}</span>
                 </span>
                 {n.badge ? (
-                  <span className="absolute -top-[1.4cqw] right-[1.6cqw] border border-[#58b3ff]/70 bg-[#0c2150] px-[1.2cqw] py-px font-medium uppercase tracking-wide text-[#b5dcff]" style={{ fontSize: "clamp(8px,1.7cqw,11px)" }}>
+                  <span className="absolute -top-[1.4cqw] right-[1.6cqw] border border-[#58b3ff]/70 bg-[#0c2150] px-[1.2cqw] py-px font-medium uppercase tracking-wide text-[#b5dcff]" style={{ fontSize: "clamp(9px,2.1cqw,13px)" }}>
                     {badge[n.badge]}
                   </span>
                 ) : null}
