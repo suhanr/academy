@@ -29,7 +29,6 @@ import { cancelLiveSession, createLiveSession } from "@/server/learning/live";
 import { deleteQuiz, saveQuiz } from "@/server/learning/quiz";
 import { parseQuizText } from "@/server/learning/quiz-text";
 import { deleteVideo, retryVideo } from "@/server/video/upload";
-import { parseYouTubeId } from "@/lib/youtube";
 import { setSetting } from "@/server/settings/service";
 import { deleteMedia, updateMedia } from "@/server/media/service";
 import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
@@ -465,20 +464,20 @@ export async function deleteModuleAction(moduleId: string): Promise<AdminResult>
   });
 }
 
-/** Saves the home page hero video link. An empty value removes the video; anything that is not a YouTube link is refused. */
+/** Saves the home page hero video (a video from the media library) and its thumbnail. An empty value removes it. */
 export async function saveHeroVideoAction(form: FormData): Promise<AdminResult> {
   await requireAdmin();
-  const raw = shortText.safeParse(form.get("videoUrl") ?? "");
+  const raw = z.string().max(300).safeParse(form.get("video") ?? "");
   if (!raw.success) return INVALID;
   const value = raw.data.trim();
-  if (value && !parseYouTubeId(value)) return { ok: false, error: "admin.error.invalidVideoLink" };
+  if (value && !/^\/media\/[A-Za-z0-9]+(\?v=\d+)?$/.test(value)) return INVALID;
   // The thumbnail comes with the same form; a form without the field leaves the saved one alone.
   const thumb = form.has("heroImage") ? z.string().max(300).safeParse(form.get("heroImage") ?? "") : null;
   if (thumb && !thumb.success) return INVALID;
   const thumbnail = thumb?.success ? thumb.data.trim() : null;
   if (thumbnail && !/^\/media\/[A-Za-z0-9]+(\?v=\d+)?$/.test(thumbnail)) return INVALID;
   return runAdminAction("saveHeroVideoAction", async () => {
-    await setSetting("hero.videoUrl", value);
+    await setSetting("hero.video", value);
     if (thumbnail !== null) await setSetting("hero.image", thumbnail);
     revalidatePath("/");
     refreshAdmin();
@@ -501,7 +500,7 @@ export async function updateMediaAction(mediaId: string, form: FormData): Promis
   });
 }
 
-/** Deletes an image; courses that used it fall back to their generated cover. */
+/** Deletes a library file; courses that used it fall back to their generated cover, and the home page to its defaults. */
 export async function deleteMediaAction(mediaId: string): Promise<AdminResult> {
   const admin = await requireAdmin();
   const id = idField.safeParse(mediaId);

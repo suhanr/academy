@@ -75,7 +75,7 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
       fd({ title: "x", altText: "" }),
     ],
     deleteMediaAction: ["aaaaaaaaaaaaaaaaaaaaaaaaa"],
-    saveHeroVideoAction: [fd({ videoUrl: "https://youtu.be/dQw4w9WgXcQ" })],
+    saveHeroVideoAction: [fd({ video: "" })],
     enrollManuallyAction: [
       fd({ email: fx.targetEmail, courseId: fx.draftCourseId }),
     ],

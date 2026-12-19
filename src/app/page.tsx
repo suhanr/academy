@@ -19,8 +19,8 @@ import { RevealWords } from "@/components/home/Section";
 import { Icon } from "@/components/ui/Icon";
 import { formatBdt, formatNumber, formatTotalDuration } from "@/lib/format";
 import { getLang, getT, type Lang, type MessageKey } from "@/lib/i18n";
-import { parseYouTubeId, youTubePlayUrl } from "@/lib/youtube";
 import { getFeaturedCourse } from "@/server/home/featured";
+import { getHeroVideo } from "@/server/media/service";
 import { getSetting } from "@/server/settings/service";
 
 // Codes for the profession cards, in the style of a course catalogue.
@@ -41,8 +41,23 @@ export default async function HomePage() {
   const t = getT(lang);
   const tk = (key: string) => t(key as MessageKey);
   const locale = lang === "bn" ? "bn-BD" : "en-US";
-  const [course, heroVideo, heroImage] = await Promise.all([getFeaturedCourse(), getSetting("hero.videoUrl"), getSetting("hero.image")]);
-  const videoId = parseYouTubeId(heroVideo);
+  const [course, heroVideo, heroImage] = await Promise.all([getFeaturedCourse(), getSetting("hero.video"), getSetting("hero.image")]);
+  const video = await getHeroVideo(heroVideo);
+  const playerLabels = {
+    play: t("home.hero.play"),
+    pause: t("video.pause"),
+    mute: t("video.mute"),
+    unmute: t("video.unmute"),
+    fullscreen: t("video.fullscreen"),
+    close: t("video.close"),
+    seek: t("video.seek"),
+    speed: t("video.speed"),
+    back: t("video.back"),
+    forward: t("video.forward"),
+    expand: t("video.expand"),
+    shrink: t("video.shrink"),
+    more: t("video.more"),
+  };
   const n = (v: number) => formatNumber(v, lang);
   const n2 = (v: number) => new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }).format(v);
   // The lead, one sentence at a time, for the phone story. A sentence ends at । . ? or ! (a closing brace or quote may follow).
@@ -124,13 +139,17 @@ export default async function HomePage() {
 
           {/* Desktop: a standard 16:9 card in the lower right. It is solid: the thumbnail from /admin/settings fills it,
               or the blue motion picture when there is none. */}
-          <div className="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto" style={{ animationDelay: ".9s" }}>
-            <VideoCard
-              embedUrl={videoId ? youTubePlayUrl(videoId) : null}
+          {/* Playing: the box grows to the middle of the hero (60% of its height), and the "bigger view" button takes it to 82%. Both stay within the screen width. */}
+          <VideoCard
+              video={video}
               fallbackHref={courseHref}
               title={t("home.hero.videoTitle")}
-              playLabel={t("home.hero.play")}
-              className="video-glow aspect-video w-full dt:absolute dt:inset-0 dt:aspect-auto dt:h-full"
+              labels={playerLabels}
+              wrapClassName="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto dt:transition-[right,bottom,height] dt:duration-700 dt:ease-[cubic-bezier(.22,1,.36,1)]"
+              wrapPlayingClassName="dt:bottom-[calc(50%-min(30svh,21vw))]! dt:right-[calc(50%-min(53.33svh,37.33vw))]! dt:h-[min(60svh,42vw)]!"
+              wrapBigClassName="dt:bottom-[calc(50%-min(41svh,25.5vw))]! dt:right-[calc(50%-min(72.89svh,45.33vw))]! dt:h-[min(82svh,51vw)]!"
+              wrapStyle={{ animationDelay: ".9s" }}
+              className="video-glow aspect-video w-full dt:h-full dt:aspect-auto [&:fullscreen]:aspect-auto [&:fullscreen]:rounded-none"
               poster={
                 <div className="absolute inset-0">
                   {photo ? (
@@ -149,7 +168,6 @@ export default async function HomePage() {
                 </div>
               }
             />
-          </div>
 
           <div className="lift-in relative flex flex-wrap gap-3 tb:gap-x-9" style={{ animationDelay: ".65s" }}>
             <Link href={courseHref} className="btn-light h-[50px] min-w-0 flex-1 justify-center gap-2 px-3! tb:h-auto tb:flex-none tb:px-5!">
@@ -175,11 +193,11 @@ export default async function HomePage() {
           video={
             <div className="flex flex-col gap-9">
               <VideoCard
-                embedUrl={videoId ? youTubePlayUrl(videoId) : null}
+                video={video}
                 fallbackHref={courseHref}
                 title={t("home.hero.videoTitle")}
-                playLabel={t("home.hero.play")}
-                className="video-glow aspect-[10/7] w-full"
+                labels={playerLabels}
+                className="video-glow w-full [&:fullscreen]:aspect-auto [&:fullscreen]:rounded-none"
                 poster={
                   <div className="absolute inset-0">
                     {photo ? (

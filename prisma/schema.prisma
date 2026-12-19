@@ -401,7 +401,7 @@ model Media {
   altText   String   @default("")
   fileName  String
   mimeType  String
-  sizeBytes Int
+  sizeBytes BigInt
   width     Int?
   height    Int?
   createdAt DateTime @default(now())

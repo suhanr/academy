@@ -35,9 +35,9 @@ describe("security headers (next.config)", () => {
     }
   });
 
-  it("allows framing only YouTube's privacy-enhanced player", () => {
+  it("allows no framing at all", () => {
     const csp = buildCsp("abc", false);
-    expect(csp).toContain("frame-src https://www.youtube-nocookie.com;");
+    expect(csp).toContain("frame-src 'none';");
     expect(csp).toContain("frame-ancestors 'none'");
   });
 
