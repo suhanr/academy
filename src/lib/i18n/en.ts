@@ -310,6 +310,7 @@ export const en = {
   "nav.account": "Account menu",
   "nav.myLearning": "My learning",
   "nav.skip": "Skip to content",
+  "nav.top": "Back to top",
   "search.placeholder": "Search courses",
   "search.label": "Search courses",
   "search.submit": "Search",

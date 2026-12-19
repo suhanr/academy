@@ -31,7 +31,7 @@ DATABASE_URL=postgresql://academy:scratch-only@db:5432/academy
 APP_URL=https://academy.example.test
 MAIL_TRANSPORT=smtp
 SMTP_URL=smtp://user:pass@mail.example.test:587
-MAIL_FROM=Academy <no-reply@example.test>
+MAIL_FROM=Shikhi.AI <no-reply@example.test>
 NODE_ENV=production
 EOF
 

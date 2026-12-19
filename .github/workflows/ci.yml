@@ -40,7 +40,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://academy:academy@localhost:5432/academy_test
       APP_URL: http://localhost:3000
-      MAIL_FROM: Academy <no-reply@example.com>
+      MAIL_FROM: Shikhi.AI <no-reply@example.com>
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -85,7 +85,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://academy:academy@localhost:5432/academy_test
       APP_URL: http://localhost:3000
-      MAIL_FROM: Academy <no-reply@example.com>
+      MAIL_FROM: Shikhi.AI <no-reply@example.com>
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

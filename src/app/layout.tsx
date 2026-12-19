@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getLang, getT } from "@/lib/i18n";
 import "./globals.css";
@@ -29,6 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
         </div>
         <SiteFooter />
+        <ScrollToTop label={t("nav.top")} />
       </body>
     </html>
   );

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ConsoleMailer, DisabledMailer, MailDisabledError, SmtpMailer, getMailer } from "@/server/mail/mailer";
+import { ConsoleMailer, DisabledMailer, MailDisabledError, SmtpMailer, getMailer, senderFor } from "@/server/mail/mailer";
 import { InMemoryMailer } from "../helpers/mailer";
 
 describe("getMailer", () => {
@@ -83,5 +83,12 @@ describe("InMemoryMailer", () => {
     await mailer.send({ to: "b@example.com", subject: "two", text: "2" });
     expect(mailer.sent.map((m) => m.subject)).toEqual(["one", "two"]);
     expect(mailer.sent[1].to).toBe("b@example.com");
+  });
+});
+
+describe("senderFor", () => {
+  it("shows the brand name and keeps the address from MAIL_FROM", () => {
+    expect(senderFor("Academy <no-reply@example.com>")).toEqual({ name: "Shikhi.AI", address: "no-reply@example.com" });
+    expect(senderFor("no-reply@example.com")).toEqual({ name: "Shikhi.AI", address: "no-reply@example.com" });
   });
 });

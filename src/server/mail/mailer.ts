@@ -1,5 +1,8 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "@/lib/env";
+import { en } from "@/lib/i18n/en";
+
+const BRAND_NAME = en["brand.name"];
 
 export type MailMessage = { to: string; subject: string; text: string };
 
@@ -31,6 +34,12 @@ export class DisabledMailer implements Mailer {
   }
 }
 
+/** The sender keeps the address from MAIL_FROM but always shows the brand name, so a rename needs no server change. */
+export function senderFor(from: string): { name: string; address: string } {
+  const m = /<([^<>]+)>\s*$/.exec(from.trim());
+  return { name: BRAND_NAME, address: (m ? m[1] : from).trim() };
+}
+
 export class SmtpMailer implements Mailer {
   private readonly transport: Transporter;
 
@@ -40,7 +49,7 @@ export class SmtpMailer implements Mailer {
 
   async send(msg: MailMessage): Promise<void> {
     await this.transport.sendMail({
-      from: this.from,
+      from: senderFor(this.from),
       to: msg.to,
       subject: msg.subject,
       text: msg.text,

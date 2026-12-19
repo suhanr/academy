@@ -284,7 +284,7 @@ same_as() {
 TOKEN="ghp_$(hex40)"
 # A literal '$' in the SMTP password, plus '${HOME}' and '$(id)' that must stay literal text.
 SMTP_VALUE='smtp://mailer:pa$$w0rd${HOME}$(id)@smtp.example.com:587'
-MAIL_FROM_VALUE='Academy <no-reply@academy.suhanurrahman.com>'
+MAIL_FROM_VALUE='Shikhi.AI <no-reply@academy.suhanurrahman.com>'
 provision_input() {
   printf 'GHCR_USER=suhanr\nGHCR_TOKEN=%s\nSMTP_URL=%s\nMAIL_FROM=%s\n' "$TOKEN" "$SMTP_VALUE" "$MAIL_FROM_VALUE"
 }
@@ -323,7 +323,7 @@ reject_provision "a single quote" "$(subst MAIL_FROM= "MAIL_FROM=$SQ")"
 reject_provision "a backslash" "$(subst SMTP_URL=smtp:// "SMTP_URL=smtp://a$BS")"
 reject_provision "a backtick" "$(subst SMTP_URL=smtp:// "SMTP_URL=smtp://${BT}id$BT")"
 reject_provision "a '#' (comment)" "$(subst SMTP_URL=smtp:// "SMTP_URL=smtp://a#b")"
-reject_provision "a trailing space" "$(subst "MAIL_FROM=Academy <no-reply@academy.suhanurrahman.com>" "MAIL_FROM=a@b.c ")"
+reject_provision "a trailing space" "$(subst "MAIL_FROM=Shikhi.AI <no-reply@academy.suhanurrahman.com>" "MAIL_FROM=a@b.c ")"
 reject_provision "a leading space" "$(subst MAIL_FROM= "MAIL_FROM= ")"
 reject_provision "an empty value" "$(subst GHCR_USER=suhanr GHCR_USER=)"
 reject_provision "a hostile GHCR_USER" "$(subst GHCR_USER=suhanr "GHCR_USER=a;id")"
