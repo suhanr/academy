@@ -170,11 +170,7 @@ export default async function HomePage() {
       <section className="bg-ink dt:hidden">
         <HeroStory
           headline={<Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />}
-          sentences={leadSentences.map((sentence, k) => (
-            <p key={k} className={`${sentenceSize(sentence)} [&_strong]:font-semibold [&_strong]:text-[#8fc6ff]`}>
-              <Rich text={sentence} />
-            </p>
-          ))}
+          sentences={leadSentences.map((text) => ({ text, size: sentenceSize(text) }))}
           video={
             <div className="flex flex-col gap-4">
               <VideoCard
