@@ -25,9 +25,9 @@ export async function SiteHeader() {
   const menuItem = "flex min-h-11 w-full items-center gap-3 px-3 text-left text-[15px] text-white/85 transition-colors hover:bg-white/10 hover:text-white";
   const initial = user ? (user.name.trim().charAt(0) || "?").toUpperCase() : "";
 
-  const langForm = (
+  const langForm = (big: boolean) => (
     <form action={setLanguageAction.bind(null, otherLang)}>
-      <button type="submit" lang={otherLang} className="inline-flex h-10 cursor-pointer items-center gap-2 px-3 text-[15px] font-medium text-white/85 transition-colors hover:text-white">
+      <button type="submit" lang={otherLang} className={`inline-flex cursor-pointer items-center gap-2 px-3 font-medium text-white/85 ${big ? "h-12 text-lg" : "h-10 text-[15px]"} transition-colors hover:text-white`}>
         <Icon name="globe" className="h-4 w-4" />
         {t("lang.switch")}
       </button>
@@ -45,8 +45,8 @@ export async function SiteHeader() {
         </Link>
 
         <MenuPanel items={nav} menuLabel={t("nav.menu")} closeLabel={t("nav.menuClose")}>
-          <div className="flex flex-wrap items-center gap-2 p-2">
-            {langForm}
+          <div className="flex flex-wrap items-center gap-2 px-page py-4 tb:p-2">
+            {langForm(true)}
             {user ? null : (
               <Link href="/login" className="btn-ghost tb:hidden">
                 <Icon name="user" className="h-4 w-4" />
@@ -57,7 +57,7 @@ export async function SiteHeader() {
         </MenuPanel>
 
         <div className="ml-auto flex items-center gap-2 dt:ml-0 dt:flex-1 dt:justify-end">
-          <div className="hidden dt:block">{langForm}</div>
+          <div className="hidden dt:block">{langForm(false)}</div>
           {user ? (
             <details className="group relative">
               <summary aria-label={t("nav.account")} className="flex h-10 cursor-pointer items-center gap-2 pl-1 pr-2">
