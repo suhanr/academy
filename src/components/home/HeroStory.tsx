@@ -248,7 +248,7 @@ export function HeroStory({
           className={`${itemClass} ${textWidth}`}
           style={itemStyle(0)}
         >
-          <div className="lift-in dt:text-center" style={{ animationDelay: "1.1s" }}>
+          <div className="lift-in text-center" style={{ animationDelay: "1.1s" }}>
             {headline}
           </div>
         </div>
