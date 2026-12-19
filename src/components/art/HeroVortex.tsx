@@ -14,6 +14,7 @@ import { useEffect, useRef } from "react";
  * screen, and with reduced motion it draws a single still frame.
  */
 const TAU = Math.PI * 2;
+const SPEED = 3.2; // how fast everything moves, relative to the first version
 const SAMPLES = 40;
 const TILT = 0.24; // radians the funnel leans towards the viewer
 const CT = Math.cos(TILT);
@@ -222,11 +223,11 @@ export function HeroVortex() {
       if (!visible || document.hidden) return;
       const dt = Math.min(0.05, (now - (last || now)) / 1000);
       last = now;
-      rot += dt * 0.14;
+      rot += dt * 0.14 * SPEED;
       push += (pushTo - push) * Math.min(1, dt * 6);
-      for (const d of dots) d.t = (d.t + d.speed * dt) % 1;
+      for (const d of dots) d.t = (d.t + d.speed * dt * SPEED) % 1;
       for (const c of comets) {
-        c.t += c.speed * dt;
+        c.t += c.speed * dt * SPEED;
         if (c.t - c.len > 1) {
           c.t = 0;
           c.strand = (c.strand + 17) % strands;

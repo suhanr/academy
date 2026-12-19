@@ -54,6 +54,7 @@ export default async function HomePage() {
     expand: t("video.expand"),
     shrink: t("video.shrink"),
     more: t("video.more"),
+    volume: t("video.volume"),
   };
   const n = (v: number) => formatNumber(v, lang);
   const n2 = (v: number) => new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }).format(v);
@@ -108,7 +109,7 @@ export default async function HomePage() {
                 fallbackHref={courseHref}
                 title={t("home.hero.videoTitle")}
                 labels={playerLabels}
-                wrapClassName="mx-auto w-full transition-[width] duration-700 ease-[cubic-bezier(.22,1,.36,1)] dt:relative dt:left-1/2 dt:mx-0 dt:w-[min(52rem,100%,calc((100svh-260px)*16/9))] dt:-translate-x-1/2"
+                wrapClassName="mx-auto w-full transition-[width] duration-700 ease-[cubic-bezier(.22,1,.36,1)] dt:relative dt:left-1/2 dt:mx-0 dt:w-[min(52rem,100%,calc((100svh-300px)*16/9))] dt:-translate-x-1/2"
                 wrapPlayingClassName="dt:w-[min(72rem,80vw,calc((100svh-300px)*16/9))]!"
                 wrapBigClassName="dt:w-[min(100rem,94vw,calc((100svh-190px)*16/9))]!"
                 backdrop={false}
@@ -147,7 +148,7 @@ export default async function HomePage() {
         <div className="px-page pb-5 pt-14">
           <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
         </div>
-        <FitText text={t("brand.name")} className="jost relative px-3 pb-5 leading-[0.8] text-white" />
+        <FitText text={t("brand.name")} className="jost relative mx-auto px-3 pb-5 leading-[0.8] text-white dt:w-[min(44rem,56%)]" />
       </section>
 
       {/* ---------- 01 Manifesto ---------- */}

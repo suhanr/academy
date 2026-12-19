@@ -323,6 +323,7 @@ export const bn: Record<MessageKey, string> = {
   "video.back": "১০ সেকেন্ড পিছনে",
   "video.forward": "১০ সেকেন্ড সামনে",
   "video.expand": "বড় করুন",
+  "video.volume": "ভলিউম",
   "video.more": "আরও অপশন",
   "video.shrink": "ছোট করুন",
   "search.placeholder": "কোর্স খুঁজুন",

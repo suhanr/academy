@@ -17,6 +17,7 @@ export type VideoCardLabels = {
   expand: string;
   shrink: string;
   more: string;
+  volume: string;
 };
 
 /** A video of the media library, played from this server. The sprite is a sheet of small frames for the seek bar preview. */
@@ -82,6 +83,7 @@ export function VideoCard({
   const [buffering, setBuffering] = useState(false);
   const [paused, setPaused] = useState(true);
   const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(video?.durationSec ?? 0);
   const [rate, setRate] = useState(1);
@@ -190,7 +192,15 @@ export function VideoCard({
   }, []);
   const toggleMute = useCallback(() => {
     const v = videoRef.current;
-    if (v) v.muted = !v.muted;
+    if (!v) return;
+    if (v.muted && v.volume === 0) v.volume = 0.5;
+    v.muted = !v.muted;
+  }, []);
+  const changeVolume = useCallback((x: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.volume = clamp(x, 0, 1);
+    v.muted = x <= 0;
   }, []);
   const fullscreen = useCallback(() => {
     const el = overlay ? overlayRef.current : cardRef.current;
@@ -273,7 +283,8 @@ export function VideoCard({
   };
 
   const pct = duration ? clamp((time / duration) * 100, 0, 100) : 0;
-  const square = "grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-white/15 bg-ink/55 text-white backdrop-blur-sm transition-colors hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff]";
+  const square = "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8fc6ff]";
+  const solid = "border border-white/15 bg-ink/70";
   const icon = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "h-[18px] w-[18px]" } as const;
 
   const interact = active
@@ -297,7 +308,7 @@ export function VideoCard({
         preload="auto"
         disablePictureInPicture
         aria-label={title}
-        className="absolute inset-0 h-full w-full bg-black object-contain"
+        className="absolute inset-0 h-full w-full rounded-2xl bg-black object-contain [:fullscreen_&]:rounded-none"
         onLoadedMetadata={(e) => {
           const d = e.currentTarget.duration;
           if (Number.isFinite(d) && d > 0) setDuration(d);
@@ -321,7 +332,10 @@ export function VideoCard({
           setPaused(true);
           setAwake(true);
         }}
-        onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+        onVolumeChange={(e) => {
+          setMuted(e.currentTarget.muted);
+          setVolume(e.currentTarget.volume);
+        }}
         onRateChange={(e) => setRate(e.currentTarget.playbackRate)}
         onEnded={stop}
         onError={() => setFailed(true)}
@@ -348,79 +362,83 @@ export function VideoCard({
       </button>
 
       <div className={`transition-opacity duration-300 ${showBar ? "opacity-100" : "pointer-events-none opacity-0"}`}>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(transparent,rgb(1_9_22/0.82))]" />
-        <button type="button" onClick={stop} aria-label={labels.close} className={`${square} absolute right-3 top-3`}>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 rounded-b-2xl bg-[linear-gradient(transparent,rgb(1_9_22/0.7))] [:fullscreen_&]:rounded-none" />
+        <button type="button" onClick={stop} aria-label={labels.close} className={`${square} ${solid} absolute right-3 top-3`}>
           <svg {...icon} className="h-4 w-4" strokeWidth={2.4}>
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
         </button>
 
-        <div className="absolute inset-x-3 bottom-2.5 flex flex-col gap-1.5 text-white max-tb:flex-row max-tb:items-center">
-          {/* Seek bar: a thin amber line with a white handle; hover or drag shows the time. */}
-          <div
-            ref={barRef}
-            role="slider"
-            tabIndex={0}
-            aria-label={labels.seek}
-            aria-valuemin={0}
-            aria-valuemax={Math.floor(duration)}
-            aria-valuenow={Math.floor(time)}
-            aria-valuetext={`${clock(time)} / ${clock(duration)}`}
-            onPointerDown={onBarDown}
-            onPointerMove={onBarMove}
-            onPointerUp={onBarUp}
-            onPointerCancel={onBarUp}
-            onPointerLeave={() => {
-              if (!dragging.current) setHover(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowLeft") seekBy(-5);
-              else if (e.key === "ArrowRight") seekBy(5);
-              else if (e.key === "Home") seekTo(0);
-              else if (e.key === "End") seekTo(1);
-              else return;
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            className="group/bar relative h-5 cursor-pointer max-tb:order-3 max-tb:min-w-0 max-tb:flex-1 touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff]"
-          >
-            <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-white/25">
-              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: ACCENT }} />
-            </div>
-            <span className="absolute top-1/2 h-3.5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px] bg-white shadow" style={{ left: `${pct}%` }} />
-            {hover !== null && duration ? <Preview hover={hover} duration={duration} sprite={video?.sprite ?? null} /> : null}
-          </div>
-
-          <div className="flex items-center gap-1.5 max-tb:contents">
-            <button type="button" onClick={toggle} aria-label={paused ? labels.play : labels.pause} className={`${square} max-tb:order-1`}>
+        {/* One line along the bottom, like a thin bar: play, time, the seek line, volume, speed, size. It adapts to the width of the player itself. */}
+        <div className="@container absolute inset-x-2 bottom-2 text-white">
+          <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-ink/65 px-1.5 py-1">
+            <button type="button" onClick={toggle} aria-label={paused ? labels.play : labels.pause} className={square}>
               {paused ? (
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="currentColor" aria-hidden="true">
                   <path d="M7 4.5v15l13-7.5z" />
                 </svg>
               ) : (
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="currentColor" aria-hidden="true">
                   <path d="M6 4.5h4v15H6zm8 0h4v15h-4z" />
                 </svg>
               )}
             </button>
-            <button type="button" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} max-tb:hidden`}>
+            <button type="button" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} hidden @[34rem]:grid`}>
               <SkipIcon dir="back" />
             </button>
-            <button type="button" onClick={() => seekBy(10)} aria-label={labels.forward} title={labels.forward} className={`${square} max-tb:hidden`}>
+            <button type="button" onClick={() => seekBy(10)} aria-label={labels.forward} title={labels.forward} className={`${square} hidden @[34rem]:grid`}>
               <SkipIcon dir="fwd" />
             </button>
-            <span className="label ml-1.5 shrink-0 whitespace-nowrap tabular-nums text-white/90 max-tb:order-2 max-tb:ml-0.5">
-              {clock(time)} <span className="text-white/55 max-[380px]:hidden">/ {clock(duration)}</span>
+            <span className="label mx-1 shrink-0 whitespace-nowrap tabular-nums text-white/90">
+              {clock(time)} <span className="hidden text-white/55 @[24rem]:inline">/ {clock(duration)}</span>
             </span>
 
-            <span className="flex-1 max-tb:hidden" />
+            {/* The seek line: amber up to now, a white handle; hovering or dragging shows the time and a small frame. */}
+            <div
+              ref={barRef}
+              role="slider"
+              tabIndex={0}
+              aria-label={labels.seek}
+              aria-valuemin={0}
+              aria-valuemax={Math.floor(duration)}
+              aria-valuenow={Math.floor(time)}
+              aria-valuetext={`${clock(time)} / ${clock(duration)}`}
+              onPointerDown={onBarDown}
+              onPointerMove={onBarMove}
+              onPointerUp={onBarUp}
+              onPointerCancel={onBarUp}
+              onPointerLeave={() => {
+                if (!dragging.current) setHover(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft") seekBy(-5);
+                else if (e.key === "ArrowRight") seekBy(5);
+                else if (e.key === "Home") seekTo(0);
+                else if (e.key === "End") seekTo(1);
+                else return;
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              className="group/bar relative mx-1 h-6 min-w-8 flex-1 cursor-pointer touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff]"
+            >
+              <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-white/25">
+                <div className="h-full rounded-full" style={{ width: `${pct}%`, background: ACCENT }} />
+              </div>
+              <span className="absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-[3px] bg-white shadow" style={{ left: `${pct}%` }} />
+              {hover !== null && duration ? <Preview hover={hover} duration={duration} sprite={video?.sprite ?? null} /> : null}
+            </div>
 
-            <div ref={menuRef} className="relative max-tb:hidden">
-              <button type="button" onClick={() => setMenu((v) => !v)} aria-label={labels.speed} title={labels.speed} aria-haspopup="menu" aria-expanded={menu} className={`${square} label w-auto min-w-9 px-2 tabular-nums`}>
+            <button type="button" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} title={muted ? labels.unmute : labels.mute} className={`${square} hidden @[34rem]:grid`}>
+              <MuteIcon muted={muted || volume === 0} />
+            </button>
+            <VolumeLine value={muted ? 0 : volume} onChange={changeVolume} label={labels.volume} className="hidden w-16 @[42rem]:block" />
+
+            <div ref={menuRef} className="relative hidden @[34rem]:block">
+              <button type="button" onClick={() => setMenu((v) => !v)} aria-label={labels.speed} title={labels.speed} aria-haspopup="menu" aria-expanded={menu} className={`${square} label w-auto min-w-8 px-1.5 tabular-nums`}>
                 {rateText(rate)}
               </button>
               {menu ? (
-                <ul role="menu" className="absolute bottom-11 right-0 z-10 w-24 overflow-hidden rounded-xl border border-white/15 bg-ink/95 py-1 shadow-lift backdrop-blur">
+                <ul role="menu" className="absolute bottom-10 right-0 z-10 w-24 overflow-hidden rounded-xl border border-white/15 bg-ink/95 py-1 shadow-lift">
                   {RATES.map((r) => (
                     <li key={r} role="none">
                       <button type="button" role="menuitemradio" aria-checked={r === rate} onClick={() => chooseRate(r)} className="label flex w-full items-center justify-between px-3 py-1.5 text-left tabular-nums text-white/90 hover:bg-white/10">
@@ -432,30 +450,32 @@ export function VideoCard({
                 </ul>
               ) : null}
             </div>
-            <button type="button" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} className={`${square} max-tb:hidden`}>
-              <MuteIcon muted={muted} />
-            </button>
-            {/* On a phone the row keeps only play, time and full screen; the rest sits behind a three dot button. */}
-            <div ref={moreRef} className="relative tb:hidden max-tb:order-4">
+
+            {/* Narrow players keep only play, time, seek line and full screen; the rest sits behind a three dot button. */}
+            <div ref={moreRef} className="relative @[34rem]:hidden">
               <button type="button" onClick={() => setMore((v) => !v)} aria-label={labels.more} aria-haspopup="menu" aria-expanded={more} className={square}>
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="currentColor" aria-hidden="true">
                   <circle cx="5" cy="12" r="1.9" />
                   <circle cx="12" cy="12" r="1.9" />
                   <circle cx="19" cy="12" r="1.9" />
                 </svg>
               </button>
               {more ? (
-                <div role="menu" className="absolute bottom-11 right-0 z-10 w-52 space-y-2 rounded-xl border border-white/15 bg-ink/95 p-2 text-white shadow-lift backdrop-blur">
+                <div role="menu" className="absolute bottom-10 right-0 z-10 w-52 space-y-2 rounded-xl border border-white/15 bg-ink/95 p-2 text-white shadow-lift">
                   <div className="flex gap-2">
-                    <button type="button" role="menuitem" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} flex-1`}>
+                    <button type="button" role="menuitem" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} ${solid} flex-1`}>
                       <SkipIcon dir="back" />
                     </button>
-                    <button type="button" role="menuitem" onClick={() => seekBy(10)} aria-label={labels.forward} title={labels.forward} className={`${square} flex-1`}>
+                    <button type="button" role="menuitem" onClick={() => seekBy(10)} aria-label={labels.forward} title={labels.forward} className={`${square} ${solid} flex-1`}>
                       <SkipIcon dir="fwd" />
                     </button>
-                    <button type="button" role="menuitem" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} title={muted ? labels.unmute : labels.mute} className={`${square} flex-1`}>
-                      <MuteIcon muted={muted} />
+                    <button type="button" role="menuitem" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} title={muted ? labels.unmute : labels.mute} className={`${square} ${solid} flex-1`}>
+                      <MuteIcon muted={muted || volume === 0} />
                     </button>
+                  </div>
+                  <div>
+                    <p className="label px-1 text-white/60">{labels.volume}</p>
+                    <VolumeLine value={muted ? 0 : volume} onChange={changeVolume} label={labels.volume} className="w-full" />
                   </div>
                   <div>
                     <p className="label px-1 pb-1 text-white/60">{labels.speed}</p>
@@ -481,12 +501,13 @@ export function VideoCard({
                 </div>
               ) : null}
             </div>
+
             {/* A bigger view inside the page (desktop), and the browser's full screen. */}
             <button type="button" onClick={() => setBig((v) => !v)} aria-label={big ? labels.shrink : labels.expand} title={big ? labels.shrink : labels.expand} aria-pressed={big} className={`${square} max-dt:hidden`}>
               <svg {...icon}>{big ? <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /> : <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />}</svg>
             </button>
             {canFull ? (
-              <button type="button" onClick={fullscreen} aria-label={labels.fullscreen} title={labels.fullscreen} className={`${square} max-tb:order-5`}>
+              <button type="button" onClick={fullscreen} aria-label={labels.fullscreen} title={labels.fullscreen} className={square}>
                 <svg {...icon}>
                   <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
                 </svg>
@@ -502,7 +523,7 @@ export function VideoCard({
     <div ref={wrapRef} className={`${wrapClassName} ${active ? wrapPlayingClassName : ""} ${active && big ? wrapBigClassName : ""}`} style={wrapStyle}>
       {/* On desktop a dimmed backdrop takes the page behind the card. It sits in <body>, because the card's box is moved by an animation and would trap a fixed layer. */}
       {active && backdrop
-        ? createPortal(<button type="button" tabIndex={-1} aria-hidden="true" onClick={stop} className="fixed inset-0 z-[9] hidden cursor-default bg-ink/80 backdrop-blur-[2px] dt:block" />, document.body)
+        ? createPortal(<button type="button" tabIndex={-1} aria-hidden="true" onClick={stop} className="fixed inset-0 z-[9] hidden cursor-default bg-ink/85 dt:block" />, document.body)
         : null}
       {/* The card is a thin glass frame around the picture. */}
       <div ref={cardRef} className={`relative overflow-hidden rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25 [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} {...(overlay ? {} : interact)}
@@ -534,12 +555,58 @@ export function VideoCard({
       {/* Phone: the playing video takes the whole screen (portrait); the 16:9 picture sits in the middle on black. The full screen button turns it landscape. */}
       {active && overlay
         ? createPortal(
-            <div ref={overlayRef} className="fixed inset-0 z-[60] flex items-center justify-center overscroll-none bg-black [&:fullscreen]:z-auto" {...interact}>
-              <div className="relative aspect-video w-[min(100%,calc(100dvh*16/9))] overflow-hidden bg-ink [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:w-full">{playerUi}</div>
+            <div ref={overlayRef} className="fixed inset-0 z-[60] flex items-center justify-center overscroll-none bg-ink/85 px-2 [&:fullscreen]:z-auto [&:fullscreen]:bg-black [&:fullscreen]:px-0" {...interact}>
+              {/* The same glass frame as the card, popping up over the page and growing to the full width. */}
+              <div className="pop-in video-glow w-[min(100%,calc((100dvh-1rem)*16/9))] rounded-[22px] bg-[#0b2a5c] p-1.5 ring-1 ring-white/25 [:fullscreen_&]:h-full [:fullscreen_&]:w-full [:fullscreen_&]:rounded-none [:fullscreen_&]:bg-black [:fullscreen_&]:p-0 [:fullscreen_&]:shadow-none [:fullscreen_&]:ring-0">
+                {/* No clipping here, so the phone's three dot menu may reach above the picture. */}
+                <div className="relative aspect-video rounded-2xl bg-ink [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:rounded-none">{playerUi}</div>
+              </div>
             </div>,
             document.body,
           )
         : null}
+    </div>
+  );
+}
+
+/** A volume line: amber up to the level, a white handle; click or drag, or use the arrow keys. */
+function VolumeLine({ value, onChange, label, className = "" }: { value: number; onChange: (v: number) => void; label: string; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef(false);
+  const at = (e: ReactPointerEvent) => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r && r.width) onChange(clamp((e.clientX - r.left) / r.width, 0, 1));
+  };
+  return (
+    <div
+      ref={ref}
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(value * 100)}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = true;
+        at(e);
+      }}
+      onPointerMove={(e) => drag.current && at(e)}
+      onPointerUp={() => (drag.current = false)}
+      onPointerCancel={() => (drag.current = false)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowDown") onChange(value - 0.1);
+        else if (e.key === "ArrowRight" || e.key === "ArrowUp") onChange(value + 0.1);
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      className={`relative h-6 shrink-0 cursor-pointer touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff] ${className}`}
+    >
+      <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-white/25">
+        <div className="h-full rounded-full" style={{ width: `${value * 100}%`, background: ACCENT }} />
+      </div>
+      <span className="absolute top-1/2 h-3 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-[3px] bg-white shadow" style={{ left: `${value * 100}%` }} />
     </div>
   );
 }
