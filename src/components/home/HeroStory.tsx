@@ -129,7 +129,9 @@ export function HeroStory({
         const o = weight(d, isVideo ? 1.1 : 0.68);
         const s = 1 - Math.min(1, Math.abs(d)) * 0.06;
         el.style.opacity = o.toFixed(3);
-        const lift = isVideo ? rest * 0.8 : 0;
+        // At the end the video sits low so there is no empty gap under its buttons. The cue sentence above it follows part of
+        // the way down, so there is no big empty gap above the video either.
+        const lift = isVideo ? rest * 0.8 : i === count - 2 ? rest * 0.5 * clamp(f - (count - 3)) : 0;
         el.style.transform = `translate3d(0,calc(-50% + ${(d * step + lift).toFixed(1)}px),0) scale(${s.toFixed(3)})`;
         el.style.pointerEvents = o > 0.6 ? "auto" : "none";
         if (i > 0 && !isVideo) {
