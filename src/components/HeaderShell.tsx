@@ -1,15 +1,16 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
- * The navigation card floats at the top. On the home page it hovers over the hero as frosted glass and turns
- * solid navy once the hero has been scrolled past; everywhere else it is solid and the header holds its space
- * in the page flow, so content starts below the card. The header itself never catches clicks, only the card.
+ * The bar always stays at the top. On the home page it is transparent over the hero, as it always was,
+ * and turns solid navy only once the hero section has been scrolled past; everywhere else it is solid
+ * navy. Open menus close when the page changes.
  */
 export function HeaderShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const ref = useRef<HTMLElement>(null);
   const overlay = pathname === "/";
   const [scrolled, setScrolled] = useState(false);
 
@@ -27,11 +28,12 @@ export function HeaderShell({ children }: { children: ReactNode }) {
     };
   }, [pathname]);
 
+  useEffect(() => {
+    ref.current?.querySelectorAll("details[open]").forEach((d) => d.removeAttribute("open"));
+  }, [pathname]);
+
   return (
-    <header
-      data-solid={!overlay || scrolled ? "" : undefined}
-      className={`group no-print pointer-events-none z-40 text-white ${overlay ? "fixed inset-x-0 top-0 h-[72px]" : "sticky top-0 h-[72px]"}`}
-    >
+    <header ref={ref} className={`no-print z-40 text-white has-[details[open]]:bg-ink has-[[data-menu-open]]:bg-ink ${overlay ? `fixed inset-x-0 top-0 transition-colors duration-200 ${scrolled ? "bg-ink" : ""}` : "sticky top-0 bg-ink"}`}>
       {children}
     </header>
   );

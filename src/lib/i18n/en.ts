@@ -307,6 +307,7 @@ export const en = {
   "nav.privacy": "Privacy policy",
   "nav.refund": "Refund policy",
   "nav.menu": "Menu",
+  "nav.menuClose": "Close menu",
   "nav.account": "Account menu",
   "nav.myLearning": "My learning",
   "nav.skip": "Skip to content",
