@@ -2,9 +2,6 @@ import { Fragment } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CommonSenseStack, type StackLabels } from "@/components/art/CommonSenseStack";
-import { HeroBackdrop } from "@/components/art/HeroBackdrop";
-import { HeroVortex } from "@/components/art/HeroVortex";
-import { HeroField } from "@/components/art/HeroField";
 import { HeroMotion } from "@/components/art/HeroMotion";
 import { ProfessionArt } from "@/components/art/ProfessionArt";
 import { TeacherArt } from "@/components/art/TeacherArt";
@@ -67,7 +64,7 @@ export default async function HomePage() {
     .filter(Boolean);
   const sentenceSize = (x: string) => {
     const len = x.replace(/[{}]/g, "").length;
-    return len < 70 ? "text-[26px] leading-[1.5] tb:text-[34px]" : len < 130 ? "text-[22px] leading-[1.6] tb:text-[30px]" : "text-[19px] leading-[1.65] tb:text-[27px]";
+    return len < 70 ? "text-[26px] leading-[1.5] tb:text-[34px] dt:text-[46px]" : len < 130 ? "text-[22px] leading-[1.6] tb:text-[30px] dt:text-[40px]" : "text-[19px] leading-[1.65] tb:text-[27px] dt:text-[34px]";
   };
   const courseHref = course ? `/courses/${course.slug}` : "/courses";
   const stack: StackLabels = {
@@ -99,96 +96,10 @@ export default async function HomePage() {
   return (
     <main className="bg-ink text-white">
       {/* ---------- Hero ---------- */}
-      <section className="hero-ground relative hidden flex-col overflow-hidden pb-5 pt-[78px] dt:flex dt:min-h-[max(100svh,860px)] dt:pb-0 dt:pt-0">
-        {/* Desktop only: the motion picture is the right-hand panel. Phones and tablets use a plain gradient. */}
-        <div className="absolute inset-0 hidden overflow-hidden dt:inset-auto dt:right-0 dt:top-0 dt:block dt:h-[92%] dt:w-[72%]">
-          <div className="photo-in absolute inset-0">
-            <HeroMotion calm />
-          </div>
-        </div>
-        {/* Shades: blue from the left, night from the bottom. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,#0e67d8_30%,#0e67d800_46%)] dt:block" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(#01091600_80%,#01091699_92%,#010916_100%)] dt:block" />
-
-        {/* Slow animated backdrop in the site's blue, white and black: drifting light, a beam, a moving grid floor. */}
-        <div className="hidden dt:block">
-          <HeroBackdrop />
-        </div>
-        {/* Desktop: a faint twisting vortex of strands, dots and comets, in blue and white. Phones and tablets show only the plain blue-to-night gradient of the section. */}
-        <div className="absolute inset-0 hidden dt:block">
-          <HeroVortex />
-        </div>
-        {/* Desktop: a light dark gradient (the site's night colour) behind the text column so the words stand out. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden w-[68%] bg-[linear-gradient(90deg,rgb(1_9_22/0.82)_0%,rgb(1_9_22/0.64)_45%,transparent_100%)] dt:block" />
-
-        {/* Motion over the whole hero, behind the text. */}
-        <div className="hidden dt:block">
-          <HeroField />
-        </div>
-
-        {/* Desktop: the three-step picture, fitted to the box right of the text and above the video card. Kept light so the text stays the focus. */}
-        <div aria-hidden="true" className="pointer-events-none absolute left-[58%] right-page top-[12%] hidden h-[44%] opacity-75 dt:block">
-          <CommonSenseStack labels={stack} variant="wide" idPrefix="hsw" />
-        </div>
-
-        <div className="relative mt-12 flex flex-col gap-6 px-page tb:mt-20 dt:static dt:mb-16 dt:ml-[var(--gutter)] dt:mt-0 dt:w-[min(52rem,62%)] dt:gap-7 dt:px-0 dt:pt-[max(170px,18svh)]">
-          <Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] dt:text-[64px] min-[1320px]:text-[72px] min-[1600px]:text-[84px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />
-          <p className="lift-in relative max-w-[44rem] text-base leading-[1.75] text-white/85 tb:text-[17px] dt:max-w-[38rem]" style={{ animationDelay: ".5s" }}>
-            <Rich text={t("home.hero.lead")} />
-          </p>
-
-          {/* Desktop: a standard 16:9 card in the lower right. It is solid: the thumbnail from /admin/settings fills it,
-              or the blue motion picture when there is none. */}
-          {/* Playing: the box grows to the middle of the hero (60% of its height), and the "bigger view" button takes it to 82%. Both stay within the screen width. */}
-          <VideoCard
-              video={video}
-              fallbackHref={courseHref}
-              title={t("home.hero.videoTitle")}
-              labels={playerLabels}
-              wrapClassName="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto dt:transition-[right,bottom,height] dt:duration-700 dt:ease-[cubic-bezier(.22,1,.36,1)]"
-              wrapPlayingClassName="dt:bottom-[calc(50%-min(30svh,21vw))]! dt:right-[calc(50%-min(53.33svh,37.33vw))]! dt:h-[min(60svh,42vw)]!"
-              wrapBigClassName="dt:bottom-[calc(50%-min(41svh,25.5vw))]! dt:right-[calc(50%-min(72.89svh,45.33vw))]! dt:h-[min(82svh,51vw)]!"
-              wrapStyle={{ animationDelay: ".9s" }}
-              className="video-glow aspect-video w-full dt:h-full dt:aspect-auto [&:fullscreen]:aspect-auto [&:fullscreen]:rounded-none"
-              poster={
-                <div className="absolute inset-0">
-                  {photo ? (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={photo} alt="" className="h-full w-full object-cover" />
-                      <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(transparent_55%,rgb(1_9_22/0.65))]" />
-                    </>
-                  ) : (
-                    <div className="absolute inset-0"><HeroMotion mini /></div>
-                  )}
-                  {/* The phone card carries a small "Introduction" label; the desktop card has none. */}
-                  <p className="label absolute bottom-4 left-4 right-4 flex justify-between text-white/85 dt:hidden">
-                    <span className="whitespace-nowrap">{t("home.hero.watch")}</span>
-                  </p>
-                </div>
-              }
-            />
-
-          <div className="lift-in relative flex flex-wrap gap-3 tb:gap-x-9" style={{ animationDelay: ".65s" }}>
-            <Link href={courseHref} className="btn-light h-[50px] min-w-0 flex-1 justify-center gap-2 px-3! tb:h-auto tb:flex-none tb:px-5!">
-              <span className="whitespace-nowrap">{t("home.hero.cta")}</span>
-              <Icon name="arrowRight" className="h-4 w-4 max-[400px]:hidden" />
-            </Link>
-            <Link href={course ? "#method" : "/about"} className="btn-steel h-[50px] min-w-0 flex-1 px-3! tb:h-auto tb:flex-none tb:px-5!">
-              {t("home.hero.method")}
-            </Link>
-          </div>
-        </div>
-
-        <p aria-hidden="true" className="jost relative mb-[22px] ml-[calc(var(--gutter)-0.375rem)] mt-auto hidden select-none text-[124px] leading-[0.8] text-white dt:block">
-          {t("brand.name")}
-        </p>
-      </section>
-
-      {/* Phones and tablets: the hero told as a story while you scroll (the desktop hero above is hidden here). */}
-      <section className="bg-ink dt:hidden">
+      {/* The hero, told as a story while you scroll: the headline, the lead one sentence at a time, then the video. Same on every screen. */}
+      <section className="bg-ink">
         <HeroStory
-          headline={<Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />}
+          headline={<Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] dt:text-[84px] min-[1600px]:text-[100px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />}
           sentences={leadSentences.map((text, k) => ({ text, size: sentenceSize(text), cue: k === leadSentences.length - 1 }))}
           video={
             <div className="flex flex-col gap-9">
@@ -197,6 +108,10 @@ export default async function HomePage() {
                 fallbackHref={courseHref}
                 title={t("home.hero.videoTitle")}
                 labels={playerLabels}
+                wrapClassName="mx-auto w-full transition-[width] duration-700 ease-[cubic-bezier(.22,1,.36,1)] dt:relative dt:left-1/2 dt:mx-0 dt:w-[min(52rem,100%,calc((100svh-260px)*16/9))] dt:-translate-x-1/2"
+                wrapPlayingClassName="dt:w-[min(72rem,80vw,calc((100svh-300px)*16/9))]!"
+                wrapBigClassName="dt:w-[min(100rem,94vw,calc((100svh-190px)*16/9))]!"
+                backdrop={false}
                 className="video-glow w-full [&:fullscreen]:aspect-auto [&:fullscreen]:rounded-none"
                 poster={
                   <div className="absolute inset-0">
@@ -215,12 +130,12 @@ export default async function HomePage() {
                   </div>
                 }
               />
-              <div className="flex gap-3">
-                <Link href={courseHref} className="btn-light h-[50px] min-w-0 flex-1 justify-center gap-2 px-3!">
+              <div className="story-after flex gap-3 dt:justify-center dt:gap-4">
+                <Link href={courseHref} className="btn-light h-[50px] min-w-0 flex-1 justify-center gap-2 px-3! dt:flex-none dt:px-8!">
                   <span className="whitespace-nowrap">{t("home.hero.cta")}</span>
                   <Icon name="arrowRight" className="h-4 w-4 max-[400px]:hidden" />
                 </Link>
-                <Link href={course ? "#method" : "/about"} className="btn-steel h-[50px] min-w-0 flex-1 px-3!">
+                <Link href={course ? "#method" : "/about"} className="btn-steel h-[50px] min-w-0 flex-1 px-3! dt:flex-none dt:px-8!">
                   {t("home.hero.method")}
                 </Link>
               </div>
@@ -593,21 +508,6 @@ function Letters({ text, lang, className }: { text: string; lang: Lang; classNam
 }
 
 /** Running text with the {stressed} parts in bold white. */
-function Rich({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/(\{[^}]*\})/).map((part, k) =>
-        part.startsWith("{") && part.endsWith("}") ? (
-          <strong key={k} className="font-semibold text-white">
-            {part.slice(1, -1)}
-          </strong>
-        ) : (
-          <span key={k}>{part}</span>
-        ),
-      )}
-    </>
-  );
-}
 
 function Plan({ label, badge, big, bigSmall = false, items, href, cta, highlight = false }: { label: string; badge?: string; big: string; bigSmall?: boolean; items: string[]; href: string; cta: string; highlight?: boolean }) {
   const rule = highlight ? "border-white/40" : "border-[rgb(1_9_22/0.14)]";

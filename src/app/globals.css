@@ -1014,6 +1014,9 @@ html:lang(bn) .t-count {
   }
 }
 
+@media (min-width: 75rem) {
+  .story-stage[data-playing] .story-after { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
