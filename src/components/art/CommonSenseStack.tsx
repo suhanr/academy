@@ -72,7 +72,7 @@ function useScrollReveal(ref: RefObject<SVGSVGElement | null>) {
     const read = () => {
       const r = svg.getBoundingClientRect();
       const vh = window.innerHeight;
-      target = clamp((vh * 0.55 - r.top) / (vh * 0.5));
+      target = clamp((vh * 0.65 - r.top) / (vh * 0.5)); // done once the tower sits in the middle of the screen
     };
     const render = () => {
       for (const { el, a, b } of parts) {
@@ -258,7 +258,7 @@ export function CommonSenseStack({ labels, variant, idPrefix }: { labels: StackL
     );
   }
   return (
-    <svg ref={ref} aria-hidden="true" viewBox="355 70 610 560" preserveAspectRatio="xMidYMid meet" className="mx-auto block h-auto w-full max-w-[560px]" fill="none">
+    <svg ref={ref} aria-hidden="true" viewBox="355 70 610 560" preserveAspectRatio="xMidYMid meet" className="mx-auto block aspect-[610/560] h-[min(calc(100svh-8.5rem),640px)] max-w-full" fill="none">
       <Drawing labels={labels} p={idPrefix} />
     </svg>
   );

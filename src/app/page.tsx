@@ -145,7 +145,8 @@ export default async function HomePage() {
           scrollLabel={t("home.hero.scroll")}
           skipLabel={t("home.hero.skip")}
         />
-        <div className="px-page pb-5 pt-14">
+        {/* A screen of its own: the tower is centred below the header and sized to fit the height, so it is never cut off or tucked under the header. */}
+        <div className="px-page flex min-h-svh items-center justify-center pb-8 pt-24">
           <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
         </div>
         <FitText text={t("brand.name")} className="jost relative mx-auto px-3 pb-5 leading-[0.8] text-white dt:w-[min(44rem,56%)]" />
