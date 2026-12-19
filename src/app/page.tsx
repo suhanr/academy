@@ -156,7 +156,7 @@ export default async function HomePage() {
           skipLabel={t("home.hero.skip")}
         />
         {/* A screen of its own: the graph is centred below the header and sized to fit the height, so it is never cut off or tucked under the header. */}
-        <div className="graph-backdrop px-page relative flex min-h-svh items-center justify-center pb-8 pt-24">
+        <div className="graph-backdrop px-page relative flex items-center justify-center pb-0 pt-20 tb:min-h-svh tb:pb-8 tb:pt-24">
           <ThinkingGraph labels={graph} />
         </div>
         <FitText text={t("brand.name")} className="jost relative mx-auto px-3 pb-5 leading-[0.8] text-white dt:w-[min(44rem,56%)]" />
