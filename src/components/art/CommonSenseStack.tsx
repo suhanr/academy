@@ -1,12 +1,17 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 /**
  * The hero's picture for "build common sense first, then put AI to work": three floating slabs,
- * built from the bottom up, in the order of the headline.
- *   1. common sense (the base, lights first), 2. how AI thinks (language, logic, response),
- *   3. AI tools (last: its answer appears only once the two below are in place).
- * A pulse climbs from each lit slab to the next. Everything is SVG moved with CSS only; one
- * 16 s loop. Un-animated (reduced motion) it shows the finished tower, every slab lit.
+ * in the order of the headline.
+ *   1. common sense (the base), 2. how AI thinks (language, logic, response), 3. AI tools.
+ * The slabs are always solid (no outline-then-fill build-up). Like the hero text, the tower follows
+ * the scroll: as it comes into view the pieces rise and fade in from the bottom up (base, thinking
+ * layer, tools, answer), eased so a flick never jerks them. Scrolling back up takes them away again.
+ * Ripples, climbing pulses and the floating top slab keep moving on their own. Only transform and
+ * opacity change, written straight to the elements, so React does not re-render while scrolling.
+ * With reduced motion (or before the script runs) the whole tower is shown.
  */
 export type StackLabels = {
   base: string;
@@ -21,9 +26,9 @@ export type StackLabels = {
 
 const CX = 690;
 const SLABS = [
-  { key: "base", cy: 505, w: 225, d: 74, h: 30, size: 27, lit: "hs-a" },
-  { key: "mid", cy: 345, w: 182, d: 60, h: 24, size: 20, lit: "hs-b" },
-  { key: "top", cy: 215, w: 140, d: 46, h: 20, size: 17, lit: "hs-c" },
+  { key: "base", cy: 505, w: 225, d: 74, h: 30, size: 27 },
+  { key: "mid", cy: 345, w: 182, d: 60, h: 24, size: 20 },
+  { key: "top", cy: 215, w: 140, d: 46, h: 20, size: 17 },
 ] as const;
 
 function faces(cy: number, w: number, d: number, h: number) {
@@ -35,6 +40,87 @@ function faces(cy: number, w: number, d: number, h: number) {
 }
 
 const style = (v: Record<string, string>) => v as CSSProperties;
+
+const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const ease = (u: number) => 1 - Math.pow(1 - u, 3);
+const RISE = 46; // how far a piece travels up while it appears, in drawing units
+const EASE_RATE = 8; // how fast the picture catches up with the scroll (per second)
+
+/** Wraps a piece of the drawing that appears between progress `from` and `to` (0..1). */
+function Reveal({ from, to, children }: { from: number; to: number; children: ReactNode }) {
+  return (
+    <g data-reveal={`${from} ${to}`}>
+      {children}
+    </g>
+  );
+}
+
+/** Scroll progress of the tower: 0 while it is still below the middle of the screen, 1 once it is fully up. */
+function useScrollReveal(ref: RefObject<SVGSVGElement | null>) {
+  useEffect(() => {
+    const svg = ref.current;
+    if (!svg) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const parts = Array.from(svg.querySelectorAll<SVGGElement>("[data-reveal]")).map((el) => {
+      const [a, b] = (el.dataset.reveal ?? "0 1").split(" ").map(Number);
+      return { el, a, b };
+    });
+    let raf = 0;
+    let last = 0;
+    let target = 0;
+    let cur = 0;
+    const read = () => {
+      const r = svg.getBoundingClientRect();
+      const vh = window.innerHeight;
+      target = clamp((vh * 0.55 - r.top) / (vh * 0.5));
+    };
+    const render = () => {
+      for (const { el, a, b } of parts) {
+        const u = ease(clamp((cur - a) / (b - a)));
+        el.style.opacity = u.toFixed(3);
+        el.style.transform = `translate3d(0,${((1 - u) * RISE).toFixed(1)}px,0)`;
+      }
+    };
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - (last || now)) / 1000);
+      last = now;
+      cur += (target - cur) * (1 - Math.exp(-dt * EASE_RATE));
+      if (Math.abs(target - cur) < 0.0008) {
+        cur = target;
+        render();
+        raf = 0;
+        last = 0;
+        return;
+      }
+      render();
+      raf = requestAnimationFrame(tick);
+    };
+    const kick = () => {
+      read();
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    read();
+    cur = target;
+    render();
+    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("resize", kick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", kick);
+      window.removeEventListener("resize", kick);
+    };
+  }, [ref]);
+}
+
+// When each piece appears, along the tower's scroll progress.
+const WHEN = {
+  base: [0, 0.3],
+  beam1: [0.24, 0.42],
+  mid: [0.28, 0.54],
+  beam2: [0.48, 0.64],
+  top: [0.52, 0.8],
+  answer: [0.78, 1],
+} as const;
 
 function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
   const text: Record<(typeof SLABS)[number]["key"], string> = { base: labels.base, mid: labels.mid, top: labels.top };
@@ -64,11 +150,13 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
       </defs>
 
       {/* Ripples spreading from the base: the common sense being built up */}
-      <g transform={`translate(${CX} ${SLABS[0].cy})`}>
-        {[0, 2].map((delay) => (
-          <ellipse key={delay} rx={SLABS[0].w} ry={SLABS[0].d} fill="none" stroke="#bcd8ff" strokeWidth="2" className="hs-ripple" style={style({ "--delay": `${-delay}s` })} />
-        ))}
-      </g>
+      <Reveal from={WHEN.base[0]} to={WHEN.base[1]}>
+        <g transform={`translate(${CX} ${SLABS[0].cy})`}>
+          {[0, 2].map((delay) => (
+            <ellipse key={delay} rx={SLABS[0].w} ry={SLABS[0].d} fill="none" stroke="#bcd8ff" strokeWidth="2" className="hs-ripple" style={style({ "--delay": `${-delay}s` })} />
+          ))}
+        </g>
+      </Reveal>
 
       {SLABS.map((s, i) => {
         const f = faces(s.cy, s.w, s.d, s.h);
@@ -77,27 +165,18 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
           <g key={s.key}>
             {/* Beam up from the slab below, with pulses climbing it */}
             {prev ? (
-              <g className={i === 1 ? "hs-ab" : "hs-bc"}>
+              <Reveal from={(i === 1 ? WHEN.beam1 : WHEN.beam2)[0]} to={(i === 1 ? WHEN.beam1 : WHEN.beam2)[1]}>
                 <rect x={CX - 5} y={s.cy + s.h} width="10" height={prev.cy - 26 - s.cy - s.h} fill={`url(#${p}-beam)`} opacity=".7" />
                 {[0, 1].map((k) => (
                   <circle key={k} cx={CX} cy={prev.cy - 26} r="4.5" fill="#fff" className="hs-climb" style={style({ "--rise": `${-(prev.cy - 26 - s.cy - s.h)}px`, "--delay": `${-k * 1.3}s` })} />
                 ))}
-              </g>
+              </Reveal>
             ) : null}
 
+            <Reveal from={WHEN[s.key][0]} to={WHEN[s.key][1]}>
             <g className={s.key === "top" ? "m-float" : undefined} style={s.key === "top" ? style({ "--dur": "7s" }) : undefined}>
-              {/* Unbuilt: a dashed outline and a dim label */}
-              <g fill="#fff" fillOpacity=".04" stroke="#fff" strokeOpacity=".4" strokeWidth="1.5" strokeDasharray="5 7">
-                <polygon points={f.left} />
-                <polygon points={f.right} />
-                <polygon points={f.top} />
-              </g>
-              <text x={CX} y={s.cy + s.size * 0.34} textAnchor="middle" fontSize={s.size} fontWeight="600" fill="#fff" fillOpacity=".55">
-                {text[s.key]}
-              </text>
-
-              {/* Built: solid faces, a light top and a dark label */}
-              <g className={s.lit}>
+              {/* Solid faces, a light top and a dark label: always shown */}
+              <g>
                 <ellipse cx={CX} cy={s.cy + s.h} rx={s.w * 1.15} ry={s.d * 1.1} fill={`url(#${p}-glow)`} />
                 <polygon points={f.left} fill={`url(#${p}-left)`} stroke="#fff" strokeOpacity=".5" strokeWidth="1.2" strokeLinejoin="round" />
                 <polygon points={f.right} fill={`url(#${p}-right)`} stroke="#fff" strokeOpacity=".5" strokeWidth="1.2" strokeLinejoin="round" />
@@ -107,11 +186,13 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
                 </text>
               </g>
             </g>
+            </Reveal>
           </g>
         );
       })}
 
       {/* "Before": step 1 beside the base */}
+      <Reveal from={WHEN.base[0]} to={WHEN.base[1]}>
       <g fill="#fff" textAnchor="end">
         <text x={CX - SLABS[0].w - 18} y={SLABS[0].cy - 4} fontSize="14" fillOpacity=".65" letterSpacing="2">
           {labels.n1}
@@ -120,18 +201,24 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
           {labels.step1}
         </text>
         <line x1={CX - SLABS[0].w - 10} y1={SLABS[0].cy + 8} x2={CX - SLABS[0].w + 12} y2={SLABS[0].cy + 8} stroke="#fff" strokeOpacity=".6" />
-        {/* "Then": step 2 beside the tools slab */}
+      </g>
+      </Reveal>
+      {/* "Then": step 2 beside the tools slab */}
+      <Reveal from={WHEN.top[0]} to={WHEN.top[1]}>
+      <g fill="#fff" textAnchor="end">
         <text x={CX - SLABS[2].w - 18} y={SLABS[2].cy - 4} fontSize="14" fillOpacity=".65" letterSpacing="2">
           {labels.n2}
         </text>
-        <text x={CX - SLABS[2].w - 18} y={SLABS[2].cy + 24} fontSize="26" fontWeight="700" className="hs-c">
+        <text x={CX - SLABS[2].w - 18} y={SLABS[2].cy + 24} fontSize="26" fontWeight="700">
           {labels.step2}
         </text>
         <line x1={CX - SLABS[2].w - 10} y1={SLABS[2].cy + 8} x2={CX - SLABS[2].w + 12} y2={SLABS[2].cy + 8} stroke="#fff" strokeOpacity=".6" />
       </g>
+      </Reveal>
 
       {/* What "thinking like AI" means: language, logic, response */}
-      <g className="hs-b" textAnchor="end">
+      <Reveal from={WHEN.mid[0]} to={WHEN.mid[1]}>
+      <g textAnchor="end">
         {labels.tags.map((tag, k) => {
           const y = SLABS[1].cy - 34 + k * 34;
           return (
@@ -144,9 +231,10 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
           );
         })}
       </g>
+      </Reveal>
 
       {/* The answer, once everything under it is in place */}
-      <g className="hs-c">
+      <Reveal from={WHEN.answer[0]} to={WHEN.answer[1]}>
         <g className="m-float" style={style({ "--dur": "7s" })}>
           <rect x={CX - 76} y="82" width="152" height="62" rx="12" fill="#fff" fillOpacity=".14" stroke="#fff" strokeOpacity=".45" />
           <path d={`M${CX - 10} 144 L${CX} 158 L${CX + 10} 144`} fill="#fff" fillOpacity=".14" stroke="#fff" strokeOpacity=".45" />
@@ -154,21 +242,23 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
             <rect key={w} x={CX - 60} y={96 + k * 15} width={w} height="6" rx="3" fill="#fff" className="m-shimmer" style={style({ "--delay": `${-k * 0.9}s` })} />
           ))}
         </g>
-      </g>
+      </Reveal>
     </>
   );
 }
 
 export function CommonSenseStack({ labels, variant, idPrefix }: { labels: StackLabels; variant: "wide" | "inline"; idPrefix: string }) {
+  const ref = useRef<SVGSVGElement>(null);
+  useScrollReveal(ref);
   if (variant === "wide") {
     return (
-      <svg aria-hidden="true" viewBox="372 72 556 580" preserveAspectRatio="xMidYMid meet" className="h-full w-full" fill="none">
+      <svg ref={ref} aria-hidden="true" viewBox="372 72 556 580" preserveAspectRatio="xMidYMid meet" className="h-full w-full" fill="none">
         <Drawing labels={labels} p={idPrefix} />
       </svg>
     );
   }
   return (
-    <svg aria-hidden="true" viewBox="355 70 610 560" preserveAspectRatio="xMidYMid meet" className="mx-auto block h-auto w-full max-w-[560px]" fill="none">
+    <svg ref={ref} aria-hidden="true" viewBox="355 70 610 560" preserveAspectRatio="xMidYMid meet" className="mx-auto block h-auto w-full max-w-[560px]" fill="none">
       <Drawing labels={labels} p={idPrefix} />
     </svg>
   );
