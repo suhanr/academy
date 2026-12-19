@@ -175,21 +175,21 @@ export function ThinkingGraph({ labels }: { labels: GraphLabels }) {
       <div
         className="absolute inset-[-6%]"
         style={{
-          backgroundImage: "linear-gradient(rgb(88 179 255/0.07) 1px,transparent 1px),linear-gradient(90deg,rgb(88 179 255/0.07) 1px,transparent 1px)",
+          backgroundImage: "linear-gradient(rgb(88 179 255/0.13) 1px,transparent 1px),linear-gradient(90deg,rgb(88 179 255/0.13) 1px,transparent 1px)",
           backgroundSize: "6.25% 5.2%",
           maskImage: "radial-gradient(closest-side,#000 40%,transparent 100%)",
           WebkitMaskImage: "radial-gradient(closest-side,#000 40%,transparent 100%)",
         }}
       />
-      <div className="absolute inset-0" style={{ background: "radial-gradient(48% 40% at 50% 44%,rgb(46 120 255/0.22),transparent 70%)" }} />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(60% 50% at 50% 46%,rgb(46 120 255/0.38),transparent 72%)" }} />
 
       <svg viewBox="0 0 100 120" className="absolute inset-0 h-full w-full overflow-visible" fill="none">
         {EDGES.map((e) => {
           const on = edgeOn(e.a, e.b);
           return (
             <g key={`${e.a}-${e.b}`} data-reveal={`${e.when[0]} ${e.when[1]}`}>
-              <g style={{ opacity: on ? 1 : 0.18, transition: "opacity .45s" }}>
-                <path d={e.d} stroke="rgb(88 179 255)" strokeOpacity={hot !== null && on ? 0.9 : 0.34} strokeWidth={hot !== null && on ? 0.55 : 0.35} style={{ transition: "stroke-opacity .45s, stroke-width .45s" }} />
+              <g style={{ opacity: on ? 1 : 0.5, transition: "opacity .45s" }}>
+                <path d={e.d} stroke="rgb(88 179 255)" strokeOpacity={hot !== null && on ? 1 : 0.6} strokeWidth={hot !== null && on ? 0.6 : 0.45} style={{ transition: "stroke-opacity .45s, stroke-width .45s" }} />
                 {calm ? null : (
                   <circle r="0.9" fill="#bfe3ff" opacity="0">
                     <animateMotion dur="3.4s" begin={`${e.delay}s`} repeatCount="indefinite" path={e.d} />
@@ -215,21 +215,21 @@ export function ThinkingGraph({ labels }: { labels: GraphLabels }) {
               <div
                 onPointerEnter={() => setPointed(n.id)}
                 className={`relative flex h-full w-full items-center gap-[2.2cqw] border px-[2cqw] transition-[opacity,border-color,background-color,box-shadow] duration-500 ${
-                  lit ? "border-[#58b3ff] bg-[#0e2347] shadow-[0_0_28px_-4px_rgb(88_179_255/0.65)]" : "border-white/12 bg-[#0a1630]/90"
+                  lit ? "border-[#58b3ff] bg-[#1b3d78] shadow-[0_0_32px_-4px_rgb(88_179_255/0.7)]" : "border-white/25 bg-[#142a52]"
                 }`}
-                style={{ opacity: on ? 1 : 0.3 }}
+                style={{ opacity: on ? 1 : 0.62 }}
               >
-                <span className={`grid aspect-square h-[62%] shrink-0 place-items-center border transition-colors duration-500 ${lit ? "border-[#58b3ff]/70 bg-[#58b3ff]/20 text-[#bfe3ff]" : "border-white/15 bg-white/[0.05] text-[#7fb8f5]"}`}>
+                <span className={`grid aspect-square h-[62%] shrink-0 place-items-center border transition-colors duration-500 ${lit ? "border-[#58b3ff]/70 bg-[#58b3ff]/20 text-[#bfe3ff]" : "border-white/25 bg-white/[0.08] text-[#a6d0fc]"}`}>
                   <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" strokeLinejoin="miter">
                     <path d={n.icon} />
                   </svg>
                 </span>
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block truncate font-semibold text-white" style={{ fontSize: "clamp(11px,2.9cqw,17px)" }}>{title[n.id]}</span>
-                  <span className="mt-[0.4cqw] block truncate text-white/50" style={{ fontSize: "clamp(9px,2cqw,12px)" }}>{sub[n.id]}</span>
+                  <span className="mt-[0.4cqw] block truncate text-white/70" style={{ fontSize: "clamp(9px,2cqw,12px)" }}>{sub[n.id]}</span>
                 </span>
                 {n.badge ? (
-                  <span className="absolute -top-[1.4cqw] right-[1.6cqw] border border-[#58b3ff]/50 bg-[#081634] px-[1.2cqw] py-px font-medium uppercase tracking-wide text-[#8fc6ff]" style={{ fontSize: "clamp(8px,1.7cqw,11px)" }}>
+                  <span className="absolute -top-[1.4cqw] right-[1.6cqw] border border-[#58b3ff]/70 bg-[#0c2150] px-[1.2cqw] py-px font-medium uppercase tracking-wide text-[#b5dcff]" style={{ fontSize: "clamp(8px,1.7cqw,11px)" }}>
                     {badge[n.badge]}
                   </span>
                 ) : null}
