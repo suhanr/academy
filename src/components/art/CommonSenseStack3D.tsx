@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 import {
   AdditiveBlending,
   AmbientLight,
-  BufferAttribute,
   CanvasTexture,
-  Color,
   DirectionalLight,
+  EdgesGeometry,
+  LineBasicMaterial,
+  LineSegments,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -21,7 +22,6 @@ import {
   SphereGeometry,
   Vector3,
   WebGLRenderer,
-  type BufferGeometry,
   type Material,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -29,17 +29,19 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { StackLabels } from "@/components/art/CommonSenseStack";
 
 /**
- * The real 3D version of the hero's "common sense first, then AI" tower.
+ * The real 3D version of the hero's "common sense first, then AI" tower, in a circuit-board look: dark metal
+ * slabs with glowing edges and traces, slim pillars that carry the flow upward, a floor grid fading into the dark.
  *
- * The slabs, the inlay, the rings, the beams and the answer panel come from one Sculta model
- * (models-src/commonsense-tower.sculta, exported to public/models/commonsense-tower.glb). They are lit with
- * a studio environment, so the bevelled edges catch real highlights and reflections. The words are ordinary
- * page text, placed each frame on the projected slab corners, so they use the site's own font.
+ * The slabs, pillars, ring and answer panel come from one Sculta model (models-src/commonsense-tower.sculta,
+ * exported to public/models/commonsense-tower.glb). They are lit with a studio environment, so the bevelled
+ * metal catches real highlights. The words are ordinary page text, placed each frame on the projected slab
+ * corners, so they use the site's own font; a dark plate on each slab sits under them.
  *
  * Like the hero text, the tower follows the page scroll: as it comes into view the pieces rise and fade in
  * from the bottom up (common sense, the thinking layer, the tools, the answer), eased every frame. Pulses
- * climb the beams, rings spread from the base, the top slab and the answer float, and the camera sways a
- * little, so it is never still. Drawing stops while it is off screen or the tab is hidden.
+ * climb the pillars, rings spread from the base, the traces breathe, the top slab and the answer float, the
+ * answer is written out like an AI chat reply, and the camera sways a little, so it is never still. Drawing
+ * stops while it is off screen or the tab is hidden.
  *
  * It is loaded only when WebGL is available and motion is allowed; otherwise (or on any error) the flat SVG
  * drawing in CommonSenseStack stays.
@@ -71,44 +73,93 @@ const FOV = 22;
 const ELEV = (29 * Math.PI) / 180;
 const AZ = Math.PI / 4;
 
-const SLAB_COLORS = {
-  topA: new Color("#dce9ff"),
-  topB: new Color("#93b8f6"),
-  leftA: new Color("#4b86f2"),
-  leftB: new Color("#1d4fb0"),
-  rightA: new Color("#2468de"),
-  rightB: new Color("#0c3a86"),
-  under: new Color("#0a2c66"),
-};
+const CYAN = "#58b3ff";
 
-/** Paints the slab: a light top, a lighter blue left side and a darker right side, each fading with height. */
-function paintSlab(geo: BufferGeometry) {
-  const pos = geo.getAttribute("position");
-  const nor = geo.getAttribute("normal");
-  geo.computeBoundingBox();
-  const bb = geo.boundingBox!;
-  const h = Math.max(1e-6, bb.max.y - bb.min.y);
-  const w = Math.max(1e-6, bb.max.x - bb.min.x);
-  const out = new Float32Array(pos.count * 3);
-  const c = new Color();
-  const side = new Color();
-  for (let i = 0; i < pos.count; i++) {
-    const ny = nor.getY(i);
-    const nx = nor.getX(i);
-    const nz = nor.getZ(i);
-    const gy = clamp((pos.getY(i) - bb.min.y) / h);
-    const gd = clamp(((pos.getX(i) + pos.getZ(i)) / w + 1) / 2);
-    const sideBlend = clamp(0.5 + (nx - nz) * 0.9);
-    side.copy(SLAB_COLORS.leftA).lerp(SLAB_COLORS.leftB, 1 - gy);
-    c.copy(SLAB_COLORS.rightA).lerp(SLAB_COLORS.rightB, 1 - gy).lerp(side, 1 - sideBlend);
-    const top = new Color().copy(SLAB_COLORS.topA).lerp(SLAB_COLORS.topB, gd);
-    c.lerp(top, smooth(0.35, 0.85, ny));
-    c.lerp(SLAB_COLORS.under, smooth(-0.3, -0.8, ny));
-    out[i * 3] = c.r;
-    out[i * 3 + 1] = c.g;
-    out[i * 3 + 2] = c.b;
+/** A seeded circuit pattern: glowing right-angle traces ending in nodes. */
+function circuitTexture(seed: number) {
+  const S = 1024;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d")!;
+  let r = seed * 7919 + 13;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  g.strokeStyle = "rgba(88,179,255,0.9)";
+  g.lineWidth = 5;
+  g.lineJoin = "round";
+  g.shadowColor = CYAN;
+  g.shadowBlur = 14;
+  for (let k = 0; k < 18; k++) {
+    let x = 80 + rnd() * 860;
+    let y = 80 + rnd() * 860;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let n = 0; n < 4; n++) {
+      if (n % 2 === 0) x += (rnd() - 0.5) * 380;
+      else y += (rnd() - 0.5) * 380;
+      x = clamp(x, 60, S - 60);
+      y = clamp(y, 60, S - 60);
+      g.lineTo(x, y);
+    }
+    g.stroke();
+    g.fillStyle = "#9fd2ff";
+    g.beginPath();
+    g.arc(x, y, 12, 0, Math.PI * 2);
+    g.fill();
   }
-  geo.setAttribute("color", new BufferAttribute(out, 3));
+  const t = new CanvasTexture(cv);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** The dark plate the slab's name sits on. */
+function plateTexture() {
+  const cv = document.createElement("canvas");
+  cv.width = 512;
+  cv.height = 192;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = "rgba(2,10,28,0.86)";
+  g.beginPath();
+  g.roundRect(6, 6, 500, 180, 34);
+  g.fill();
+  g.strokeStyle = CYAN;
+  g.lineWidth = 4;
+  g.shadowColor = CYAN;
+  g.shadowBlur = 10;
+  g.stroke();
+  const t = new CanvasTexture(cv);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A faint floor grid that fades into the dark. */
+function floorTexture() {
+  const S = 512;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d")!;
+  g.strokeStyle = "rgba(60,120,220,0.55)";
+  g.lineWidth = 1.5;
+  for (let i = 0; i <= 16; i++) {
+    const p = (i / 16) * S;
+    g.beginPath();
+    g.moveTo(p, 0);
+    g.lineTo(p, S);
+    g.moveTo(0, p);
+    g.lineTo(S, p);
+    g.stroke();
+  }
+  g.globalCompositeOperation = "destination-in";
+  const m = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  m.addColorStop(0, "rgba(0,0,0,1)");
+  m.addColorStop(0.4, "rgba(0,0,0,0.55)");
+  m.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = m;
+  g.fillRect(0, 0, S, S);
+  const t = new CanvasTexture(cv);
+  t.colorSpace = SRGBColorSpace;
+  return t;
 }
 
 function glowTexture() {
@@ -117,8 +168,8 @@ function glowTexture() {
   cv.width = cv.height = s;
   const g = cv.getContext("2d")!;
   const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  gr.addColorStop(0, "rgba(207,227,255,0.55)");
-  gr.addColorStop(1, "rgba(207,227,255,0)");
+  gr.addColorStop(0, "rgba(70,140,255,0.6)");
+  gr.addColorStop(1, "rgba(70,140,255,0)");
   g.fillStyle = gr;
   g.fillRect(0, 0, s, s);
   return new CanvasTexture(cv);
@@ -146,19 +197,14 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 function drawChat(g: CanvasRenderingContext2D, t: number) {
   const ph = t % LOOP;
   g.clearRect(0, 0, CHAT_W, CHAT_H);
-  const bg = g.createLinearGradient(0, 0, 0, CHAT_H);
-  bg.addColorStop(0, "rgba(143,198,255,0.12)");
-  bg.addColorStop(1, "rgba(143,198,255,0.02)");
-  g.fillStyle = bg;
-  g.fillRect(0, 0, CHAT_W, CHAT_H);
   const fadeOut = 1 - smooth(9.0, 9.8, ph);
   const pad = 30;
   // The assistant: a round avatar with a spark, and its name.
   const ax = pad + 28;
   const ay = 52;
   const grad = g.createLinearGradient(ax - 28, ay - 28, ax + 28, ay + 28);
-  grad.addColorStop(0, "#8fc6ff");
-  grad.addColorStop(1, "#3b7cf0");
+  grad.addColorStop(0, "#9fd2ff");
+  grad.addColorStop(1, "#2f7be0");
   g.fillStyle = grad;
   g.beginPath();
   g.arc(ax, ay, 28, 0, Math.PI * 2);
@@ -213,7 +259,7 @@ function drawChat(g: CanvasRenderingContext2D, t: number) {
       n++;
       const w = (lineW - gap * (L.words.length - 1)) * (wd / sum);
       if (k > 0) {
-        g.fillStyle = `rgba(255,255,255,${0.92 * fadeOut})`;
+        g.fillStyle = `rgba(170,222,255,${0.95 * fadeOut})`;
         roundRect(g, x, y, w * smooth(0, 1, k), bar, 11);
         cursor = { x: x + w * smooth(0, 1, k) + 7, y };
       }
@@ -222,7 +268,7 @@ function drawChat(g: CanvasRenderingContext2D, t: number) {
   }
   // The cursor blinks at the end of what is written; once done it keeps blinking, then the reply fades.
   if (cursor && Math.floor(ph * 2.4) % 2 === 0) {
-    g.fillStyle = `rgba(143,198,255,${fadeOut})`;
+    g.fillStyle = `rgba(88,179,255,${fadeOut})`;
     roundRect(g, cursor.x, cursor.y - 4, 8, bar + 8, 3);
   }
 }
@@ -291,7 +337,8 @@ export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels
       return holder;
     };
 
-    const pulses: { mesh: Mesh; x0: number; y0: number; y1: number; delay: number; mat: MeshBasicMaterial; part: Part }[] = [];
+    const pulses: { mesh: Mesh; x0: number; z0: number; y0: number; y1: number; delay: number; mat: MeshBasicMaterial; part: Part }[] = [];
+    const circuits: { mat: MeshBasicMaterial; part: Part; phase: number }[] = [];
     const ripples: { mesh: Mesh; mat: MeshBasicMaterial; delay: number }[] = [];
     let chatHolder: Group | null = null;
     let chat: { g: CanvasRenderingContext2D; tex: CanvasTexture; last: number } | null = null;
@@ -302,20 +349,71 @@ export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels
       (gltf) => {
         if (disposed) return;
         const root = gltf.scene;
-        const physical = (extra: ConstructorParameters<typeof MeshPhysicalMaterial>[0] = {}) => new MeshPhysicalMaterial({ roughness: 0.3, metalness: 0.05, clearcoat: 0.9, clearcoatRoughness: 0.18, envMapIntensity: 0.35, ...extra });
+        const metal = (extra: ConstructorParameters<typeof MeshPhysicalMaterial>[0] = {}) =>
+          new MeshPhysicalMaterial({ color: "#081634", metalness: 0.55, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.25, envMapIntensity: 0.4, ...extra });
+        const neon = (mesh: Mesh, holder: Object3D, p: Part) => {
+          const m = new LineBasicMaterial({ color: CYAN, transparent: true });
+          const e = new LineSegments(new EdgesGeometry(mesh.geometry, 25), m);
+          e.position.copy(mesh.position);
+          e.quaternion.copy(mesh.quaternion);
+          e.scale.copy(mesh.scale);
+          holder.add(e);
+          fades.push({ mat: m, max: 1, part: p });
+          disposables.push(m, e.geometry);
+        };
 
-        for (const [name, p] of [["base", "base"], ["mid", "mid"], ["top", "top"]] as const) {
+        // The slabs: dark metal, a glowing edge, glowing traces on top, and a plate where the name goes.
+        const plateTex = plateTexture();
+        disposables.push(plateTex);
+        const slabSpec = [
+          ["base", "base", 0.16, 0.026, 0.08],
+          ["mid", "mid", 0.12, 0.135, 0.036],
+          ["top", "top", 0.085, 0.231, 0],
+        ] as const;
+        slabSpec.forEach(([name, p, half, y, front], i) => {
           const mesh = root.getObjectByName(name) as Mesh | undefined;
-          if (!mesh) continue;
-          paintSlab(mesh.geometry);
-          part(name, p, physical({ vertexColors: true }), root);
-        }
-        // The recessed inlay in the base: a soft, glowing disc.
-        part("base_inlay", "base", new MeshBasicMaterial({ color: "#9cc4ff", transparent: true, opacity: 0.3 }), root, 0.3);
-        // The answer: dark smoked glass with three glowing lines of text.
-        chatHolder = part("chat", "answer", physical({ color: "#34405a", roughness: 0.16, clearcoat: 1, envMapIntensity: 1.2 }), root);
-        part("chat_tail", "answer", physical({ color: "#34405a", roughness: 0.16, clearcoat: 1 }), root);
-        // ...and the reply itself, drawn live on a screen laid just in front of the glass.
+          if (!mesh) return;
+          const holder = part(name, p, metal(), root);
+          if (holder) neon(mesh, holder, p);
+          const g = groups[p];
+          const ct = circuitTexture(i + 1);
+          disposables.push(ct);
+          const cm = new MeshBasicMaterial({ map: ct, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 });
+          disposables.push(cm);
+          const circuit = new Mesh(new PlaneGeometry(half * 1.9, half * 1.9), cm);
+          circuit.rotation.x = -Math.PI / 2;
+          circuit.position.y = y + 0.0008;
+          g.add(circuit);
+          circuits.push({ mat: cm, part: p, phase: i * 1.7 });
+          const pm = new MeshBasicMaterial({ map: plateTex, transparent: true, depthWrite: false, opacity: 0 });
+          disposables.push(pm);
+          const pw = half * (i === 1 ? 1.5 : 1.35);
+          const plate = new Mesh(new PlaneGeometry(pw, pw * (192 / 512) * 1.1), pm);
+          plate.rotation.order = "YXZ";
+          plate.rotation.y = AZ;
+          plate.rotation.x = -Math.PI / 2;
+          plate.position.set(Math.sin(AZ) * front, y + 0.0016, Math.cos(AZ) * front);
+          g.add(plate);
+          fades.push({ mat: pm, max: 1, part: p });
+          disposables.push(circuit.geometry, plate.geometry);
+        });
+        // Floor grid under the base.
+        const ft = floorTexture();
+        disposables.push(ft);
+        const fm = new MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, opacity: 0 });
+        disposables.push(fm);
+        const floor = new Mesh(new PlaneGeometry(0.95, 0.95), fm);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -0.02;
+        (groups.base ?? (groups.base = new Group())).add(floor);
+        fades.push({ mat: fm, max: 0.6, part: "base" });
+        disposables.push(floor.geometry);
+
+        // The answer: a dark metal panel with a glowing edge; the reply is drawn live on a screen in front of it.
+        const chatMesh = root.getObjectByName("chat") as Mesh | undefined;
+        chatHolder = part("chat", "answer", metal({ metalness: 0.2, roughness: 0.45, envMapIntensity: 0.15 }), root);
+        if (chatHolder && chatMesh) neon(chatMesh, chatHolder, "answer");
+        part("chat_tail", "answer", metal(), root);
         const cv = document.createElement("canvas");
         cv.width = CHAT_W;
         cv.height = CHAT_H;
@@ -332,30 +430,27 @@ export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels
           disposables.push(tex, m, screen.geometry);
           chat = { g: cg, tex, last: -1 };
         }
-        // Beams between the slabs.
-        part("beam1", "beam1", new MeshBasicMaterial({ color: "#bcd8ff", transparent: true, opacity: 0.6 }), root, 0.6);
-        part("beam2", "beam2", new MeshBasicMaterial({ color: "#bcd8ff", transparent: true, opacity: 0.6 }), root, 0.6);
-        // The answer panel and its tail float together with the top slab's rhythm.
-        if (chatHolder) chatHolder.userData.float = true;
 
-        // Pulses climbing the beams.
-        const sphere = new SphereGeometry(0.0075, 16, 12);
+        // Pillars between the layers, and pulses climbing each of them.
+        part("pillars1", "beam1", new MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.8 }), root, 0.8);
+        part("pillars2", "beam2", new MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.8 }), root, 0.8);
+        const sphere = new SphereGeometry(0.0045, 16, 12);
         disposables.push(sphere);
-        const beamSpans: [Part, number, number][] = [["beam1", 0.03, 0.111], ["beam2", 0.139, 0.209]];
-        for (const [p, y0, y1] of beamSpans) {
-          for (let k = 0; k < 2; k++) {
+        const spans: [Part, number, number, number][] = [["beam1", 0.095, 0.03, 0.111], ["beam2", 0.066, 0.139, 0.209]];
+        for (const [p, c, y0, y1] of spans) {
+          [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz], idx) => {
             const m = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0 });
             disposables.push(m);
             const mesh = new Mesh(sphere, m);
             (groups[p] ?? (groups[p] = new Group())).add(mesh);
-            pulses.push({ mesh, x0: 0, y0, y1, delay: k * 1.3, mat: m, part: p });
-          }
+            pulses.push({ mesh, x0: sx * c, z0: sz * c, y0, y1, delay: idx * 0.37, mat: m, part: p });
+          });
         }
         // Rings spreading from the base, drawn from the model's ring.
         const ringSrc = root.getObjectByName("ring") as Mesh | undefined;
         if (ringSrc) {
           for (const delay of [0, 2]) {
-            const m = new MeshBasicMaterial({ color: "#bcd8ff", transparent: true, opacity: 0, depthWrite: false });
+            const m = new MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0, depthWrite: false });
             disposables.push(m);
             const mesh = new Mesh(ringSrc.geometry, m);
             (groups.base ?? (groups.base = new Group())).add(mesh);
@@ -535,10 +630,11 @@ export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels
         f.mat.opacity = k * f.max;
         f.mat.transparent = k < 0.999 || f.max < 1;
       }
-      // Pulses on the beams, rings from the base, shimmer on the answer's lines.
+      for (const c of circuits) c.mat.opacity = uu[c.part] * (0.58 + 0.17 * Math.sin(time * 1.4 + c.phase));
+      // Pulses on the pillars and rings from the base.
       for (const p of pulses) {
         const ph = (((time + p.delay) % 1.5) + 1.5) % 1.5 / 1.5;
-        p.mesh.position.set(0, p.y0 + (p.y1 - p.y0) * ph, 0);
+        p.mesh.position.set(p.x0, p.y0 + (p.y1 - p.y0) * ph, p.z0);
         p.mat.opacity = uu[p.part] * smooth(0, 0.15, ph) * (1 - smooth(0.85, 1, ph));
       }
       for (const r of ripples) {
@@ -576,9 +672,9 @@ export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels
         el.style.lineHeight = "1.1";
         put(el, c.x, c.y, o, "-50%,-50%");
       };
-      place3(L.base, cb2, b.width * 0.06, 700, "#06204a", uu.base);
-      place3(L.mid, cm, m.width * 0.056, 700, "#06204a", uu.mid);
-      place3(L.top, ct, t.width * 0.06, 700, "#06204a", uu.top);
+      place3(L.base, cb2, b.width * 0.06, 700, "#ffffff", uu.base);
+      place3(L.mid, cm, m.width * 0.056, 700, "#ffffff", uu.mid);
+      place3(L.top, ct, t.width * 0.06, 700, "#ffffff", uu.top);
 
       // Step 1 beside the base, step 2 beside the tools slab, the three tags beside the thinking layer.
       const side = (el: HTMLElement, x: number, y: number, size: number, weight: number, o: number, dim = false) => {
