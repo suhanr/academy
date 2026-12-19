@@ -130,8 +130,8 @@ export default async function HomePage() {
               fallbackHref={courseHref}
               title={t("home.hero.videoTitle")}
               playLabel={t("home.hero.play")}
-              className="aspect-video w-full dt:absolute dt:inset-0 dt:aspect-auto dt:h-full dt:ring-1 dt:ring-white/35"
-              idleClassName="dt:bg-white/[0.07]!"
+              className="video-glow aspect-video w-full dt:absolute dt:inset-0 dt:aspect-auto dt:h-full"
+              idleClassName="dt:bg-[rgb(10_40_96/0.38)]! dt:backdrop-blur-[3px]"
               playingClassName="dt:bg-ink"
               poster={
                 <div className="absolute inset-0">
@@ -178,7 +178,7 @@ export default async function HomePage() {
                 fallbackHref={courseHref}
                 title={t("home.hero.videoTitle")}
                 playLabel={t("home.hero.play")}
-                className="aspect-video w-full ring-1 ring-white/25"
+                className="video-glow aspect-video w-full"
                 poster={
                   <div className="absolute inset-0">
                     {photo ? (

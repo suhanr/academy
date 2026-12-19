@@ -1096,6 +1096,15 @@ html:lang(bn) .t-count {
   70%, 100% { box-shadow: 0 0 0 12px rgb(143 198 255 / 0); }
 }
 .story-cue-icon { animation: story-ring 2s ease-out infinite; }
+/* The hero video card: a bright rim and a soft blue glow, with a play button that pulses. */
+.video-glow {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.6), 0 0 0 5px rgb(143 198 255 / 0.12), 0 18px 60px rgb(46 94 240 / 0.5), 0 0 90px rgb(46 94 240 / 0.28);
+}
+@keyframes play-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(80 140 255 / 0.55), 0 0 34px rgb(46 94 240 / 0.65); }
+  70%, 100% { box-shadow: 0 0 0 22px rgb(80 140 255 / 0), 0 0 34px rgb(46 94 240 / 0.65); }
+}
+.play-pulse { animation: play-pulse 2.2s ease-out infinite; }
 /* Key phrases: a blue underline that draws itself as the sentence comes into focus (--hl is set per frame). */
 .story-em {
   background-image: linear-gradient(#8fc6ff, #8fc6ff);
@@ -1105,6 +1114,7 @@ html:lang(bn) .t-count {
   padding-bottom: 3px;
 }
 @media (prefers-reduced-motion: reduce) {
+  .play-pulse { animation: none; }
   .story-track { height: auto !important; }
   .story-stage { position: static; height: auto; padding: 96px 0 32px; }
   .story-item { position: static !important; opacity: 1 !important; transform: none !important; pointer-events: auto !important; margin-bottom: 20px; }
