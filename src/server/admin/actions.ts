@@ -472,8 +472,14 @@ export async function saveHeroVideoAction(form: FormData): Promise<AdminResult> 
   if (!raw.success) return INVALID;
   const value = raw.data.trim();
   if (value && !parseYouTubeId(value)) return { ok: false, error: "admin.error.invalidVideoLink" };
+  // The thumbnail comes with the same form; a form without the field leaves the saved one alone.
+  const thumb = form.has("heroImage") ? z.string().max(300).safeParse(form.get("heroImage") ?? "") : null;
+  if (thumb && !thumb.success) return INVALID;
+  const thumbnail = thumb?.success ? thumb.data.trim() : null;
+  if (thumbnail && !/^\/media\/[A-Za-z0-9]+(\?v=\d+)?$/.test(thumbnail)) return INVALID;
   return runAdminAction("saveHeroVideoAction", async () => {
     await setSetting("hero.videoUrl", value);
+    if (thumbnail !== null) await setSetting("hero.image", thumbnail);
     revalidatePath("/");
     refreshAdmin();
     return { ok: true as const };
@@ -654,13 +660,9 @@ export async function deleteCouponAction(couponId: string): Promise<AdminResult>
 export async function saveHomeSettingsAction(form: FormData): Promise<AdminResult> {
   await requireAdmin();
   const featured = z.string().max(100).safeParse(form.get("featuredCourse") ?? "");
-  const image = z.string().max(300).safeParse(form.get("heroImage") ?? "");
-  if (!featured.success || !image.success) return INVALID;
-  const heroImage = image.data.trim();
-  if (heroImage && !/^\/media\/[A-Za-z0-9]+(\?v=\d+)?$/.test(heroImage)) return INVALID;
+  if (!featured.success) return INVALID;
   return runAdminAction("saveHomeSettingsAction", async () => {
     await setSetting("home.featuredCourse", featured.data);
-    await setSetting("hero.image", heroImage);
     revalidatePath("/", "layout");
     return { ok: true as const };
   });
