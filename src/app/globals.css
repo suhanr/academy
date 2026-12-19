@@ -1085,9 +1085,19 @@ html:lang(bn) .t-count {
   100% { transform: scaleY(0); transform-origin: bottom; }
 }
 .story-hint { animation: story-hint 1.8s ease-in-out infinite; }
+/* Key phrases: a blue underline that draws itself as the sentence comes into focus (--hl is set per frame). */
+.story-em {
+  background-image: linear-gradient(#8fc6ff, #8fc6ff);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: calc(var(--hl, 1) * 100%) 2px;
+  padding-bottom: 3px;
+}
 @media (prefers-reduced-motion: reduce) {
   .story-track { height: auto !important; }
   .story-stage { position: static; height: auto; padding: 96px 0 32px; }
   .story-item { position: static !important; opacity: 1 !important; transform: none !important; pointer-events: auto !important; margin-bottom: 20px; }
   .story-fx { display: none !important; }
+  [data-bar] { display: none; }
+  [data-w] { opacity: 1 !important; }
 }

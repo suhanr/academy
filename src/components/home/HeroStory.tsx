@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { HeroVortex } from "@/components/art/HeroVortex";
 
 /**
@@ -8,29 +8,60 @@ import { HeroVortex } from "@/components/art/HeroVortex";
  *
  * The stage stays pinned to the screen (position: sticky) inside a tall track, and the scroll position
  * moves a "focus" along a list: the headline, each sentence of the lead, then the video with its buttons.
- * The item in focus is bright and centred, the one before drifts up and dims, the next waits below,
- * dim. A dark layer over the moving background deepens as the reading starts, so the words stay easy
- * to read. Scrolling itself is never hijacked: it is the normal page scroll, only the picture follows it.
  *
- * All text is in the page from the start (screen readers read it in order). With reduced motion
- * (see globals.css) the track collapses and everything is shown in a plain column.
+ * What makes it read well:
+ *  - the focus is smoothed (eased towards the scroll position every frame), so a flick or a stop never
+ *    jerks the text; it glides, then settles;
+ *  - each item has a resting plateau: while you scroll through the middle of its slot it stays put, bright
+ *    and centred, so there is time to read it; the move to the next one happens in the rest of the slot;
+ *  - as a sentence approaches, its words light up one after another (like a reading light) and stay lit;
+ *    the key phrases get a blue underline that draws itself, and a thin blue bar marks the line in focus;
+ *  - the sentence before drifts up and dims, the next waits below, dim; a dark layer over the moving
+ *    background deepens once reading starts.
  *
- * Only transform and opacity change, written straight to the elements on each animation frame, so
- * React does not re-render while scrolling.
+ * Scrolling itself is never hijacked: it is the normal page scroll, only the picture follows it.
+ * All text is in the page from the start (screen readers read it in order). With reduced motion (see
+ * globals.css) the track collapses and everything is shown in a plain column.
+ * Only transform and opacity change, written straight to the elements on each frame, so React does
+ * not re-render while scrolling.
  */
 const LEAD = 0.05; // part of the track spent on the opening picture (before the focus starts to move)
 const TAIL = 0.06; // part of the track the finished scene holds before the page moves on
-const PER_ITEM = 62; // screens of scroll per item, in svh
+const PER_ITEM = 64; // screens of scroll per item, in svh
+const REST = 0.34; // share of an item's slot (middle) where it stays put
+const EASE = 9; // how fast the focus catches up with the scroll (per second)
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const smooth = (u: number) => u * u * (3 - 2 * u);
 
-/** 1 in focus, ~0.18 one step away, 0 beyond. `ahead` items (not yet reached) can fade faster. */
+/** Focus after the resting plateaus: flat near each whole number, a smooth move in between. */
+function settle(f: number) {
+  const i = Math.round(f);
+  const u = f - i; // -0.5 .. 0.5
+  const x = clamp((Math.abs(u) * 2 - REST) / (1 - REST));
+  return i + Math.sign(u) * smooth(x) * 0.5;
+}
+
+/** 1 in focus, dimmer one step away, 0 beyond. `behind` is the share kept by what was already read, `ahead` by what is next. */
 function weight(d: number, ahead: number) {
   const a = Math.abs(d);
   const k = d > 0 ? ahead : 0.8;
   if (a <= 1) return 1 - k * a;
-  const rest = 1 - k;
-  return Math.max(0, rest * (1 - (a - 1) / 0.6));
+  return Math.max(0, (1 - k) * (1 - (a - 1) / 0.6));
+}
+
+type Token = { w: string; em: boolean };
+/** "{braces}" mark the key phrases. */
+function tokens(text: string): Token[] {
+  const out: Token[] = [];
+  text.split(/(\{[^}]*\})/).forEach((part) => {
+    const em = part.startsWith("{") && part.endsWith("}");
+    (em ? part.slice(1, -1) : part)
+      .split(/\s+/)
+      .filter(Boolean)
+      .forEach((w) => out.push({ w, em }));
+  });
+  return out;
 }
 
 export function HeroStory({
@@ -41,7 +72,7 @@ export function HeroStory({
   skipLabel,
 }: {
   headline: ReactNode;
-  sentences: ReactNode[];
+  sentences: { text: string; size: string }[];
   video: ReactNode;
   scrollLabel: string;
   skipLabel: string;
@@ -54,6 +85,7 @@ export function HeroStory({
   const hint = useRef<HTMLDivElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
   const count = sentences.length + 2; // headline, sentences, video
+  const parsed = useMemo(() => sentences.map((s) => ({ ...s, words: tokens(s.text) })), [sentences]);
 
   useEffect(() => {
     const trackEl = track.current;
@@ -61,53 +93,96 @@ export function HeroStory({
     if (!trackEl || !stageEl) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
+    // Cache the little pieces inside each sentence once.
+    const bars = items.current.map((el) => el?.querySelector<HTMLElement>("[data-bar]") ?? null);
+    const words = items.current.map((el) => (el ? Array.from(el.querySelectorAll<HTMLElement>("[data-w]")) : []));
+
     let raf = 0;
     let sh = 0;
     let th = 0;
+    let last = 0;
+    let tf = -1; // target focus (from the scroll position) and progress
+    let tp = 0;
+    let cf = -1; // current, eased
+    let cp = 0;
+
     const measure = () => {
       sh = stageEl.clientHeight;
       th = trackEl.offsetHeight;
     };
-    const update = () => {
-      raf = 0;
+    const target = () => {
       const top = trackEl.getBoundingClientRect().top;
-      const p = clamp(-top / Math.max(1, th - sh));
-      const q = clamp((p - LEAD) / (1 - LEAD - TAIL));
-      const f = -1 + q * (count - 1); // focus: -1 headline, 0..n-1 sentences, n video
-      const step = sh * 0.3;
+      tp = clamp(-top / Math.max(1, th - sh));
+      tf = -1 + clamp((tp - LEAD) / (1 - LEAD - TAIL)) * (count - 1); // -1 headline, 0..n-1 sentences, n video
+    };
+    const render = () => {
+      const f = settle(cf);
+      const step = sh * 0.31;
       items.current.forEach((el, i) => {
         if (!el) return;
         const isVideo = i === count - 1;
         const d = i - 1 - f;
-        const o = weight(d, isVideo ? 1.1 : 0.8);
+        const o = weight(d, isVideo ? 1.1 : 0.68);
         const s = 1 - Math.min(1, Math.abs(d)) * 0.06;
         el.style.opacity = o.toFixed(3);
         el.style.transform = `translate3d(0,calc(-50% + ${(d * step).toFixed(1)}px),0) scale(${s.toFixed(3)})`;
         el.style.pointerEvents = o > 0.6 ? "auto" : "none";
+        if (i > 0 && !isVideo) {
+          // Reading light: words come on one after another as the sentence approaches, then stay lit.
+          const idx = i - 1;
+          const r = clamp((cf - (idx - 0.95)) / 0.8);
+          const list = words[i];
+          const n = list.length;
+          for (let k = 0; k < n; k++) list[k].style.opacity = (0.45 + 0.55 * clamp(r * (n + 2) - k)).toFixed(3);
+          el.style.setProperty("--hl", smooth(clamp((o - 0.55) / 0.45)).toFixed(3));
+          const b = bars[i];
+          if (b) b.style.transform = `scaleY(${smooth(clamp((o - 0.4) / 0.6)).toFixed(3)})`;
+        }
       });
-      if (scrim.current) scrim.current.style.opacity = (0.3 + 0.7 * clamp(f + 1) - 0.15 * clamp(f - (count - 3))).toFixed(3);
-      if (bar.current) bar.current.style.transform = `scaleY(${p.toFixed(3)})`;
-      if (hint.current) hint.current.style.opacity = String(clamp(1 - p / 0.03));
+      if (scrim.current) scrim.current.style.opacity = (0.3 + 0.7 * clamp(cf + 1) - 0.15 * clamp(cf - (count - 3))).toFixed(3);
+      if (bar.current) bar.current.style.transform = `scaleY(${cp.toFixed(3)})`;
+      if (hint.current) hint.current.style.opacity = String(clamp(1 - cp / 0.03));
       if (skip.current) {
-        const v = clamp(1 - (f - (count - 4)) / 0.6) * clamp(p / 0.04);
+        const v = clamp(1 - (cf - (count - 4)) / 0.6) * clamp(cp / 0.04);
         skip.current.style.opacity = v.toFixed(3);
         skip.current.style.pointerEvents = v > 0.5 ? "auto" : "none";
       }
     };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - (last || now)) / 1000);
+      last = now;
+      const k = 1 - Math.exp(-dt * EASE);
+      cf += (tf - cf) * k;
+      cp += (tp - cp) * k;
+      if (Math.abs(tf - cf) < 0.0006 && Math.abs(tp - cp) < 0.0006) {
+        cf = tf;
+        cp = tp;
+        render();
+        raf = 0;
+        last = 0;
+        return;
+      }
+      render();
+      raf = requestAnimationFrame(tick);
+    };
+    const kick = () => {
+      target();
+      if (!raf) raf = requestAnimationFrame(tick);
     };
     const onResize = () => {
       measure();
-      onScroll();
+      kick();
     };
     measure();
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    target();
+    cf = tf;
+    cp = tp;
+    render();
+    window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("resize", onResize);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", kick);
       window.removeEventListener("resize", onResize);
     };
   }, [count]);
@@ -133,23 +208,52 @@ export function HeroStory({
         <div ref={scrim} className="story-fx pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgb(1_9_22/0.9),rgb(1_9_22/0.55)_75%)]" style={{ opacity: 0.3 }} />
 
         {/* Scenes */}
-        <div ref={(el) => {
+        <div
+          ref={(el) => {
             items.current[0] = el;
-          }} className={itemClass} style={itemStyle(0)}>
+          }}
+          className={itemClass}
+          style={itemStyle(0)}
+        >
           <div className="lift-in" style={{ animationDelay: "1.1s" }}>
             {headline}
           </div>
         </div>
-        {sentences.map((s, k) => (
-          <div key={k} ref={(el) => {
+        {parsed.map((s, k) => (
+          <div
+            key={k}
+            ref={(el) => {
               items.current[k + 1] = el;
-            }} className={`${itemClass} text-white`} style={itemStyle(k + 1)}>
-            {s}
+            }}
+            className={`${itemClass} text-white`}
+            style={itemStyle(k + 1)}
+          >
+            <div className="relative pl-4">
+              <span data-bar aria-hidden="true" className="absolute bottom-1 left-0 top-1 w-[3px] origin-center rounded-full bg-[#8fc6ff]" style={{ transform: "scaleY(0)" }} />
+              <p className={`${s.size} [text-wrap:pretty]`}>
+                {s.words.map((t, j) => (
+                  <Fragment key={j}>
+                    {j > 0 ? " " : null}
+                    {t.em ? (
+                      <strong data-w className="story-em font-semibold text-[#8fc6ff]">
+                        {t.w}
+                      </strong>
+                    ) : (
+                      <span data-w>{t.w}</span>
+                    )}
+                  </Fragment>
+                ))}
+              </p>
+            </div>
           </div>
         ))}
-        <div ref={(el) => {
+        <div
+          ref={(el) => {
             items.current[count - 1] = el;
-          }} className={itemClass} style={itemStyle(count - 1)}>
+          }}
+          className={itemClass}
+          style={itemStyle(count - 1)}
+        >
           {video}
         </div>
 
