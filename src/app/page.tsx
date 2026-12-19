@@ -122,7 +122,7 @@ export default async function HomePage() {
             <Rich text={t("home.hero.lead")} />
           </p>
 
-          {/* Desktop: a standard 16:9 glass card in the lower right. It is see-through, so the big "AI Academy"
+          {/* Desktop: a standard 16:9 glass card in the lower right. It is see-through, so the big "Shikhi.AI"
               wordmark shows through it; the card turns solid once the video plays. */}
           <div className="lift-in w-full dt:absolute dt:bottom-6 dt:right-page dt:z-10 dt:aspect-video dt:h-[38%] dt:min-h-[220px] dt:w-auto" style={{ animationDelay: ".9s" }}>
             <VideoCard

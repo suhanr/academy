@@ -259,7 +259,7 @@ test("the malformed-escape 404 carries the CSP and the other security headers", 
 
 test("public information pages, catalog filters and the 404 page work for visitors", async ({ page }) => {
   await page.goto("/about");
-  await expect(page.getByRole("heading", { level: 1, name: "About Academy" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "About Shikhi.AI" })).toBeVisible();
   await page.goto("/faq");
   await expect(page.getByRole("heading", { level: 1, name: "Frequently asked questions" })).toBeVisible();
   await page.getByText("How do I get started?").click();

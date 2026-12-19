@@ -11,8 +11,8 @@ export type PageKey = "about" | "terms" | "privacy" | "refund";
 export const PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
   about: {
     en: {
-      title: "About Academy",
-      intro: "Academy teaches practical skills step by step, with a real trainer by your side.",
+      title: "About Shikhi.AI",
+      intro: "Shikhi.AI teaches practical skills step by step, with a real trainer by your side.",
       sections: [
         {
           heading: "How we teach",
@@ -75,7 +75,7 @@ export const PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
         {
           heading: "Course content",
           paragraphs: [
-            "All videos, quizzes and course material are owned by Academy and its trainers. You may use them for your own learning only. Recording, copying, downloading, re-uploading or selling the content is not allowed.",
+            "All videos, quizzes and course material are owned by Shikhi.AI and its trainers. You may use them for your own learning only. Recording, copying, downloading, re-uploading or selling the content is not allowed.",
           ],
         },
         {

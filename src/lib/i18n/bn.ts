@@ -2,7 +2,7 @@ import type { MessageKey } from "./en";
 
 // Every key added here must also be added to en.ts (tests enforce identical key sets).
 export const bn: Record<MessageKey, string> = {
-  "brand.name": "AI Academy",
+  "brand.name": "Shikhi.AI",
   "nav.home": "হোম",
   "nav.courses": "কোর্সসমূহ",
   "nav.myCourses": "আমার কোর্স",

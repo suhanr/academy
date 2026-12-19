@@ -1,6 +1,6 @@
 // Every key added here must also be added to bn.ts (tests enforce identical key sets).
 export const en = {
-  "brand.name": "AI Academy",
+  "brand.name": "Shikhi.AI",
   "nav.home": "Home",
   "nav.courses": "Courses",
   "nav.myCourses": "My courses",
@@ -315,7 +315,7 @@ export const en = {
   "search.submit": "Search",
   "footer.tagline": "A Bangla school for understanding AI and putting it to work. Whatever your job, learn in the language of your own work.",
   "footer.explore": "Explore",
-  "footer.company": "Academy",
+  "footer.company": "Shikhi.AI",
   "footer.legal": "Legal",
   "footer.rights": "All rights reserved.",
   "category.tech": "Technology & AI",
