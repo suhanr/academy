@@ -14,7 +14,7 @@ import { useEffect, useRef } from "react";
  * screen, and with reduced motion it draws a single still frame.
  */
 const TAU = Math.PI * 2;
-const SPEED = 3.2; // how fast everything moves, relative to the first version
+const SPEED = 0.9; // how fast everything moves, relative to the first version: slow and heavy (the twist turns once in about 50 s)
 const SAMPLES = 40;
 const TILT = 0.24; // radians the funnel leans towards the viewer
 const CT = Math.cos(TILT);
