@@ -1094,10 +1094,20 @@ html:lang(bn) .t-count {
     linear-gradient(rgb(120 190 255 / 0.07) 1px, transparent 1px) 0 0 / 40px 40px,
     linear-gradient(90deg, rgb(120 190 255 / 0.07) 1px, transparent 1px) 0 0 / 40px 40px,
     radial-gradient(ellipse 36% 32% at 50% 46%, rgb(70 165 230 / 0.42), transparent 75%),
-    radial-gradient(ellipse 60% 55% at 98% 108%, rgb(130 180 225 / 0.3) 0, rgb(130 180 225 / 0.22) 55%, transparent 72%),
     linear-gradient(#0f2040, #12294a);
   -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
   mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  pointer-events: none;
+}
+/* The big pale pool in the lower right: a clear ellipse with a soft edge, as in the reference. */
+.graph-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(ellipse 64% 58% at 100% 100%, rgb(160 205 245 / 0.14) 0, rgb(160 205 245 / 0.12) 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
   pointer-events: none;
 }
 .graph-backdrop > * {
