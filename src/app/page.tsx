@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CommonSenseStack, type StackLabels } from "@/components/art/CommonSenseStack";
+import { ThinkingGraph, type GraphLabels } from "@/components/art/ThinkingGraph";
 import { HeroMotion } from "@/components/art/HeroMotion";
 import { ProfessionArt } from "@/components/art/ProfessionArt";
 import { TeacherArt } from "@/components/art/TeacherArt";
@@ -68,15 +68,26 @@ export default async function HomePage() {
     return len < 70 ? "text-[26px] leading-[1.5] tb:text-[34px] dt:text-[46px]" : len < 130 ? "text-[22px] leading-[1.6] tb:text-[30px] dt:text-[40px]" : "text-[19px] leading-[1.65] tb:text-[27px] dt:text-[34px]";
   };
   const courseHref = course ? `/courses/${course.slug}` : "/courses";
-  const stack: StackLabels = {
+  const graph: GraphLabels = {
     base: t("home.scene.base"),
+    baseSub: t("home.graph.baseSub"),
+    lang: t("home.scene.tag1"),
+    langSub: t("home.graph.langSub"),
+    logic: t("home.scene.tag2"),
+    logicSub: t("home.graph.logicSub"),
+    resp: t("home.scene.tag3"),
+    respSub: t("home.graph.respSub"),
     mid: t("home.scene.mid"),
-    top: t("home.scene.top"),
+    midSub: t("home.graph.midSub"),
+    prompt: t("home.graph.promptTitle"),
+    promptSub: t("home.graph.promptSub"),
+    verify: t("home.graph.verifyTitle"),
+    verifySub: t("home.graph.verifySub"),
+    tools: t("home.scene.top"),
+    toolsSub: t("home.graph.toolsSub"),
     step1: t("home.scene.step1"),
     step2: t("home.scene.step2"),
-    n1: n2(1),
-    n2: n2(2),
-    tags: [t("home.scene.tag1"), t("home.scene.tag2"), t("home.scene.tag3")],
+    core: t("home.graph.core"),
   };
 
   // The hero picture is the motion graphic. The thumbnail the owner picks in /admin/settings shows on the video card.
@@ -144,9 +155,9 @@ export default async function HomePage() {
           scrollLabel={t("home.hero.scroll")}
           skipLabel={t("home.hero.skip")}
         />
-        {/* A screen of its own: the tower is centred below the header and sized to fit the height, so it is never cut off or tucked under the header. */}
+        {/* A screen of its own: the graph is centred below the header and sized to fit the height, so it is never cut off or tucked under the header. */}
         <div className="px-page flex min-h-svh items-center justify-center pb-8 pt-24">
-          <CommonSenseStack labels={stack} variant="inline" idPrefix="hsi" />
+          <ThinkingGraph labels={graph} />
         </div>
         <FitText text={t("brand.name")} className="jost relative mx-auto px-3 pb-5 leading-[0.8] text-white dt:w-[min(44rem,56%)]" />
       </section>
