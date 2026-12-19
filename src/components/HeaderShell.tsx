@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
- * On the home page the bar floats transparent over the hero and scrolls away with it; it only
- * becomes sticky (solid navy) once the hero has been scrolled past. Everywhere else it is always
- * sticky and solid navy. Open menus close when the page changes.
+ * The bar always stays at the top. On the home page it is transparent over the hero, as it always was,
+ * and turns solid navy only once the hero section has been scrolled past; everywhere else it is solid
+ * navy. Open menus close when the page changes.
  */
 export function HeaderShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -33,7 +33,7 @@ export function HeaderShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   return (
-    <header ref={ref} className={`no-print z-40 text-white has-[details[open]]:bg-ink ${overlay ? (scrolled ? "fixed inset-x-0 top-0 bg-ink" : "absolute inset-x-0 top-0") : "sticky top-0 bg-ink"}`}>
+    <header ref={ref} className={`no-print z-40 text-white has-[details[open]]:bg-ink ${overlay ? `fixed inset-x-0 top-0 transition-colors duration-200 ${scrolled ? "bg-ink" : ""}` : "sticky top-0 bg-ink"}`}>
       {children}
     </header>
   );
