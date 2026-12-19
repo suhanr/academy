@@ -525,8 +525,10 @@ export function VideoCard({
       {active && backdrop
         ? createPortal(<button type="button" tabIndex={-1} aria-hidden="true" onClick={stop} className="fixed inset-0 z-[9] hidden cursor-default bg-ink/85 dt:block" />, document.body)
         : null}
-      {/* The card is a thin glass frame around the picture. */}
-      <div ref={cardRef} className={`relative overflow-hidden rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25 [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} {...(overlay ? {} : interact)}
+      {/* The card is a thin glass frame around the picture. Full screen lifts it out of the page, but it still inherits
+          pointer-events from the hero scene it sits in (which is "none" whenever that scene is dimmed), so the card
+          sets pointer-events back on itself in full screen; without it the controls cannot be clicked. */}
+      <div ref={cardRef} className={`relative overflow-hidden rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25 [&:fullscreen]:pointer-events-auto [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} {...(overlay ? {} : interact)}
       >
         {/* The picture area is exactly 16:9, so an ordinary video fills it with no bars. */}
         <div className="relative m-1.5 aspect-video overflow-hidden rounded-2xl bg-ink [:fullscreen_&]:absolute [:fullscreen_&]:inset-0 [:fullscreen_&]:m-0 [:fullscreen_&]:aspect-auto [:fullscreen_&]:rounded-none">
@@ -555,7 +557,7 @@ export function VideoCard({
       {/* Phone: the playing video takes the whole screen (portrait); the 16:9 picture sits in the middle on black. The full screen button turns it landscape. */}
       {active && overlay
         ? createPortal(
-            <div ref={overlayRef} className="fixed inset-0 z-[60] flex items-center justify-center overscroll-none bg-ink/85 px-2 [&:fullscreen]:z-auto [&:fullscreen]:bg-black [&:fullscreen]:px-0" {...interact}>
+            <div ref={overlayRef} className="fixed inset-0 z-[60] flex items-center justify-center overscroll-none bg-ink/85 px-2 [&:fullscreen]:pointer-events-auto [&:fullscreen]:z-auto [&:fullscreen]:bg-black [&:fullscreen]:px-0" {...interact}>
               {/* The same glass frame as the card, popping up over the page and growing to the full width. */}
               <div className="pop-in video-glow w-[min(100%,calc((100dvh-1rem)*16/9))] rounded-[22px] bg-[#0b2a5c] p-1.5 ring-1 ring-white/25 [:fullscreen_&]:h-full [:fullscreen_&]:w-full [:fullscreen_&]:rounded-none [:fullscreen_&]:bg-black [:fullscreen_&]:p-0 [:fullscreen_&]:shadow-none [:fullscreen_&]:ring-0">
                 {/* No clipping here, so the phone's three dot menu may reach above the picture. */}
