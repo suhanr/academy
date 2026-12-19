@@ -111,7 +111,6 @@ export default async function HomePage() {
                 labels={playerLabels}
                 wrapClassName="mx-auto w-full transition-[width] duration-700 ease-[cubic-bezier(.22,1,.36,1)] dt:relative dt:left-1/2 dt:mx-0 dt:w-[min(52rem,100%,calc((100svh-300px)*16/9))] dt:-translate-x-1/2"
                 wrapPlayingClassName="dt:w-[min(72rem,80vw,calc((100svh-300px)*16/9))]!"
-                wrapBigClassName="dt:w-[min(100rem,94vw,calc((100svh-190px)*16/9))]!"
                 backdrop={false}
                 className="video-glow w-full [&:fullscreen]:aspect-auto [&:fullscreen]:rounded-none"
                 poster={
