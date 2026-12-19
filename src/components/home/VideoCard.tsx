@@ -47,8 +47,8 @@ const rateText = (r: number) => `${r}×`;
  * The hero's video card: a poster with a round play button. The video file loads only after a click, from
  * this server, and plays under the site's own controls: play and pause, 10 seconds back and forward, a seek
  * bar with a time tag, the time, speed, sound, a bigger in-page view (desktop) and full screen. The speaker button opens the volume bar. On desktop the
- * card first grows to the middle of the hero over a dimmed backdrop; the bigger view grows it further.
- * Esc, the close button or a click outside brings it back.
+ * card plays right where it sits, as it is (no frame, no dimming); the bigger view grows it over a dimmed
+ * backdrop, and full screen takes the whole screen. Esc, the close button or a click outside brings it back.
  */
 export function VideoCard({
   video,
@@ -59,7 +59,6 @@ export function VideoCard({
   className = "",
   wrapClassName = "",
   wrapPlayingClassName = "",
-  wrapBigClassName = "",
   wrapStyle,
   backdrop = true,
 }: {
@@ -70,10 +69,9 @@ export function VideoCard({
   poster: ReactNode;
   /** Classes of the card itself. */
   className?: string;
-  /** Classes of the box around the card; the extra ones while the video plays and while the bigger view is on (desktop). */
+  /** Classes of the box around the card; the extra ones while the bigger view is on (desktop). The video plays in the card as it is; the bigger view and full screen are opt-in. */
   wrapClassName?: string;
-  wrapPlayingClassName?: string;
-  wrapBigClassName?: string;
+  wrapPlayingClassName?: string; // while the bigger view is on
   wrapStyle?: CSSProperties;
   /** Dim the page behind the playing card. Off when the parent dims its own stage (the hero story listens for "videocard-active"). */
   backdrop?: boolean;
@@ -136,14 +134,15 @@ export function VideoCard({
 
   useEffect(() => () => window.clearTimeout(sleepTimer.current), []);
 
-  // Tell the surroundings when the card plays, so they can dim themselves.
+  // Tell the surroundings when the bigger view is on, so they can dim themselves. Playing in place leaves the page as it is.
   useEffect(() => {
     const el = wrapRef.current;
-    el?.dispatchEvent(new CustomEvent("videocard-active", { bubbles: true, detail: active }));
+    const on = active && big;
+    el?.dispatchEvent(new CustomEvent("videocard-active", { bubbles: true, detail: on }));
     return () => {
-      if (active) el?.dispatchEvent(new CustomEvent("videocard-active", { bubbles: true, detail: false }));
+      if (on) el?.dispatchEvent(new CustomEvent("videocard-active", { bubbles: true, detail: false }));
     };
-  }, [active]);
+  }, [active, big]);
 
   // The phone's full-screen layer holds the page still, and gives the screen back to portrait when full screen ends.
   useEffect(() => {
@@ -261,7 +260,7 @@ export function VideoCard({
     window.clearTimeout(sleepTimer.current);
     sleepTimer.current = window.setTimeout(() => {
       if (!pausedRef.current) setAwake(false);
-    }, 2800);
+    }, 1500);
   };
   const showBar = paused || awake || menu || more || vol || !ready;
   useEffect(() => {
@@ -544,18 +543,18 @@ export function VideoCard({
   );
 
   return (
-    <div ref={wrapRef} className={`${wrapClassName} ${active ? wrapPlayingClassName : ""} ${active && big ? wrapBigClassName : ""}`} style={wrapStyle}>
+    <div ref={wrapRef} className={`${wrapClassName} ${active && big ? wrapPlayingClassName : ""}`} style={wrapStyle}>
       {/* On desktop a dimmed backdrop takes the page behind the card. It sits in <body>, because the card's box is moved by an animation and would trap a fixed layer. */}
-      {active && backdrop
+      {active && big && backdrop
         ? createPortal(<button type="button" tabIndex={-1} aria-hidden="true" onClick={stop} className="fixed inset-0 z-[9] hidden cursor-default bg-ink/85 dt:block" />, document.body)
         : null}
       {/* The card is a thin glass frame around the picture. Full screen lifts it out of the page, but it still inherits
           pointer-events from the hero scene it sits in (which is "none" whenever that scene is dimmed), so the card
           sets pointer-events back on itself in full screen; without it the controls cannot be clicked. */}
-      <div ref={cardRef} className={`relative overflow-hidden rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25 [&:fullscreen]:pointer-events-auto [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} {...(overlay ? {} : interact)}
+      <div ref={cardRef} className={`relative overflow-hidden ${active && !overlay ? "rounded-2xl" : "rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25"} [&:fullscreen]:pointer-events-auto [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} {...(overlay ? {} : interact)}
       >
         {/* The picture area is exactly 16:9, so an ordinary video fills it with no bars. */}
-        <div className="relative m-1.5 aspect-video overflow-hidden rounded-2xl bg-ink [:fullscreen_&]:absolute [:fullscreen_&]:inset-0 [:fullscreen_&]:m-0 [:fullscreen_&]:aspect-auto [:fullscreen_&]:rounded-none">
+        <div className={`relative ${active && !overlay ? "" : "m-1.5"} aspect-video overflow-hidden rounded-2xl bg-ink [:fullscreen_&]:absolute [:fullscreen_&]:inset-0 [:fullscreen_&]:m-0 [:fullscreen_&]:aspect-auto [:fullscreen_&]:rounded-none`}>
           {!active || overlay ? (
             <>
               {poster}
@@ -582,8 +581,8 @@ export function VideoCard({
       {active && overlay
         ? createPortal(
             <div ref={overlayRef} className="fixed inset-0 z-[60] flex items-center justify-center overscroll-none bg-ink/85 px-2 [&:fullscreen]:pointer-events-auto [&:fullscreen]:z-auto [&:fullscreen]:bg-black [&:fullscreen]:px-0" {...interact}>
-              {/* The same glass frame as the card, popping up over the page and growing to the full width. */}
-              <div className="pop-in video-glow w-[min(100%,calc((100dvh-1rem)*16/9))] rounded-[22px] bg-[#0b2a5c] p-1.5 ring-1 ring-white/25 [:fullscreen_&]:h-full [:fullscreen_&]:w-full [:fullscreen_&]:rounded-none [:fullscreen_&]:bg-black [:fullscreen_&]:p-0 [:fullscreen_&]:shadow-none [:fullscreen_&]:ring-0">
+              {/* Popping up over the page and growing to the full width; no frame around the picture. */}
+              <div className="pop-in video-glow w-[min(100%,calc((100dvh-1rem)*16/9))] rounded-2xl [:fullscreen_&]:h-full [:fullscreen_&]:w-full [:fullscreen_&]:rounded-none [:fullscreen_&]:bg-black [:fullscreen_&]:p-0 [:fullscreen_&]:shadow-none [:fullscreen_&]:ring-0">
                 {/* No clipping here, so the phone's three dot menu may reach above the picture. */}
                 <div className="relative aspect-video rounded-2xl bg-ink [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:rounded-none">{playerUi}</div>
               </div>
