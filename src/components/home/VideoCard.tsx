@@ -46,7 +46,7 @@ const rateText = (r: number) => `${r}×`;
 /**
  * The hero's video card: a poster with a round play button. The video file loads only after a click, from
  * this server, and plays under the site's own controls: play and pause, 10 seconds back and forward, a seek
- * bar with a time tag, the time, speed, sound, a bigger in-page view (desktop) and full screen. On desktop the
+ * bar with a time tag, the time, speed, sound, a bigger in-page view (desktop) and full screen. The speaker button opens the volume bar. On desktop the
  * card first grows to the middle of the hero over a dimmed backdrop; the bigger view grows it further.
  * Esc, the close button or a click outside brings it back.
  */
@@ -89,6 +89,7 @@ export function VideoCard({
   const [rate, setRate] = useState(1);
   const [menu, setMenu] = useState(false);
   const [more, setMore] = useState(false);
+  const [vol, setVol] = useState(false);
   // On a phone the playing video opens as a full-screen layer (portrait), decided when the play button is pressed.
   const [overlay, setOverlay] = useState(false);
   const [big, setBig] = useState(false);
@@ -103,6 +104,7 @@ export function VideoCard({
   const barRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
+  const volRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const pausedRef = useRef(true);
   const sleepTimer = useRef(0);
@@ -119,6 +121,7 @@ export function VideoCard({
     setTime(0);
     setMenu(false);
     setMore(false);
+    setVol(false);
     setBig(false);
     setOverlay(false);
     setRate(1);
@@ -177,6 +180,16 @@ export function VideoCard({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [more]);
 
+  // The volume bar closes on a click anywhere else, too.
+  useEffect(() => {
+    if (!vol) return;
+    const onDown = (e: PointerEvent) => {
+      if (volRef.current && !volRef.current.contains(e.target as Node)) setVol(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [vol]);
+
   const seekBy = useCallback((d: number) => {
     const v = videoRef.current;
     if (!v) return;
@@ -223,6 +236,7 @@ export function VideoCard({
       if (e.key === "Escape" && !document.fullscreenElement) {
         if (menu) setMenu(false);
         else if (more) setMore(false);
+        else if (vol) setVol(false);
         else if (big) setBig(false);
         else stop();
         return;
@@ -239,7 +253,7 @@ export function VideoCard({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, big, menu, more, canFull, stop, toggle, seekBy, toggleMute, fullscreen]);
+  }, [active, big, menu, more, vol, canFull, stop, toggle, seekBy, toggleMute, fullscreen]);
 
   // The controls fade away a few seconds after the last move while the video plays.
   const wake = () => {
@@ -249,7 +263,7 @@ export function VideoCard({
       if (!pausedRef.current) setAwake(false);
     }, 2800);
   };
-  const showBar = paused || awake || menu || more || !ready;
+  const showBar = paused || awake || menu || more || vol || !ready;
   useEffect(() => {
     barShown.current = showBar;
   }, [showBar]);
@@ -428,10 +442,20 @@ export function VideoCard({
               {hover !== null && duration ? <Preview hover={hover} duration={duration} sprite={video?.sprite ?? null} /> : null}
             </div>
 
-            <button type="button" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} title={muted ? labels.unmute : labels.mute} className={`${square} hidden @[34rem]:grid`}>
-              <MuteIcon muted={muted || volume === 0} />
-            </button>
-            <VolumeLine value={muted ? 0 : volume} onChange={changeVolume} label={labels.volume} className="hidden w-16 @[42rem]:block" />
+            {/* Sound: the speaker button opens a small bar with the volume line and a mute switch. */}
+            <div ref={volRef} className="relative hidden @[34rem]:block">
+              <button type="button" onClick={() => setVol((v) => !v)} aria-label={labels.volume} title={labels.volume} aria-haspopup="true" aria-expanded={vol} className={square}>
+                <MuteIcon muted={muted || volume === 0} />
+              </button>
+              {vol ? (
+                <div className="absolute bottom-10 left-1/2 z-10 flex w-44 -translate-x-1/2 items-center gap-1 rounded-xl border border-white/15 bg-ink/95 px-1.5 py-1 shadow-lift">
+                  <button type="button" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} title={muted ? labels.unmute : labels.mute} className={square}>
+                    <MuteIcon muted={muted || volume === 0} />
+                  </button>
+                  <VolumeLine value={muted ? 0 : volume} onChange={changeVolume} label={labels.volume} className="min-w-0 flex-1" />
+                </div>
+              ) : null}
+            </div>
 
             <div ref={menuRef} className="relative hidden @[34rem]:block">
               <button type="button" onClick={() => setMenu((v) => !v)} aria-label={labels.speed} title={labels.speed} aria-haspopup="menu" aria-expanded={menu} className={`${square} label w-auto min-w-8 px-1.5 tabular-nums`}>
