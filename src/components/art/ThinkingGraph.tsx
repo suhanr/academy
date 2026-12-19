@@ -171,18 +171,6 @@ export function ThinkingGraph({ labels }: { labels: GraphLabels }) {
       className="relative mx-auto aspect-[5/6] w-[min(100%,46rem,calc((100svh-8rem)*5/6))] select-none"
       style={{ containerType: "inline-size" }}
     >
-      {/* a faint grid that fades out toward the edges, and a soft glow behind the middle */}
-      <div
-        className="absolute inset-[-6%]"
-        style={{
-          backgroundImage: "linear-gradient(rgb(88 179 255/0.13) 1px,transparent 1px),linear-gradient(90deg,rgb(88 179 255/0.13) 1px,transparent 1px)",
-          backgroundSize: "6.25% 5.2%",
-          maskImage: "radial-gradient(closest-side,#000 40%,transparent 100%)",
-          WebkitMaskImage: "radial-gradient(closest-side,#000 40%,transparent 100%)",
-        }}
-      />
-      <div className="absolute inset-0" style={{ background: "radial-gradient(60% 50% at 50% 46%,rgb(46 120 255/0.38),transparent 72%)" }} />
-
       <svg viewBox="0 0 100 120" className="absolute inset-0 h-full w-full overflow-visible" fill="none">
         {EDGES.map((e) => {
           const on = edgeOn(e.a, e.b);
@@ -215,7 +203,7 @@ export function ThinkingGraph({ labels }: { labels: GraphLabels }) {
               <div
                 onPointerEnter={() => setPointed(n.id)}
                 className={`relative flex h-full w-full items-center gap-[2.2cqw] border px-[2cqw] transition-[opacity,border-color,background-color,box-shadow] duration-500 ${
-                  lit ? "border-[#58b3ff] bg-[#1b3d78] shadow-[0_0_32px_-4px_rgb(88_179_255/0.7)]" : "border-white/25 bg-[#142a52]"
+                  lit ? "border-[#58b3ff] bg-[#17407f] shadow-[0_0_32px_-4px_rgb(88_179_255/0.7)]" : "border-white/25 bg-[#0b1a35]"
                 }`}
                 style={{ opacity: on ? 1 : 0.62 }}
               >

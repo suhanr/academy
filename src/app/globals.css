@@ -1080,3 +1080,25 @@ html:lang(bn) .t-count {
   [data-bar] { display: none; }
   [data-w] { opacity: 1 !important; }
 }
+
+/* ---------- Hero graph backdrop (ThinkingGraph): a lighter slate-blue field with a soft glow in the middle,
+   a pale pool in the lower right and a faint grid. It fades out at the top and bottom into the hero. ---------- */
+.graph-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    linear-gradient(rgb(120 190 255 / 0.07) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgb(120 190 255 / 0.07) 1px, transparent 1px) 0 0 / 40px 40px,
+    radial-gradient(ellipse 45% 40% at 50% 48%, rgb(56 150 215 / 0.34), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 92% 100%, rgb(110 160 205 / 0.2), transparent 70%),
+    linear-gradient(#0f2040, #12294a);
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  pointer-events: none;
+}
+.graph-backdrop > * {
+  position: relative;
+  z-index: 1;
+}
