@@ -15,12 +15,13 @@ export async function SiteHeader() {
   const [user, featured] = await Promise.all([getCurrentUser(), getFeaturedSlug()]);
   const otherLang = lang === "bn" ? "en" : "bn";
   const courseHref = featured ? `/courses/${featured}` : "/courses";
+  const num = new Intl.NumberFormat(lang === "bn" ? "bn-BD" : "en-US", { minimumIntegerDigits: 2 });
   const nav = [
-    { href: courseHref, label: t("nav.course") },
-    { href: "/#method", label: t("nav.method") },
-    { href: "/#faq", label: t("nav.faq") },
-    { href: "/about", label: t("nav.about") },
-    { href: "/live", label: t("nav.live") },
+    { href: courseHref, label: t("nav.course"), num: num.format(1) },
+    { href: "/#method", label: t("nav.method"), num: num.format(2) },
+    { href: "/#faq", label: t("nav.faq"), num: num.format(3) },
+    { href: "/about", label: t("nav.about"), num: num.format(4) },
+    { href: "/live", label: t("nav.live"), num: num.format(5) },
   ];
   const menuItem = "flex min-h-11 w-full items-center gap-3 px-3 text-left text-[15px] text-white/85 transition-colors hover:bg-white/10 hover:text-white";
   const initial = user ? (user.name.trim().charAt(0) || "?").toUpperCase() : "";
