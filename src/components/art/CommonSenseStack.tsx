@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 /**
  * The hero's picture for "build common sense first, then put AI to work": three floating slabs,
@@ -56,10 +56,10 @@ function Reveal({ from, to, children }: { from: number; to: number; children: Re
 }
 
 /** Scroll progress of the tower: 0 while it is still below the middle of the screen, 1 once it is fully up. */
-function useScrollReveal(ref: RefObject<SVGSVGElement | null>) {
+function useScrollReveal(ref: RefObject<SVGSVGElement | null>, enabled: boolean) {
   useEffect(() => {
     const svg = ref.current;
-    if (!svg) return;
+    if (!svg || !enabled) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const parts = Array.from(svg.querySelectorAll<SVGGElement>("[data-reveal]")).map((el) => {
       const [a, b] = (el.dataset.reveal ?? "0 1").split(" ").map(Number);
@@ -109,7 +109,7 @@ function useScrollReveal(ref: RefObject<SVGSVGElement | null>) {
       window.removeEventListener("scroll", kick);
       window.removeEventListener("resize", kick);
     };
-  }, [ref]);
+  }, [ref, enabled]);
 }
 
 // When each piece appears, along the tower's scroll progress.
@@ -247,9 +247,29 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
   );
 }
 
+type Stack3D = ComponentType<{ labels: StackLabels; onReady: () => void; onFail: () => void }>;
+
 export function CommonSenseStack({ labels, variant, idPrefix }: { labels: StackLabels; variant: "wide" | "inline"; idPrefix: string }) {
   const ref = useRef<SVGSVGElement>(null);
-  useScrollReveal(ref);
+  // The flat drawing is the first picture. Where WebGL works and motion is allowed, the real 3D tower
+  // (a separate, lazily loaded chunk) takes over once its first frame is ready; any failure keeps the drawing.
+  const [Real, setReal] = useState<Stack3D | null>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const wants3d = variant === "inline";
+  useEffect(() => {
+    if (!wants3d || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let alive = true;
+    import("@/components/art/CommonSenseStack3D")
+      .then((m) => alive && setReal(() => m.default))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [wants3d]);
+  const flat = !(ready && !failed);
+  useScrollReveal(ref, flat);
+
   if (variant === "wide") {
     return (
       <svg ref={ref} aria-hidden="true" viewBox="372 72 556 580" preserveAspectRatio="xMidYMid meet" className="h-full w-full" fill="none">
@@ -258,8 +278,13 @@ export function CommonSenseStack({ labels, variant, idPrefix }: { labels: StackL
     );
   }
   return (
-    <svg ref={ref} aria-hidden="true" viewBox="355 70 610 560" preserveAspectRatio="xMidYMid meet" className="mx-auto block aspect-[610/560] h-[min(calc(100svh-8.5rem),640px)] max-w-full" fill="none">
-      <Drawing labels={labels} p={idPrefix} />
-    </svg>
+    <div className="relative mx-auto aspect-[610/560] h-[min(calc(100svh-8.5rem),640px)] max-w-full">
+      {flat ? (
+        <svg ref={ref} aria-hidden="true" viewBox="355 70 610 560" preserveAspectRatio="xMidYMid meet" className="block h-full w-full" fill="none">
+          <Drawing labels={labels} p={idPrefix} />
+        </svg>
+      ) : null}
+      {Real && !failed ? <Real labels={labels} onReady={() => setReady(true)} onFail={() => setFailed(true)} /> : null}
+    </div>
   );
 }
