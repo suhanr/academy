@@ -98,7 +98,7 @@ export default async function HomePage() {
     <main className="bg-ink text-white">
       {/* ---------- Hero ---------- */}
       {/* The hero, told as a story while you scroll: the headline, the lead one sentence at a time, then the video. Same on every screen. */}
-      <section className="bg-ink">
+      <section id="hero" className="bg-ink">
         <HeroStory
           headline={<Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] dt:text-[84px] min-[1600px]:text-[100px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />}
           sentences={leadSentences.map((text, k) => ({ text, size: sentenceSize(text), cue: k === leadSentences.length - 1 }))}
