@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  * thin lines between them. Language and log in sit at the foot. It closes with the button, Esc, a click
  * outside, or when the page changes.
  */
-export function MenuPanel({ items, menuLabel, closeLabel, children }: { items: { href: string; label: string }[]; menuLabel: string; closeLabel: string; children: ReactNode }) {
+export function MenuPanel({ items, menuLabel, closeLabel, children }: { items: { href: string; label: string; num: string }[]; menuLabel: string; closeLabel: string; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState(60); // where the header ends, so the panel sits right under it with no gap
@@ -77,7 +77,7 @@ export function MenuPanel({ items, menuLabel, closeLabel, children }: { items: {
                     style={{ opacity: open ? 1 : 0, transform: open ? "none" : "translateY(-8px)", transitionDelay: open ? `${60 + i * 45}ms` : "0ms" }}
                   >
                     <Link href={n.href} className="group/row flex min-h-[4.5rem] items-center gap-4 px-page text-[28px] text-white/90 tb:min-h-14 tb:gap-4 tb:px-4 tb:text-[22px] transition-colors hover:bg-white/8 hover:text-white">
-                      <span aria-hidden="true" className="h-[9px] w-[9px] shrink-0 border border-white/45 tb:h-2 tb:w-2 transition-colors group-hover/row:border-sky group-hover/row:bg-sky" />
+                      <span aria-hidden="true" className="label w-9 shrink-0 text-[18px]! text-white/65 transition-colors group-hover/row:text-sky tb:w-8 tb:text-[16px]!">{n.num}</span>
                       <span className="min-w-0 flex-1 truncate">{n.label}</span>
                       <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 shrink-0 text-white/50 tb:h-4 tb:w-4 transition-transform group-hover/row:-translate-y-px group-hover/row:translate-x-px group-hover/row:text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square">
                         <path d="M7 17 17 7M8 7h9v9" />
