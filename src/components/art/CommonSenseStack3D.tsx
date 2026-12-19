@@ -16,6 +16,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  SRGBColorSpace,
   Scene,
   SphereGeometry,
   Vector3,
@@ -123,6 +124,109 @@ function glowTexture() {
   return new CanvasTexture(cv);
 }
 
+// ---- The answer panel: a small AI chat reply that is written out, line by line, again and again ----
+const CHAT_W = 640;
+const CHAT_H = 282;
+const LOOP = 10; // seconds per reply
+// Each line is a run of word-sized blocks (fractions of the line); a line fills up to `reach` of the width.
+const CHAT_LINES: { reach: number; words: number[] }[] = [
+  { reach: 0.96, words: [0.15, 0.1, 0.19, 0.12, 0.16, 0.1, 0.18] },
+  { reach: 0.86, words: [0.2, 0.12, 0.14, 0.2, 0.11, 0.23] },
+  { reach: 0.54, words: [0.22, 0.16, 0.3, 0.32] },
+];
+const WORDS_TOTAL = CHAT_LINES.reduce((n, l) => n + l.words.length, 0);
+
+function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  g.roundRect(x, y, Math.max(0, w), h, Math.min(r, Math.max(0, w) / 2, h / 2));
+  g.fill();
+}
+
+/** One frame of the reply at time `t`: dots while it "thinks", then the words appear one after another, with a blinking cursor. */
+function drawChat(g: CanvasRenderingContext2D, t: number) {
+  const ph = t % LOOP;
+  g.clearRect(0, 0, CHAT_W, CHAT_H);
+  const bg = g.createLinearGradient(0, 0, 0, CHAT_H);
+  bg.addColorStop(0, "rgba(143,198,255,0.12)");
+  bg.addColorStop(1, "rgba(143,198,255,0.02)");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, CHAT_W, CHAT_H);
+  const fadeOut = 1 - smooth(9.0, 9.8, ph);
+  const pad = 30;
+  // The assistant: a round avatar with a spark, and its name.
+  const ax = pad + 28;
+  const ay = 52;
+  const grad = g.createLinearGradient(ax - 28, ay - 28, ax + 28, ay + 28);
+  grad.addColorStop(0, "#8fc6ff");
+  grad.addColorStop(1, "#3b7cf0");
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(ax, ay, 28, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#fff";
+  g.beginPath();
+  const sp = (cx: number, cy: number, r: number) => {
+    g.moveTo(cx, cy - r);
+    g.quadraticCurveTo(cx, cy, cx + r, cy);
+    g.quadraticCurveTo(cx, cy, cx, cy + r);
+    g.quadraticCurveTo(cx, cy, cx - r, cy);
+    g.quadraticCurveTo(cx, cy, cx, cy - r);
+  };
+  sp(ax - 2, ay + 2, 15);
+  sp(ax + 11, ay - 12, 6);
+  g.fill();
+  g.fillStyle = "rgba(255,255,255,0.7)";
+  roundRect(g, ax + 44, ay - 14, 96, 11, 5.5);
+  g.fillStyle = "rgba(255,255,255,0.28)";
+  roundRect(g, ax + 44, ay + 4, 56, 9, 4.5);
+
+  const x0 = pad;
+  const full = CHAT_W - pad * 2;
+  const y0 = 112;
+  const step = 52;
+  const bar = 22;
+  const gap = 12;
+
+  if (ph < 1.1) {
+    // Thinking: three dots that rise one after another.
+    for (let i = 0; i < 3; i++) {
+      const up = Math.max(0, Math.sin(ph * 7 - i * 0.9)) * 7;
+      g.fillStyle = `rgba(255,255,255,${0.45 + 0.4 * (up / 7)})`;
+      g.beginPath();
+      g.arc(x0 + 12 + i * 30, y0 + bar / 2 - up, 7, 0, Math.PI * 2);
+      g.fill();
+    }
+    return;
+  }
+  // Writing: words appear one by one over about 6.5 s; the last one grows in.
+  const written = clamp((ph - 1.1) / 6.4) * WORDS_TOTAL;
+  let n = 0;
+  let cursor: { x: number; y: number } | null = null;
+  for (let li = 0; li < CHAT_LINES.length; li++) {
+    const L = CHAT_LINES[li];
+    const lineW = full * L.reach;
+    const sum = L.words.reduce((a, b) => a + b, 0);
+    let x = x0;
+    const y = y0 + li * step;
+    for (const wd of L.words) {
+      const k = clamp(written - n);
+      n++;
+      const w = (lineW - gap * (L.words.length - 1)) * (wd / sum);
+      if (k > 0) {
+        g.fillStyle = `rgba(255,255,255,${0.92 * fadeOut})`;
+        roundRect(g, x, y, w * smooth(0, 1, k), bar, 11);
+        cursor = { x: x + w * smooth(0, 1, k) + 7, y };
+      }
+      x += w + gap;
+    }
+  }
+  // The cursor blinks at the end of what is written; once done it keeps blinking, then the reply fades.
+  if (cursor && Math.floor(ph * 2.4) % 2 === 0) {
+    g.fillStyle = `rgba(143,198,255,${fadeOut})`;
+    roundRect(g, cursor.x, cursor.y - 4, 8, bar + 8, 3);
+  }
+}
+
 type Fade = { mat: Material & { opacity: number; transparent: boolean }; max: number; part: Part };
 
 export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels: StackLabels; onReady: () => void; onFail: () => void }) {
@@ -190,7 +294,7 @@ export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels
     const pulses: { mesh: Mesh; x0: number; y0: number; y1: number; delay: number; mat: MeshBasicMaterial; part: Part }[] = [];
     const ripples: { mesh: Mesh; mat: MeshBasicMaterial; delay: number }[] = [];
     let chatHolder: Group | null = null;
-    let barMats: MeshBasicMaterial[] = [];
+    let chat: { g: CanvasRenderingContext2D; tex: CanvasTexture; last: number } | null = null;
     const slabTop: Record<string, number> = { base: 0.026, mid: 0.135, top: 0.231 };
 
     new GLTFLoader().load(
@@ -209,13 +313,25 @@ export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels
         // The recessed inlay in the base: a soft, glowing disc.
         part("base_inlay", "base", new MeshBasicMaterial({ color: "#9cc4ff", transparent: true, opacity: 0.3 }), root, 0.3);
         // The answer: dark smoked glass with three glowing lines of text.
-        chatHolder = part("chat", "answer", physical({ color: "#232a39", roughness: 0.18, clearcoat: 1, envMapIntensity: 1.1 }), root);
-        part("chat_tail", "answer", physical({ color: "#232a39", roughness: 0.18, clearcoat: 1 }), root);
-        barMats = ["bar1", "bar2", "bar3"].map((n) => {
-          const m = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.85 });
-          part(n, "answer", m, root, 0.85);
-          return m;
-        });
+        chatHolder = part("chat", "answer", physical({ color: "#34405a", roughness: 0.16, clearcoat: 1, envMapIntensity: 1.2 }), root);
+        part("chat_tail", "answer", physical({ color: "#34405a", roughness: 0.16, clearcoat: 1 }), root);
+        // ...and the reply itself, drawn live on a screen laid just in front of the glass.
+        const cv = document.createElement("canvas");
+        cv.width = CHAT_W;
+        cv.height = CHAT_H;
+        const cg = cv.getContext("2d");
+        if (cg) {
+          const tex = new CanvasTexture(cv);
+          tex.colorSpace = SRGBColorSpace;
+          tex.anisotropy = 4;
+          const m = new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+          const screen = new Mesh(new PlaneGeometry(0.144, 0.144 * (CHAT_H / CHAT_W)), m);
+          screen.position.set(0, 0.3, 0.0053);
+          (groups.answer ?? (groups.answer = new Group())).add(screen);
+          fades.push({ mat: m, max: 1, part: "answer" });
+          disposables.push(tex, m, screen.geometry);
+          chat = { g: cg, tex, last: -1 };
+        }
         // Beams between the slabs.
         part("beam1", "beam1", new MeshBasicMaterial({ color: "#bcd8ff", transparent: true, opacity: 0.6 }), root, 0.6);
         part("beam2", "beam2", new MeshBasicMaterial({ color: "#bcd8ff", transparent: true, opacity: 0.6 }), root, 0.6);
@@ -430,9 +546,11 @@ export default function CommonSenseStack3D({ labels, onReady, onFail }: { labels
         r.mesh.scale.set(0.55 + 0.63 * ph, 1, 0.55 + 0.63 * ph);
         r.mat.opacity = uu.base * 0.5 * (1 - ph);
       }
-      barMats.forEach((m, i) => {
-        m.opacity = uu.answer * (0.62 + 0.28 * (0.5 + 0.5 * Math.sin(time * 1.6 - i * 0.9)));
-      });
+      if (chat && uu.answer > 0.01 && time - chat.last > 1 / 30) {
+        chat.last = time;
+        drawChat(chat.g, time);
+        chat.tex.needsUpdate = true;
+      }
 
       place(dist, time);
 

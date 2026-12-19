@@ -1,4 +1,5 @@
 units("mm")
+# The answer panel carries the chat content, drawn live in the page; the model only holds the glass.
 # Tower of three floating slabs: foundation (common sense), reasoning (how AI thinks), tools (AI tools), plus an answer panel.
 def slab(w, h, z, bevel_w) = box(w,w,h, z0=z) | bevel(top_rim, bevel_w, segs=3) | bevel(bottom_rim, bevel_w*0.6, segs=2)
 
@@ -10,7 +11,4 @@ beam1 = cyl(3.2, 89, segs=24, z0=26)
 beam2 = cyl(3.2, 80, segs=24, z0=135)
 chat = box(150, 10, 66, at=(0,0,300)) | bevel(all, 3, segs=3)
 chat_tail = cone(9, 0, 14, segs=3, at=(0,0,282), rot=(180,0,0))
-bar1 = box(104, 3, 8, at=(-6,-6,320)) | bevel(all, 1.2, segs=2)
-bar2 = box(80, 3, 8, at=(-18,-6,302)) | bevel(all, 1.2, segs=2)
-bar3 = box(56, 3, 8, at=(-30,-6,284)) | bevel(all, 1.2, segs=2)
 ring = torus(160, 1.4, segs=72, rings=8, at=(0,0,8))
