@@ -5,7 +5,7 @@ import { getLang, getT } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Academy", template: "%s · Academy" },
+  title: { default: "Shikhi.AI", template: "%s · Shikhi.AI" },
   description: "Online courses with live trainer sessions",
 };
 
