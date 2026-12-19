@@ -24,7 +24,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {t("nav.skip")}
         </a>
-        <div aria-hidden="true" className="scroll-progress no-print pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] origin-left bg-brand-500" />
         <SiteHeader />
         <div id="main" className="flex-1">
           {children}

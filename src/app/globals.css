@@ -557,19 +557,6 @@ a.sheet:hover,
     animation-timeline: scroll(root);
     animation-range: 0 90vh;
   }
-  @keyframes progress {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
-  .scroll-progress {
-    animation: progress linear both;
-    animation-timeline: scroll(root);
-  }
-
   /* Words light up line by line as the paragraph scrolls through the middle of the screen. */
   @keyframes word-light {
     from {
