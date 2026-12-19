@@ -10,7 +10,7 @@
 #   SMTP_URL     OPTIONAL. smtp://user:pass@host:port or smtps://...  (special characters
 #                URL-encoded). Absent or empty: email is off (MAIL_TRANSPORT=disabled, no SMTP_URL
 #                line in .env); registration and password reset then show "email is not available".
-#   MAIL_FROM    OPTIONAL. Default: Academy <no-reply@academy.suhanurrahman.com>
+#   MAIL_FROM    OPTIONAL. Default: Shikhi.AI <no-reply@academy.suhanurrahman.com>
 # Anything else on stdin (unknown or repeated keys, control characters, quotes, '#', backslash,
 # backtick, surrounding spaces) is refused with exit 64 before any change.
 #
@@ -32,7 +32,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 readonly APP_URL_VALUE="https://academy.suhanurrahman.com"
 readonly REGISTRY="ghcr.io"
-readonly MAIL_FROM_DEFAULT="Academy <no-reply@academy.suhanurrahman.com>"
+readonly MAIL_FROM_DEFAULT="Shikhi.AI <no-reply@academy.suhanurrahman.com>"
 
 # Characters a value may never contain in .env: quotes and backslash change compose's dotenv
 # parsing, '#' can start a comment, backtick is never needed.

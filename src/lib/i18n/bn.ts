@@ -312,6 +312,7 @@ export const bn: Record<MessageKey, string> = {
   "nav.account": "অ্যাকাউন্ট মেনু",
   "nav.myLearning": "আমার শেখা",
   "nav.skip": "মূল অংশে যান",
+  "nav.top": "উপরে যান",
   "search.placeholder": "কোর্স খুঁজুন",
   "search.label": "কোর্স খুঁজুন",
   "search.submit": "খুঁজুন",
