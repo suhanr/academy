@@ -41,9 +41,3 @@ export function youTubeEmbedUrl(id: string): string {
   });
   return `https://www.youtube-nocookie.com/embed/${id}?${params.toString()}`;
 }
-
-/** Embed address for a player the visitor started with a click: it plays at once, with sound. */
-export function youTubePlayUrl(id: string): string {
-  const params = new URLSearchParams({ autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1", iv_load_policy: "3" });
-  return `https://www.youtube-nocookie.com/embed/${id}?${params.toString()}`;
-}
