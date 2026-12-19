@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 export function MenuPanel({ items, menuLabel, closeLabel, children }: { items: { href: string; label: string }[]; menuLabel: string; closeLabel: string; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [top, setTop] = useState(60); // where the header ends, so the panel sits right under it with no gap
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -22,6 +23,12 @@ export function MenuPanel({ items, menuLabel, closeLabel, children }: { items: {
 
   useEffect(() => {
     if (!open) return;
+    const measure = () => {
+      const header = ref.current?.closest("header");
+      if (header) setTop(Math.round(header.getBoundingClientRect().bottom));
+    };
+    measure();
+    window.addEventListener("resize", measure);
     const onDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -31,6 +38,7 @@ export function MenuPanel({ items, menuLabel, closeLabel, children }: { items: {
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
+      window.removeEventListener("resize", measure);
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
@@ -54,11 +62,12 @@ export function MenuPanel({ items, menuLabel, closeLabel, children }: { items: {
 
       <div
         id="site-menu"
+        style={{ top, ["--menu-top" as string]: `${top}px` }}
         inert={!open}
-        className={`fixed inset-x-0 bottom-0 top-[60px] z-50 border-t border-white/12 bg-ink transition-[opacity,visibility] duration-200 tb:inset-x-auto tb:bottom-auto tb:left-1/2 tb:top-[66px] tb:w-[min(calc(100vw-1.5rem),30rem)] tb:-translate-x-1/2 tb:border tb:shadow-[0_18px_50px_-14px_rgb(0_0_0/0.65)] ${open ? "visible opacity-100" : "invisible opacity-0"}`}
+        className={`fixed inset-x-0 bottom-0 z-50 border-t border-white/12 bg-ink transition-[opacity,visibility] duration-200 tb:inset-x-auto tb:bottom-auto tb:left-1/2 tb:w-[min(calc(100vw-1.5rem),30rem)] tb:-translate-x-1/2 tb:border tb:shadow-[0_18px_50px_-14px_rgb(0_0_0/0.65)] ${open ? "visible opacity-100" : "invisible opacity-0"}`}
       >
         <div className={`grid h-full transition-[grid-template-rows] duration-300 ease-out tb:h-auto ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-          <div className="h-full overflow-y-auto overflow-x-hidden tb:h-auto tb:max-h-[calc(100dvh-78px)]">
+          <div className="h-full overflow-y-auto overflow-x-hidden tb:h-auto tb:max-h-[calc(100dvh-var(--menu-top)-12px)]">
             <nav aria-label="Main">
               <ul>
                 {items.map((n, i) => (
