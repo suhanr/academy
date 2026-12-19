@@ -24,7 +24,6 @@ const PATHS = {
   logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9",
   dashboard: "M4 4h7v9H4V4Zm9 0h7v5h-7V4ZM4 15h7v5H4v-5Zm9-4h7v9h-7v-9Z",
   arrowRight: "M5 12h14m-6-6 6 6-6 6",
-  arrowUp: "M12 19V5m-6 6 6-6 6 6",
   arrowLeft: "M19 12H5m6-6-6 6 6 6",
   star: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.500l6.1-.9L12 3Z",
   tech: "m8 8-4 4 4 4m8-8 4 4-4 4m-3-11-2 14",
