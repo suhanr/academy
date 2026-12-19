@@ -172,7 +172,7 @@ export default async function HomePage() {
           headline={<Letters text={t("home.hero.h1")} lang={lang} className={`jost relative font-bold! leading-[1.14] text-white tb:font-medium! tb:text-[76px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />}
           sentences={leadSentences.map((text, k) => ({ text, size: sentenceSize(text), cue: k === leadSentences.length - 1 }))}
           video={
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-9">
               <VideoCard
                 embedUrl={videoId ? youTubePlayUrl(videoId) : null}
                 fallbackHref={courseHref}
