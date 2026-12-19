@@ -202,12 +202,13 @@ export function ThinkingGraph({ labels }: { labels: GraphLabels }) {
             <div data-reveal={`${n.when[0]} ${n.when[1]}`} data-rise="" className="h-full w-full">
               <div
                 onPointerEnter={() => setPointed(n.id)}
-                className={`relative flex h-full w-full items-center gap-[2.2cqw] border px-[2cqw] transition-[opacity,border-color,background-color,box-shadow] duration-500 ${
-                  lit ? "border-[#58b3ff] bg-[#17407f] shadow-[0_0_32px_-4px_rgb(88_179_255/0.7)]" : "border-white/25 bg-[#0b1a35]"
+                className={`relative flex h-full w-full items-center gap-[2.2cqw] border pl-[3cqw] pr-[2cqw] transition-[opacity,border-color,background-color,box-shadow] duration-500 ${
+                  lit ? "border-[#58b3ff] bg-gradient-to-b from-[#1c4685] to-[#14396f] shadow-[0_0_32px_-4px_rgb(88_179_255/0.7)]" : "border-white/20 bg-gradient-to-b from-[#10234a] to-[#0a1832] shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)]"
                 }`}
-                style={{ opacity: on ? 1 : 0.62 }}
+                style={{ opacity: on ? 1 : 0.62, borderRadius: "clamp(6px,1.5cqw,11px)" }}
               >
-                <span className={`grid aspect-square h-[58%] shrink-0 place-items-center border transition-colors duration-500 ${lit ? "border-[#58b3ff]/70 bg-[#58b3ff]/20 text-[#bfe3ff]" : "border-white/25 bg-white/[0.08] text-[#a6d0fc]"}`}>
+                <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[0.7cqw] min-w-[3px] transition-colors duration-500 ${lit ? "bg-[#8fd0ff]" : "bg-[#5f93f0]"}`} style={{ borderRadius: "clamp(6px,1.5cqw,11px) 0 0 clamp(6px,1.5cqw,11px)" }} />
+                <span className={`grid aspect-square h-[58%] shrink-0 place-items-center border transition-colors duration-500 ${lit ? "border-[#58b3ff]/70 bg-[#58b3ff]/25 text-[#bfe3ff]" : "border-[#5f93f0]/40 bg-[#5f93f0]/15 text-[#a6d0fc]"}`} style={{ borderRadius: "clamp(5px,1.3cqw,9px)" }}>
                   <svg viewBox="0 0 24 24" className="h-[58%] w-[58%]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" strokeLinejoin="miter">
                     <path d={n.icon} />
                   </svg>
@@ -217,11 +218,11 @@ export function ThinkingGraph({ labels }: { labels: GraphLabels }) {
                   <span className="mt-[0.4cqw] block truncate text-white/70" style={{ fontSize: "clamp(11px,2.6cqw,16px)" }}>{sub[n.id]}</span>
                 </span>
                 {n.badge ? (
-                  <span className="absolute -top-[1.4cqw] right-[1.6cqw] border border-[#58b3ff]/70 bg-[#0c2150] px-[1.2cqw] py-px font-medium uppercase tracking-wide text-[#b5dcff]" style={{ fontSize: "clamp(9px,2.1cqw,13px)" }}>
+                  <span className="absolute -top-[3.2cqw] right-[2cqw] flex items-center gap-[0.9cqw] rounded-full border border-[#58b3ff]/60 bg-[#0c2150] px-[1.6cqw] py-px font-medium tracking-wide text-[#b5dcff]" style={{ fontSize: "clamp(9px,2.1cqw,13px)" }}>
+                    <span className="h-[0.9cqw] min-h-[4px] w-[0.9cqw] min-w-[4px] rounded-full bg-[#7fd0ff]" />
                     {badge[n.badge]}
                   </span>
                 ) : null}
-                <span className={`absolute bottom-0 left-0 h-[2px] bg-[#58b3ff] transition-[width] duration-500 ${lit ? "w-full" : "w-0"}`} />
               </div>
             </div>
           </div>
