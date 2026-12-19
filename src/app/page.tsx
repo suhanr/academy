@@ -155,8 +155,8 @@ export default async function HomePage() {
               <span className="whitespace-nowrap">{t("home.hero.cta")}</span>
               <Icon name="arrowRight" className="h-4 w-4 max-[400px]:hidden" />
             </Link>
-            <Link href="/about" className="btn-steel h-[50px] min-w-0 flex-1 px-3! tb:h-auto tb:flex-none tb:px-5!">
-              {t("home.hero.about")}
+            <Link href={course ? "#method" : "/about"} className="btn-steel h-[50px] min-w-0 flex-1 px-3! tb:h-auto tb:flex-none tb:px-5!">
+              {t("home.hero.method")}
             </Link>
           </div>
         </div>
@@ -198,8 +198,8 @@ export default async function HomePage() {
                   <span className="whitespace-nowrap">{t("home.hero.cta")}</span>
                   <Icon name="arrowRight" className="h-4 w-4 max-[400px]:hidden" />
                 </Link>
-                <Link href="/about" className="btn-steel h-[50px] min-w-0 flex-1 px-3!">
-                  {t("home.hero.about")}
+                <Link href={course ? "#method" : "/about"} className="btn-steel h-[50px] min-w-0 flex-1 px-3!">
+                  {t("home.hero.method")}
                 </Link>
               </div>
             </div>

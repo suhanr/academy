@@ -452,7 +452,7 @@ export const bn: Record<MessageKey, string> = {
   "courses.heroTitle": "আপনার পরবর্তী কোর্স খুঁজুন",
   "courses.resultsFor": "খোঁজার ফলাফল",
   "course.enrollCta": "আজই শেখা শুরু করুন",
-  "home.hero.about": "আমরা কারা",
+  "home.hero.method": "শিখন পদ্ধতি",
   "home.hero.promptLabel": "আপনার প্রম্পট",
   "home.hero.prompt": "আমার ক্লায়েন্টকে একটি ভদ্র ফলো-আপ ইমেইল লিখে দাও",
   "home.hero.videoTitle": "পরিচিতি ভিডিও",

@@ -450,7 +450,7 @@ export const en = {
   "courses.heroTitle": "Find your next course",
   "courses.resultsFor": "Results for",
   "course.enrollCta": "Start learning today",
-  "home.hero.about": "About us",
+  "home.hero.method": "How you learn",
   "home.hero.promptLabel": "Your prompt",
   "home.hero.prompt": "Write a polite follow-up email to my client",
   "home.hero.videoTitle": "Introduction video",
