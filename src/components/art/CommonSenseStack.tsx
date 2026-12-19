@@ -2,11 +2,11 @@ import type { CSSProperties } from "react";
 
 /**
  * The hero's picture for "build common sense first, then put AI to work": three floating slabs,
- * built from the bottom up, in the order of the headline.
- *   1. common sense (the base, lights first), 2. how AI thinks (language, logic, response),
- *   3. AI tools (last: its answer appears only once the two below are in place).
- * A pulse climbs from each lit slab to the next. Everything is SVG moved with CSS only; one
- * 16 s loop. Un-animated (reduced motion) it shows the finished tower, every slab lit.
+ * in the order of the headline.
+ *   1. common sense (the base), 2. how AI thinks (language, logic, response), 3. AI tools.
+ * The tower is always fully drawn (no outline-then-fill build-up). It keeps moving: ripples spread
+ * from the base, a pulse climbs from each slab to the next, the top slab floats. Everything is SVG
+ * moved with CSS only.
  */
 export type StackLabels = {
   base: string;
@@ -21,9 +21,9 @@ export type StackLabels = {
 
 const CX = 690;
 const SLABS = [
-  { key: "base", cy: 505, w: 225, d: 74, h: 30, size: 27, lit: "hs-a" },
-  { key: "mid", cy: 345, w: 182, d: 60, h: 24, size: 20, lit: "hs-b" },
-  { key: "top", cy: 215, w: 140, d: 46, h: 20, size: 17, lit: "hs-c" },
+  { key: "base", cy: 505, w: 225, d: 74, h: 30, size: 27 },
+  { key: "mid", cy: 345, w: 182, d: 60, h: 24, size: 20 },
+  { key: "top", cy: 215, w: 140, d: 46, h: 20, size: 17 },
 ] as const;
 
 function faces(cy: number, w: number, d: number, h: number) {
@@ -77,7 +77,7 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
           <g key={s.key}>
             {/* Beam up from the slab below, with pulses climbing it */}
             {prev ? (
-              <g className={i === 1 ? "hs-ab" : "hs-bc"}>
+              <g>
                 <rect x={CX - 5} y={s.cy + s.h} width="10" height={prev.cy - 26 - s.cy - s.h} fill={`url(#${p}-beam)`} opacity=".7" />
                 {[0, 1].map((k) => (
                   <circle key={k} cx={CX} cy={prev.cy - 26} r="4.5" fill="#fff" className="hs-climb" style={style({ "--rise": `${-(prev.cy - 26 - s.cy - s.h)}px`, "--delay": `${-k * 1.3}s` })} />
@@ -86,18 +86,8 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
             ) : null}
 
             <g className={s.key === "top" ? "m-float" : undefined} style={s.key === "top" ? style({ "--dur": "7s" }) : undefined}>
-              {/* Unbuilt: a dashed outline and a dim label */}
-              <g fill="#fff" fillOpacity=".04" stroke="#fff" strokeOpacity=".4" strokeWidth="1.5" strokeDasharray="5 7">
-                <polygon points={f.left} />
-                <polygon points={f.right} />
-                <polygon points={f.top} />
-              </g>
-              <text x={CX} y={s.cy + s.size * 0.34} textAnchor="middle" fontSize={s.size} fontWeight="600" fill="#fff" fillOpacity=".55">
-                {text[s.key]}
-              </text>
-
-              {/* Built: solid faces, a light top and a dark label */}
-              <g className={s.lit}>
+              {/* Solid faces, a light top and a dark label: always shown */}
+              <g>
                 <ellipse cx={CX} cy={s.cy + s.h} rx={s.w * 1.15} ry={s.d * 1.1} fill={`url(#${p}-glow)`} />
                 <polygon points={f.left} fill={`url(#${p}-left)`} stroke="#fff" strokeOpacity=".5" strokeWidth="1.2" strokeLinejoin="round" />
                 <polygon points={f.right} fill={`url(#${p}-right)`} stroke="#fff" strokeOpacity=".5" strokeWidth="1.2" strokeLinejoin="round" />
@@ -124,14 +114,14 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
         <text x={CX - SLABS[2].w - 18} y={SLABS[2].cy - 4} fontSize="14" fillOpacity=".65" letterSpacing="2">
           {labels.n2}
         </text>
-        <text x={CX - SLABS[2].w - 18} y={SLABS[2].cy + 24} fontSize="26" fontWeight="700" className="hs-c">
+        <text x={CX - SLABS[2].w - 18} y={SLABS[2].cy + 24} fontSize="26" fontWeight="700">
           {labels.step2}
         </text>
         <line x1={CX - SLABS[2].w - 10} y1={SLABS[2].cy + 8} x2={CX - SLABS[2].w + 12} y2={SLABS[2].cy + 8} stroke="#fff" strokeOpacity=".6" />
       </g>
 
       {/* What "thinking like AI" means: language, logic, response */}
-      <g className="hs-b" textAnchor="end">
+      <g textAnchor="end">
         {labels.tags.map((tag, k) => {
           const y = SLABS[1].cy - 34 + k * 34;
           return (
@@ -146,7 +136,7 @@ function Drawing({ labels, p }: { labels: StackLabels; p: string }) {
       </g>
 
       {/* The answer, once everything under it is in place */}
-      <g className="hs-c">
+      <g>
         <g className="m-float" style={style({ "--dur": "7s" })}>
           <rect x={CX - 76} y="82" width="152" height="62" rx="12" fill="#fff" fillOpacity=".14" stroke="#fff" strokeOpacity=".45" />
           <path d={`M${CX - 10} 144 L${CX} 158 L${CX + 10} 144`} fill="#fff" fillOpacity=".14" stroke="#fff" strokeOpacity=".45" />
