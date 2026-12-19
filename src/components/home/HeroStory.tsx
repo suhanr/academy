@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { HeroVortex } from "@/components/art/HeroVortex";
 
 /**
- * Phones and tablets: the hero as a short story told while you scroll.
+ * The hero as a short story told while you scroll.
  *
  * The stage stays pinned to the screen (position: sticky) inside a tall track, and the scroll position
  * moves a "focus" along a list: the headline, each sentence of the lead, then the video with its buttons.
@@ -82,6 +82,7 @@ export function HeroStory({
   const stage = useRef<HTMLDivElement>(null);
   const items = useRef<(HTMLDivElement | null)[]>([]);
   const scrim = useRef<HTMLDivElement>(null);
+  const dim = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const hint = useRef<HTMLDivElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
@@ -194,6 +195,21 @@ export function HeroStory({
     };
   }, [count]);
 
+  // While the video plays the rest of the stage dims (the card announces itself with "videocard-active").
+  useEffect(() => {
+    const stageEl = stage.current;
+    if (!stageEl) return;
+    const onActive = (e: Event) => {
+      const on = (e as CustomEvent<boolean>).detail;
+      if (dim.current) dim.current.style.opacity = on ? "1" : "0";
+      // The buttons under the card step aside on desktop so the card can use the height (see globals.css).
+      if (on) stageEl.dataset.playing = "";
+      else delete stageEl.dataset.playing;
+    };
+    stageEl.addEventListener("videocard-active", onActive);
+    return () => stageEl.removeEventListener("videocard-active", onActive);
+  }, []);
+
   const jumpToVideo = () => {
     const el = track.current;
     if (!el) return;
@@ -202,7 +218,9 @@ export function HeroStory({
     window.scrollTo({ top: y, behavior: "smooth" });
   };
 
-  const itemClass = "story-item absolute inset-x-0 top-1/2 mx-auto w-full max-w-[40rem] px-page will-change-[transform,opacity]";
+  const itemClass = "story-item absolute inset-x-0 top-1/2 mx-auto w-full max-w-[40rem] px-page will-change-[transform,opacity] tb:max-w-[52rem]";
+  const textWidth = "dt:max-w-[68rem]";
+  const videoWidth = "dt:max-w-[96rem]";
   const itemStyle = (i: number) => ({ opacity: i === 0 ? 1 : 0, transform: "translate3d(0,-50%,0)", pointerEvents: i === 0 ? ("auto" as const) : ("none" as const) });
 
   return (
@@ -222,7 +240,7 @@ export function HeroStory({
           ref={(el) => {
             items.current[0] = el;
           }}
-          className={itemClass}
+          className={`${itemClass} ${textWidth}`}
           style={itemStyle(0)}
         >
           <div className="lift-in" style={{ animationDelay: "1.1s" }}>
@@ -235,7 +253,7 @@ export function HeroStory({
             ref={(el) => {
               items.current[k + 1] = el;
             }}
-            className={`${itemClass} text-white`}
+            className={`${itemClass} ${textWidth} text-white`}
             style={itemStyle(k + 1)}
           >
             <div className={`relative ${s.cue ? "" : "pl-4"}`}>
@@ -275,11 +293,12 @@ export function HeroStory({
             </div>
           </div>
         ))}
+        <div ref={dim} aria-hidden="true" className="story-fx pointer-events-none absolute inset-0 hidden bg-ink/80 opacity-0 backdrop-blur-[2px] transition-opacity duration-500 dt:block" />
         <div
           ref={(el) => {
             items.current[count - 1] = el;
           }}
-          className={itemClass}
+          className={`${itemClass} ${videoWidth}`}
           style={itemStyle(count - 1)}
         >
           {video}

@@ -60,6 +60,7 @@ export function VideoCard({
   wrapPlayingClassName = "",
   wrapBigClassName = "",
   wrapStyle,
+  backdrop = true,
 }: {
   video: VideoSource | null;
   fallbackHref: string;
@@ -73,6 +74,8 @@ export function VideoCard({
   wrapPlayingClassName?: string;
   wrapBigClassName?: string;
   wrapStyle?: CSSProperties;
+  /** Dim the page behind the playing card. Off when the parent dims its own stage (the hero story listens for "videocard-active"). */
+  backdrop?: boolean;
 }) {
   const [started, setStarted] = useState(false);
   const [ready, setReady] = useState(false);
@@ -89,6 +92,7 @@ export function VideoCard({
   const [hover, setHover] = useState<number | null>(null);
   const [canFull, setCanFull] = useState(false);
   const [failed, setFailed] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -122,6 +126,15 @@ export function VideoCard({
   }, []);
 
   useEffect(() => () => window.clearTimeout(sleepTimer.current), []);
+
+  // Tell the surroundings when the card plays, so they can dim themselves.
+  useEffect(() => {
+    const el = wrapRef.current;
+    el?.dispatchEvent(new CustomEvent("videocard-active", { bubbles: true, detail: active }));
+    return () => {
+      if (active) el?.dispatchEvent(new CustomEvent("videocard-active", { bubbles: true, detail: false }));
+    };
+  }, [active]);
 
   // The speed menu closes on a click anywhere else.
   useEffect(() => {
@@ -243,9 +256,9 @@ export function VideoCard({
   const icon = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "h-[18px] w-[18px]" } as const;
 
   return (
-    <div className={`${wrapClassName} ${active ? wrapPlayingClassName : ""} ${active && big ? wrapBigClassName : ""}`} style={wrapStyle}>
+    <div ref={wrapRef} className={`${wrapClassName} ${active ? wrapPlayingClassName : ""} ${active && big ? wrapBigClassName : ""}`} style={wrapStyle}>
       {/* On desktop a dimmed backdrop takes the page behind the card. It sits in <body>, because the card's box is moved by an animation and would trap a fixed layer. */}
-      {active
+      {active && backdrop
         ? createPortal(<button type="button" tabIndex={-1} aria-hidden="true" onClick={stop} className="fixed inset-0 z-[9] hidden cursor-default bg-ink/80 backdrop-blur-[2px] dt:block" />, document.body)
         : null}
       {/* The card is a thin glass frame around the picture. */}
@@ -260,8 +273,8 @@ export function VideoCard({
             : undefined
         }
       >
-        {/* Phones: the picture area is exactly 16:9, so an ordinary video fills it with no bars. Desktop: it fills the card, whose box is set by the page. */}
-        <div className="relative m-1.5 aspect-video overflow-hidden rounded-2xl bg-ink dt:absolute dt:inset-1.5 dt:m-0 dt:aspect-auto [:fullscreen_&]:absolute [:fullscreen_&]:inset-0 [:fullscreen_&]:m-0 [:fullscreen_&]:aspect-auto [:fullscreen_&]:rounded-none">
+        {/* The picture area is exactly 16:9, so an ordinary video fills it with no bars. */}
+        <div className="relative m-1.5 aspect-video overflow-hidden rounded-2xl bg-ink [:fullscreen_&]:absolute [:fullscreen_&]:inset-0 [:fullscreen_&]:m-0 [:fullscreen_&]:aspect-auto [:fullscreen_&]:rounded-none">
           {!active ? (
             <>
               {poster}
