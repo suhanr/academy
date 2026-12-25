@@ -28,7 +28,6 @@ export const classroomEn = {
   "classroom.lessonDone": "This lesson is done",
   "classroom.finish": "I have finished",
   "classroom.finishAsk": "Done with this lesson? Then the next one opens.",
-  "classroom.nextLocked": "Next lesson, locked",
   "classroom.toOpen": "Go to the open lesson",
   "classroom.toEnd": "Finish the course",
 

@@ -28,7 +28,6 @@ export const classroomBn: Record<keyof typeof classroomEn, string> = {
   "classroom.lessonDone": "এই পাঠ শেষ",
   "classroom.finish": "শেষ করেছি",
   "classroom.finishAsk": "এই পাঠ দেখা শেষ? তাহলে পরেরটা খুলে যাবে।",
-  "classroom.nextLocked": "পরের পাঠ, এখনো খোলেনি",
   "classroom.toOpen": "বাকি পাঠে যান",
   "classroom.toEnd": "কোর্স শেষ করুন",
 
