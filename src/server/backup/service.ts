@@ -11,7 +11,7 @@ import { logUnexpected } from "@/server/log";
 import { recordSecurityEvent } from "@/server/security/events";
 import { videoRoot } from "@/server/video/storage";
 import { backupContents, listFiles } from "./contents";
-import { encrypt, newBackupKey, type BackupKey } from "./crypto";
+import { encrypt, newBackupKey, plainPassword, type BackupKey } from "./crypto";
 import { BackupError } from "./errors";
 
 export const BACKUPS_KEPT = 14;
@@ -40,7 +40,7 @@ export async function getBackupKey(): Promise<{ key: BackupKey; setAt: Date } | 
 
 /** From now on backups open with this password. Older files keep the password they were made with. */
 export async function setBackupPassword(password: string, actorId: string): Promise<void> {
-  if ([...password].length < BACKUP_PASSWORD_MIN) throw new BackupError("WEAK_PASSWORD");
+  if ([...plainPassword(password)].length < BACKUP_PASSWORD_MIN) throw new BackupError("WEAK_PASSWORD");
   const key = await newBackupKey(password);
   const value = JSON.stringify({ salt: key.salt.toString("base64"), publicKey: key.publicKey.toString("base64") });
   await db.$transaction(async (tx) => {

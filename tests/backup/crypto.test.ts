@@ -48,9 +48,10 @@ describe("backup encryption", () => {
     expect(Object.keys(key).sort()).toEqual(["publicKey", "salt"]);
   });
 
-  it("refuses a wrong password, and takes the same word typed with other code points", async () => {
+  it("refuses a wrong password, and takes the same words typed a little differently", async () => {
     const sealed = await seal(Buffer.from("x"));
-    await expect(read(sealed, `${PASSWORD} `)).rejects.toMatchObject({ code: "WRONG_PASSWORD" });
+    expect((await read(sealed, ` ${PASSWORD.replaceAll(" ", "  ")} `)).toString()).toBe("x");
+    await expect(read(sealed, `${PASSWORD}।`)).rejects.toMatchObject({ code: "WRONG_PASSWORD" });
     // য় as one code point and as য with a nukta.
     const nukta = await newBackupKey("বাংলায\u09bc লেখা পাসওয়ার্ড");
     const file = await collect(encrypt(inPieces(Buffer.from("ok"), 9), nukta));

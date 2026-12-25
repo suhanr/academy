@@ -31,10 +31,17 @@ const publicKeyObject = (raw: Buffer) => createPublicKey({ key: Buffer.concat([P
 /** The 32 bytes of a public key, or of the one that belongs to a private key. */
 const rawPublicKey = (key: KeyObject) => (key.type === "private" ? createPublicKey(key) : key).export({ format: "der", type: "spki" }).subarray(-KEY_BYTES);
 
+/**
+ * The password as it is used: read off paper and typed again it must still open the backup. The same
+ * Bangla word can be typed as different code points (NFC), and phones add a space after a word.
+ */
+export function plainPassword(typed: string): string {
+  return typed.normalize("NFC").trim().replace(/\s+/g, " ");
+}
+
 async function derivePrivateKey(password: string, salt: Buffer): Promise<KeyObject> {
-  // NFC: the same Bangla word can be typed as different code points on different keyboards.
   const seed = await new Promise<Buffer>((resolve, reject) =>
-    scrypt(password.normalize("NFC"), salt, KEY_BYTES, SCRYPT, (e, key) => (e ? reject(e) : resolve(key))),
+    scrypt(plainPassword(password), salt, KEY_BYTES, SCRYPT, (e, key) => (e ? reject(e) : resolve(key))),
   );
   return createPrivateKey({ key: Buffer.concat([PRIVATE_PREFIX, seed]), format: "der", type: "pkcs8" });
 }
