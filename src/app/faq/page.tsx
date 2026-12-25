@@ -1,23 +1,36 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Faq, FAQ_COUNT } from "@/components/Faq";
+import { PageHead } from "@/components/home/Section";
+import { Icon } from "@/components/ui/Icon";
 import { getLang, getT } from "@/lib/i18n";
+import { pageMeta } from "@/lib/page-meta";
+import { getFeaturedSlug } from "@/server/home/featured";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: getT(await getLang())("faq.title") };
+  const lang = await getLang();
+  const t = getT(lang);
+  return pageMeta({ title: t("faq.title"), description: t("faq.intro"), path: "/faq", lang });
 }
 
 export default async function FaqPage() {
   const t = getT(await getLang());
+  const featured = await getFeaturedSlug();
   return (
-    <main>
-      <section className="bg-gradient-to-br from-slate-950 via-slate-900 to-brand-900 text-white">
-        <div className="mx-auto max-w-3xl px-3.5 py-12 sm:px-6">
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t("faq.title")}</h1>
-          <p className="mt-3 text-brand-100">{t("faq.intro")}</p>
-        </div>
-      </section>
-      <div className="mx-auto max-w-3xl px-3.5 py-10 sm:px-6">
+    <main className="bg-paper text-slate-950">
+      <PageHead crumb={t("public.info.label")} title={t("faq.title")} lead={t("faq.intro")} />
+      <div className="grid gap-14 px-page pb-24 pt-10 dt:grid-cols-[8fr_4fr] dt:pt-16">
         <Faq t={t} limit={FAQ_COUNT} />
+        <section aria-labelledby="still-title" className="self-start bg-brand-600 p-7 text-white dt:sticky dt:top-28">
+          <h2 id="still-title" className="text-[26px] font-medium leading-snug">
+            {t("public.faq.stillTitle")}
+          </h2>
+          <p className="mt-4 text-[17px] leading-[1.6] text-white/90">{t("public.faq.stillBody")}</p>
+          <Link href={featured ? `/courses/${encodeURIComponent(featured)}` : "/courses"} className="mt-7 flex min-h-[56px] items-center justify-between gap-4 bg-white px-5 text-[17px] font-medium text-brand-600 transition-colors hover:bg-slate-50">
+            {t("public.faq.look")}
+            <Icon name="arrowRight" className="h-5 w-5" />
+          </Link>
+        </section>
       </div>
     </main>
   );

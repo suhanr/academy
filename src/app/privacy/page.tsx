@@ -1,12 +1,7 @@
-import type { Metadata } from "next";
-import { InfoPageView } from "@/components/InfoPageView";
-import { PAGES } from "@/content/pages";
-import { getLang } from "@/lib/i18n";
+import { InfoPageView, infoPageMeta } from "@/components/InfoPageView";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: PAGES.privacy[await getLang()].title };
-}
+export const generateMetadata = () => infoPageMeta("privacy");
 
-export default async function Page() {
-  return <InfoPageView page={PAGES.privacy[await getLang()]} />;
+export default function Page() {
+  return <InfoPageView page="privacy" />;
 }

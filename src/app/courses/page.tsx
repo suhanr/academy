@@ -51,66 +51,70 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
   const courses = await listPublishedCourses(f);
   const narrowed = f.category !== "" || f.level !== "" || f.price !== "";
   const changed = narrowed || f.q !== "" || f.sort !== "newest";
+  // A new site has one course or a few: nothing to search there yet.
+  const searchable = changed || courses.length > 3;
 
   return (
     <main className="bg-paper text-slate-950">
       <PageHead crumb={t("courses.title")} title={t("courses.heroTitle")} lead={t("courses.intro")}>
-        <form method="get" action="/courses" className="mt-10 max-w-4xl">
-          <div className="flex bg-white">
-            <label htmlFor="q" className="sr-only">
-              {t("search.label")}
-            </label>
-            <Icon name="search" className="ml-4 hidden h-5 w-5 shrink-0 self-center text-[#3f4654] min-[400px]:block" />
-            <input id="q" name="q" type="search" maxLength={100} defaultValue={f.q} placeholder={t("search.placeholder")} className="h-14 min-w-0 flex-1 bg-transparent px-3.5 text-[17px] text-slate-950 outline-none placeholder:text-[#5b6472] focus-visible:shadow-[inset_0_-3px_0_var(--color-brand-600)]" />
-            <button type="submit" className="btn-ink h-14 shrink-0">
-              {t("search.submit")}
-            </button>
-          </div>
-          <details open={narrowed || f.sort !== "newest"} className="group mt-3">
-            <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[16px] font-medium text-white/90 hover:text-white">
-              <Icon name="filter" className="h-4 w-4" />
-              {t("public.courses.more")}
-              <Icon name="chevronDown" className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-            </summary>
-            <div className="grid gap-4 pt-3 min-[480px]:grid-cols-2 dt:grid-cols-4">
-              <Choice name="category" label={t("filter.category")} value={f.category}>
-                <option value="">{t("filter.all")}</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {t(`category.${c}`)}
-                  </option>
-                ))}
-              </Choice>
-              <Choice name="level" label={t("filter.level")} value={f.level}>
-                <option value="">{t("filter.all")}</option>
-                {LEVELS.filter((l) => l !== "ALL").map((l) => (
-                  <option key={l} value={l}>
-                    {t(`level.${l}`)}
-                  </option>
-                ))}
-              </Choice>
-              <Choice name="price" label={t("filter.price")} value={f.price}>
-                <option value="">{t("filter.all")}</option>
-                <option value="free">{t("filter.free")}</option>
-                <option value="paid">{t("filter.paid")}</option>
-              </Choice>
-              <Choice name="sort" label={t("filter.sort")} value={f.sort}>
-                <option value="newest">{t("sort.newest")}</option>
-                <option value="priceAsc">{t("sort.priceAsc")}</option>
-                <option value="priceDesc">{t("sort.priceDesc")}</option>
-              </Choice>
+        {searchable ? (
+          <form method="get" action="/courses" className="mt-10 max-w-4xl">
+            <div className="flex bg-white">
+              <label htmlFor="q" className="sr-only">
+                {t("search.label")}
+              </label>
+              <Icon name="search" className="ml-4 hidden h-5 w-5 shrink-0 self-center text-[#3f4654] min-[400px]:block" />
+              <input id="q" name="q" type="search" maxLength={100} defaultValue={f.q} placeholder={t("search.placeholder")} className="h-14 min-w-0 flex-1 bg-transparent px-3.5 text-[17px] text-slate-950 outline-none placeholder:text-[#5b6472] focus-visible:shadow-[inset_0_-3px_0_var(--color-brand-600)]" />
+              <button type="submit" className="btn-ink h-14 shrink-0">
+                {t("search.submit")}
+              </button>
             </div>
-            <button type="submit" className="btn-light mt-4">
-              {t("filter.apply")}
-            </button>
-          </details>
-        </form>
+            <details open={narrowed || f.sort !== "newest"} className="group mt-3">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[16px] font-medium text-white/90 hover:text-white">
+                <Icon name="filter" className="h-4 w-4" />
+                {t("public.courses.more")}
+                <Icon name="chevronDown" className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+              </summary>
+              <div className="grid gap-4 pt-3 min-[480px]:grid-cols-2 dt:grid-cols-4">
+                <Choice name="category" label={t("filter.category")} value={f.category}>
+                  <option value="">{t("filter.all")}</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {t(`category.${c}`)}
+                    </option>
+                  ))}
+                </Choice>
+                <Choice name="level" label={t("filter.level")} value={f.level}>
+                  <option value="">{t("filter.all")}</option>
+                  {LEVELS.filter((l) => l !== "ALL").map((l) => (
+                    <option key={l} value={l}>
+                      {t(`level.${l}`)}
+                    </option>
+                  ))}
+                </Choice>
+                <Choice name="price" label={t("filter.price")} value={f.price}>
+                  <option value="">{t("filter.all")}</option>
+                  <option value="free">{t("filter.free")}</option>
+                  <option value="paid">{t("filter.paid")}</option>
+                </Choice>
+                <Choice name="sort" label={t("filter.sort")} value={f.sort}>
+                  <option value="newest">{t("sort.newest")}</option>
+                  <option value="priceAsc">{t("sort.priceAsc")}</option>
+                  <option value="priceDesc">{t("sort.priceDesc")}</option>
+                </Choice>
+              </div>
+              <button type="submit" className="btn-light mt-4">
+                {t("filter.apply")}
+              </button>
+            </details>
+          </form>
+        ) : null}
       </PageHead>
 
       <section aria-labelledby="found" className="px-page pb-24 pt-8">
         <div className="sec-head label on-light">
           <h2 id="found" className="min-w-0 break-words">
-            {formatNumber(courses.length, lang)} {t("courses.found")}
+            {courses.length === 1 ? t("public.courses.foundOne") : t("public.courses.found").replace("{n}", formatNumber(courses.length, lang))}
             {f.q ? ` · “${f.q}”` : ""}
           </h2>
           {changed ? (
@@ -122,9 +126,9 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
         {courses.length === 0 ? (
           <p className="max-w-xl pt-12 text-[19px] leading-[1.6] text-[#303a49]">{changed ? t("courses.noMatch") : t("course.noCourses")}</p>
         ) : (
-          <ul className="grid gap-5 pt-10 tb:grid-cols-2 dt:grid-cols-3">
+          <ul className={`grid gap-5 pt-10 ${courses.length === 1 ? "" : courses.length === 2 ? "tb:grid-cols-2" : "tb:grid-cols-2 dt:grid-cols-3"}`}>
             {courses.map((c, i) => (
-              <CourseCardView key={c.id} course={c} lang={lang} t={t} eager={i === 0} />
+              <CourseCardView key={c.id} course={c} lang={lang} t={t} eager={i === 0} wide={courses.length === 1} />
             ))}
           </ul>
         )}

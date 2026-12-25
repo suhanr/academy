@@ -14,6 +14,7 @@ export function AuthForm({
   errors,
   successTitle,
   successMessage,
+  again = false,
   children,
 }: {
   action: (form: FormData) => Promise<ActionResult>;
@@ -24,11 +25,15 @@ export function AuthForm({
   successTitle?: string;
   /** Said in place of the form once the action is done (an action that leads elsewhere needs none). */
   successMessage?: string;
+  /** Keeps the form, emptied, under the success message: the same thing can be sent more than once. */
+  again?: boolean;
   children: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>((_prev, form) => action(form), null);
   const notice = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
     if (state) notice.current?.focus();
   }, [state]);
 
@@ -39,14 +44,16 @@ export function AuthForm({
     startTransition(() => formAction(form));
   };
 
-  if (state?.ok && successMessage)
-    return (
+  const done =
+    state?.ok && successMessage ? (
       <FormNotice ref={notice} tone="done" title={successTitle}>
         {successMessage}
       </FormNotice>
-    );
+    ) : null;
+  if (done && !again) return done;
   return (
-    <form action={formAction} onSubmit={submit} className="space-y-6">
+    <form ref={formRef} action={formAction} onSubmit={submit} className="space-y-6">
+      {done}
       {state && !state.ok ? (
         <FormNotice ref={notice} tone="error">
           {errors[state.error] ?? errors["error.generic"]}

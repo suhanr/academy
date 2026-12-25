@@ -241,6 +241,7 @@ export default async function CoursePage(props: Props) {
           <div className={`grid content-start gap-5 ${course.requirements.length > 0 ? "tb:grid-cols-2" : ""} ${course.description ? "" : "dt:col-span-2"}`}>
             {course.requirements.length > 0 ? <Facts title={t("public.course.needs")} items={course.requirements} /> : null}
             <Facts title={t("public.course.gets")} items={gets} />
+            {signature && course.outcomes.length > 0 ? <Facts wide title={t("public.course.outcomesTitle")} items={course.outcomes} /> : null}
           </div>
         </div>
       </Paper>
@@ -311,11 +312,11 @@ function Paper({ id, index, label, title, children }: { id: string; index: strin
   );
 }
 
-function Facts({ title, items }: { title: string; items: string[] }) {
+function Facts({ title, items, wide = false }: { title: string; items: string[]; wide?: boolean }) {
   return (
-    <div className="bg-white p-6 tb:p-7">
+    <div className={`bg-white p-6 tb:p-7 ${wide ? "tb:col-span-full" : ""}`}>
       <h3 className="text-[20px] font-medium">{title}</h3>
-      <ul className="mt-4 border-b border-slate-950/14">
+      <ul className={`mt-4 border-b border-slate-950/14 ${wide ? "tb:grid tb:grid-cols-2 tb:gap-x-8" : ""}`}>
         {items.map((it) => (
           <li key={it} className="flex gap-3 border-t border-slate-950/14 py-3 text-[16px] leading-snug text-[#303a49]">
             <Icon name="check" className="mt-0.5 h-4 w-4 text-brand-600" />

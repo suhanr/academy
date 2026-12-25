@@ -121,6 +121,9 @@ export const publicEn = {
 
   // Other pages
   "public.courses.more": "Filters and sorting",
+  "public.courses.found": "{n} courses",
+  "public.courses.foundOne": "1 course",
+  "public.courses.lessons": "{n} lessons",
   "public.live.none": "When a course of yours gets a live session, it shows up here.",
   "public.verify.again": "Check another code",
   "public.info.label": "Information",

@@ -116,6 +116,9 @@ export const publicBn: Record<keyof typeof publicEn, string> = {
   "public.auth.newLink": "নতুন লিংক চান",
 
   "public.courses.more": "ফিল্টার আর সাজানো",
+  "public.courses.found": "{n}টা কোর্স",
+  "public.courses.foundOne": "১টা কোর্স",
+  "public.courses.lessons": "{n}টা পাঠ",
   "public.live.none": "আপনার কোর্সে লাইভ সেশন ঠিক হলে এখানেই দেখতে পাবেন।",
   "public.verify.again": "আরেকটা কোড দেখুন",
   "public.info.label": "তথ্য",
