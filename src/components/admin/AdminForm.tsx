@@ -63,12 +63,12 @@ export function AdminForm({
   const messages = (
     <>
       {state && !state.ok ? (
-        <p role="alert" className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-[15px] text-red-800">
+        <p role="alert" className="border border-red-300 bg-red-50 px-3 py-2 text-[15px] text-red-800">
           {errors[state.error] ?? errors["error.generic"]}
         </p>
       ) : null}
       {state?.ok && successMessage ? (
-        <p role="status" className="rounded-sm border border-green-300 bg-green-50 px-3 py-2 text-[15px] text-green-800">
+        <p role="status" className="border border-green-300 bg-green-50 px-3 py-2 text-[15px] text-green-800">
           {successMessage}
         </p>
       ) : null}
@@ -84,7 +84,7 @@ export function AdminForm({
     <form onSubmit={onSubmit} className={className}>
       {children}
       {sticky ? (
-        <div className="glass sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-md px-4 py-3 shadow-lift">
+        <div className="glass sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-3 shadow-lift">
           <div className="min-w-0 flex-1">{messages}</div>
           {button}
         </div>

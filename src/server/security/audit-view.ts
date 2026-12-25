@@ -5,12 +5,14 @@ export const CHANGES_PER_PAGE = 20;
 
 /** Actions with a sentence of their own: `security.audit.<action>`. Any other is shown by its plain name. */
 export const AUDIT_ACTIONS = [
-  "course.create", "course.update", "course.publish", "course.unpublish", "course.delete",
+  "course.create", "course.update", "course.publish", "course.unpublish", "course.duplicate", "course.delete",
   "module.add", "module.rename", "module.reorder", "module.delete",
-  "lesson.add", "lesson.update", "lesson.reorder", "lesson.delete", "lesson.previewOn", "lesson.previewOff",
+  "lesson.add", "lesson.update", "lesson.reorder", "lesson.clear", "lesson.delete", "lesson.previewOn", "lesson.previewOff",
   "video.begin", "video.queue", "video.delete", "video.retry",
-  "quiz.save", "quiz.delete", "flashcards.save",
-  "live.create", "live.cancel",
+  "quiz.save", "quiz.delete", "practice.save", "flashcards.save",
+  "file.add", "file.rename", "file.delete",
+  "question.answer", "question.answerEdit",
+  "live.create", "live.update", "live.cancel",
   "media.create", "media.replace", "media.update", "media.delete",
   "coupon.create", "coupon.enable", "coupon.disable", "coupon.delete",
   "order.paid", "order.cancel", "enrollment.manual",
@@ -66,6 +68,13 @@ const LOOKUPS: Record<string, Lookup> = {
       r.id,
       { what: r.user.name, course: r.assignment.course.title },
     ]),
+  LessonQuestion: async (ids) =>
+    (
+      await db.lessonQuestion.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, user: { select: { name: true } }, lesson: { select: { module: { select: { course: { select: { title: true } } } } } } },
+      })
+    ).map((r) => [r.id, { what: r.user.name, course: r.lesson.module.course.title }]),
   Media: async (ids) => (await db.media.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } })).map((r) => [r.id, { what: r.title }]),
   Notice: async (ids) => (await db.notice.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } })).map((r) => [r.id, { what: r.title }]),
   Coupon: async (ids) => (await db.coupon.findMany({ where: { id: { in: ids } }, select: { id: true, code: true } })).map((r) => [r.id, { what: r.code }]),

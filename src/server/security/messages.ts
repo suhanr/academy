@@ -68,6 +68,9 @@ const FIELD_KEYS: Partial<Record<string, MessageKey>> = {
   outcomes: "security.field.outcomes",
   requirements: "security.field.requirements",
   durationSec: "security.field.duration",
+  body: "security.field.text",
+  blocks: "security.field.blocks",
+  sequential: "security.field.sequential",
 };
 /** A form that saves everything at once names every field, which says nothing. */
 const FIELDS_SHOWN = 4;

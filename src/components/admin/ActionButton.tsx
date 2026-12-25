@@ -42,7 +42,7 @@ export function ActionButton({
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const buttonClass = `rounded border px-3 py-1.5 text-[15px] font-medium disabled:opacity-60 ${VARIANTS[variant]}`;
+  const buttonClass = `min-h-11 border px-4 text-[15px] font-medium disabled:opacity-60 ${VARIANTS[variant]}`;
 
   function run() {
     setError(null);

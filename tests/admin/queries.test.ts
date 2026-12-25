@@ -3,7 +3,6 @@ import { db } from "@/lib/db";
 import {
   getAdminTodo,
   getAdminTotals,
-  getCourseForEdit,
   getStudentForAdmin,
   getWeeklyFigures,
   listAdminCourses,
@@ -94,43 +93,10 @@ describe("listAdminCourses", () => {
     const rows = await listAdminCourses();
     expect(rows.map((r) => r.title)).toEqual(["Newer", "Older"]);
     expect(keys(rows[0])).toEqual(
-      ["enrollmentCount", "id", "lessonCount", "priceBdt", "slug", "status", "title"].sort(),
+      ["category", "coverTheme", "enrollmentCount", "id", "lessonCount", "priceBdt", "slug", "status", "thumbnailUrl", "title"].sort(),
     );
     expect(rows[0]).toMatchObject({ id: newer.id, status: "PUBLISHED", priceBdt: 99, lessonCount: 2, enrollmentCount: 1 });
     expect(rows[1]).toMatchObject({ id: older.id, status: "DRAFT", lessonCount: 3, enrollmentCount: 0 });
-  });
-});
-
-describe("getCourseForEdit", () => {
-  it("returns the full course with modules and lessons in position order", async () => {
-    const course = await makeCourse({ lessons: 0 });
-    const m2 = await db.module.create({ data: { courseId: course.id, title: "Second", position: 5 } });
-    const m1 = await db.module.create({ data: { courseId: course.id, title: "First", position: 2 } });
-    await db.lesson.createMany({
-      data: [
-        { moduleId: m1.id, title: "b", position: 2 },
-        { moduleId: m1.id, title: "a", position: 1, description: "d", durationSec: 60 },
-      ],
-    });
-    const got = await getCourseForEdit(course.id);
-    expect(got).not.toBeNull();
-    expect(keys(got!)).toEqual(
-      [
-        "category", "coverTheme", "createdAt", "description", "id", "instructorBio", "instructorImage", "instructorName", "instructorTitle", "level",
-        "modules", "outcomes", "priceBdt", "requirements", "slug", "status", "summary", "thumbnailUrl", "title", "updatedAt",
-      ].sort(),
-    );
-    const mods = got!.modules.filter((m) => m.id === m1.id || m.id === m2.id);
-    expect(mods.map((m) => m.title)).toEqual(["First", "Second"]);
-    expect(keys(mods[0])).toEqual(["id", "lessons", "position", "title"]);
-    expect(keys(mods[0].lessons[0])).toEqual(["description", "durationSec", "hasQuiz", "hasVideo", "id", "position", "title"]);
-    expect(mods[0].lessons.map((l) => l.title)).toEqual(["a", "b"]);
-    expect(mods[0].lessons[0]).toMatchObject({ description: "d", durationSec: 60 });
-  });
-
-  it("returns null for an unknown or empty id", async () => {
-    expect(await getCourseForEdit("nope")).toBeNull();
-    expect(await getCourseForEdit("")).toBeNull();
   });
 });
 

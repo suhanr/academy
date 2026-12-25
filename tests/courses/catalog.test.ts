@@ -1,13 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { getPublishedCourseBySlug, listPublishedCourses } from "@/server/courses/catalog";
-import {
-  addLesson,
-  addModule,
-  createCourse,
-  publishCourse,
-  unpublishCourse,
-} from "@/server/courses/service";
+import { createCourse, publishCourse, unpublishCourse } from "@/server/courses/service";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
 let actorId: string;
@@ -20,8 +14,7 @@ beforeEach(async () => {
 /** Creates and publishes a course through the authoring service with one lesson. */
 async function publishedViaService(title: string) {
   const course = await createCourse({ title, summary: "S", description: "D", priceBdt: 500 }, actorId);
-  const mod = await addModule(course.id, "Module", actorId);
-  await addLesson(mod.id, { title: "Lesson" }, actorId);
+  await db.module.create({ data: { courseId: course.id, title: "Module", position: 0, lessons: { create: { title: "Lesson", position: 0, body: "Text" } } } });
   await publishCourse(course.id, actorId);
   return course;
 }

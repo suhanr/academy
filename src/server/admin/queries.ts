@@ -48,6 +48,9 @@ export type AdminCourseRow = {
   title: string;
   status: CourseStatusValue;
   priceBdt: number;
+  thumbnailUrl: string | null;
+  category: string;
+  coverTheme: number;
   lessonCount: number;
   enrollmentCount: number;
 };
@@ -61,6 +64,9 @@ export async function listAdminCourses(): Promise<AdminCourseRow[]> {
       title: true,
       status: true,
       priceBdt: true,
+      thumbnailUrl: true,
+      category: true,
+      coverTheme: true,
       _count: { select: { enrollments: true } },
       modules: { select: { _count: { select: { lessons: true } } } },
     },
@@ -70,100 +76,6 @@ export async function listAdminCourses(): Promise<AdminCourseRow[]> {
     lessonCount: modules.reduce((sum, m) => sum + m._count.lessons, 0),
     enrollmentCount: _count.enrollments,
   }));
-}
-
-export type CourseForEdit = {
-  id: string;
-  slug: string;
-  title: string;
-  summary: string;
-  description: string;
-  priceBdt: number;
-  thumbnailUrl: string | null;
-  category: string;
-  level: string;
-  instructorName: string;
-  instructorTitle: string;
-  instructorBio: string;
-  instructorImage: string;
-  outcomes: string;
-  requirements: string;
-  coverTheme: number;
-  status: CourseStatusValue;
-  createdAt: Date;
-  updatedAt: Date;
-  modules: Array<{
-    id: string;
-    title: string;
-    position: number;
-    lessons: Array<{
-      id: string;
-      title: string;
-      description: string | null;
-      durationSec: number | null;
-      position: number;
-      hasVideo: boolean;
-      hasQuiz: boolean;
-    }>;
-  }>;
-};
-
-const byPositionThenId = [{ position: "asc" }, { id: "asc" }] as const;
-
-export async function getCourseForEdit(id: string): Promise<CourseForEdit | null> {
-  if (typeof id !== "string" || id === "") return null;
-  const course = await db.course.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      summary: true,
-      description: true,
-      priceBdt: true,
-      thumbnailUrl: true,
-      category: true,
-      level: true,
-      instructorName: true,
-      instructorTitle: true,
-      instructorBio: true,
-      instructorImage: true,
-      outcomes: true,
-      requirements: true,
-      coverTheme: true,
-      status: true,
-      createdAt: true,
-      updatedAt: true,
-      modules: {
-        orderBy: [...byPositionThenId],
-        select: {
-          id: true,
-          title: true,
-          position: true,
-          lessons: {
-            orderBy: [...byPositionThenId],
-            select: {
-              id: true,
-              title: true,
-              description: true,
-              durationSec: true,
-              position: true,
-              video: { select: { id: true } },
-              quiz: { select: { id: true } },
-            },
-          },
-        },
-      },
-    },
-  });
-  if (!course) return null;
-  return {
-    ...course,
-    modules: course.modules.map((m) => ({
-      ...m,
-      lessons: m.lessons.map(({ video, quiz, ...l }) => ({ ...l, hasVideo: video !== null, hasQuiz: quiz !== null })),
-    })),
-  };
 }
 
 export type AdminOrderRow = {
