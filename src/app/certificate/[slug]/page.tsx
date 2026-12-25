@@ -30,11 +30,12 @@ export default async function CertificatePage({ params }: { params: Promise<{ sl
   const cert = await getOrIssueCertificate(user.id, course.id);
   if (!cert) {
     return (
-      <main className="mx-auto max-w-xl px-3.5 py-16 text-center">
-        <Icon name="award" className="mx-auto h-10 w-10 text-slate-400" />
-        <p className="mt-4 text-slate-800">{t("cert.notReady")}</p>
-        <Link href={`/learn/${encodeURIComponent(slug)}`} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">
+      <main className="px-page py-16 tb:py-24">
+        <Icon name="award" className="h-10 w-10 text-brand-600" />
+        <h1 className="mt-5 max-w-[34rem] text-[26px] leading-snug tb:text-[32px]">{t("cert.notReady")}</h1>
+        <Link href={`/learn/${encodeURIComponent(slug)}`} className="btn-gloss mt-8 h-[52px]">
           {t("course.startLearning")}
+          <Icon name="arrowRight" className="h-4 w-4" />
         </Link>
       </main>
     );
@@ -43,9 +44,9 @@ export default async function CertificatePage({ params }: { params: Promise<{ sl
   const verifyUrl = `${host}/verify/${cert.code}`;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-3.5 py-8 sm:px-6">
-      <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
+    <main className="mx-auto max-w-[64rem] px-3.5 py-8 tb:px-8 tb:py-12 print:max-w-none print:p-0">
+      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/dashboard" className="flex min-h-11 items-center gap-2 text-[16px] font-medium text-slate-700 hover:text-brand-700">
           <Icon name="arrowLeft" className="h-4 w-4" />
           {t("cert.backToDashboard")}
         </Link>

@@ -6,11 +6,14 @@ import { dhakaDay, lastSevenDays, learningStreak, recordStudyTime } from "@/serv
 import {
   countPendingSubmissions,
   createAssignment,
+  getSubmission,
   gradeSubmission,
   listAssignmentsForStudent,
+  listSubmissions,
   submitAssignment,
 } from "@/server/portal/assignments";
 import { createNotice, listNoticesForStudent } from "@/server/portal/notices";
+import { listCertificates } from "@/server/portal/overview";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
 let admin: { id: string };
@@ -133,6 +136,20 @@ describe("assignments", () => {
     const [mine] = await listAssignmentsForStudent(student.id);
     expect(mine.submission).toMatchObject({ body: "second", status: "GRADED", score: 8, feedback: "good" });
   });
+
+  it("the marking queue gives the longest waiting answer first; a marked one can be opened again", async () => {
+    const course = await makeCourse({ status: "PUBLISHED", title: "AI" });
+    const id = await createAssignment(course.id, { title: "Prompt", instructions: "Write one", maxScore: 10, dueAt: null }, admin.id);
+    const later = await makeUser();
+    const send = (userId: string, day: string) => db.assignmentSubmission.create({ data: { assignmentId: id, userId, body: day, submittedAt: new Date(day) } });
+    await send(later.id, "2026-02-02");
+    const first = await send(student.id, "2026-02-01");
+    expect((await listSubmissions("SUBMITTED")).map((s) => s.body)).toEqual(["2026-02-01", "2026-02-02"]);
+    await gradeSubmission(first.id, 7, "ok", admin.id);
+    expect((await listSubmissions("SUBMITTED")).map((s) => s.body)).toEqual(["2026-02-02"]);
+    expect(await getSubmission(first.id)).toMatchObject({ status: "GRADED", score: 7, assignment: { title: "Prompt", instructions: "Write one", maxScore: 10, courseTitle: "AI" } });
+    expect(await getSubmission("nope")).toBeNull();
+  });
 });
 
 describe("notices", () => {
@@ -145,5 +162,15 @@ describe("notices", () => {
     await createNotice({ title: "Other", body: "", kind: "UPDATE", courseId: other.id }, admin.id);
     const titles = (await listNoticesForStudent(student.id)).map((n) => n.title).sort();
     expect(titles).toEqual(["All", "Mine"]);
+  });
+});
+
+describe("certificates", () => {
+  it("lists every course with the lessons done, and keeps a certificate that was given before a new lesson came", async () => {
+    const course = await makeCourse({ status: "PUBLISHED", title: "AI", lessons: 1 });
+    await db.enrollment.create({ data: { userId: student.id, courseId: course.id, source: "ADMIN" } });
+    expect(await listCertificates(student.id)).toMatchObject([{ title: "AI", completed: 0, total: 1, code: null }]);
+    await db.certificate.create({ data: { userId: student.id, courseId: course.id, code: "ACD-AAAAA-BBBBB" } });
+    expect(await listCertificates(student.id)).toMatchObject([{ completed: 0, total: 1, code: "ACD-AAAAA-BBBBB" }]);
   });
 });

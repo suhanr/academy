@@ -1,39 +1,33 @@
-import { notFound } from "next/navigation";
 import { CardReviewer } from "@/components/study/CardReviewer";
 import { getLang, getT } from "@/lib/i18n";
-import { safeDecodeSlug } from "@/lib/slug";
-import { requireUser } from "@/server/auth/guards";
 import { learnErrors } from "@/server/learning/error-key";
-import { getLearnCourse } from "@/server/learning/queries";
 import { reviewCardAction } from "@/server/study/actions";
 import { deckSummary, dueCards } from "@/server/study/flashcards";
+import { loadClassroom } from "../load";
 
 export const dynamic = "force-dynamic";
 
 export default async function CardsPage({ params }: { params: Promise<{ slug: string }> }) {
-  const user = await requireUser();
-  const slug = safeDecodeSlug((await params).slug);
-  if (slug === null) notFound();
-  const course = await getLearnCourse(user, slug);
-  if (!course) notFound();
+  const { user, course, base } = await loadClassroom((await params).slug);
   const lang = await getLang();
   const t = getT(lang);
   const [summary, cards] = await Promise.all([deckSummary(user.id, course.id), dueCards(user, course.id)]);
 
   return (
-    <main className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{t("cards.title")}</h1>
-        <p className="text-slate-700">{t("cards.intro")}</p>
+    <main className="space-y-6">
+      <header>
+        <h1 className="jost mt-3 text-[34px] font-medium! normal-case! leading-[1.2]! tb:text-[44px]">{t("cards.title")}</h1>
+        <p className="mt-3 max-w-[40rem] text-[17px] text-white/75">{t("cards.intro")}</p>
       </header>
       {summary.total === 0 ? (
-        <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-slate-700">{t("cards.empty")}</p>
+        <p className="bg-[#0a1832] p-6 text-[17px] text-white/80">{t("cards.empty")}</p>
       ) : (
         <CardReviewer
           cards={cards}
           review={reviewCardAction}
-          backHref={`/learn/${encodeURIComponent(course.slug)}`}
+          backHref={base}
           errors={learnErrors(t)}
+          lang={lang}
           labels={{
             remaining: t("cards.remaining"),
             show: t("cards.show"),

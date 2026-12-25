@@ -136,10 +136,9 @@ export type StudentLiveRow = {
   canCancel: boolean;
 };
 
-/** Upcoming and running sessions of the courses the student is enrolled in. */
-export async function listLiveSessionsForStudent(userId: string, now: Date = new Date()): Promise<StudentLiveRow[]> {
+async function liveRows(where: Prisma.LiveSessionWhereInput, userId: string, now: Date): Promise<StudentLiveRow[]> {
   const rows = await db.liveSession.findMany({
-    where: { course: { enrollments: { some: { userId } } } },
+    where,
     orderBy: [{ startsAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
@@ -177,6 +176,16 @@ export async function listLiveSessionsForStudent(userId: string, now: Date = new
         canCancel: booked && !cancelled && now.getTime() <= start - CANCEL_CUTOFF_MS,
       };
     });
+}
+
+/** Upcoming and running sessions of the courses the student is enrolled in. */
+export async function listLiveSessionsForStudent(userId: string, now: Date = new Date()): Promise<StudentLiveRow[]> {
+  return liveRows({ course: { enrollments: { some: { userId } } } }, userId, now);
+}
+
+/** Upcoming and running sessions that belong to one lesson. Callers must have checked access. */
+export async function listLessonLive(userId: string, lessonId: string, now: Date = new Date()): Promise<StudentLiveRow[]> {
+  return liveRows({ lessonId }, userId, now);
 }
 
 export async function bookLiveSession(viewer: Viewer, sessionId: string, now: Date = new Date()): Promise<void> {

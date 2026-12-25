@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/server/audit";
@@ -68,35 +69,38 @@ export type AdminSubmissionRow = {
   feedback: string;
   submittedAt: Date;
   student: { name: string; email: string };
-  assignment: { title: string; maxScore: number; courseTitle: string };
+  assignment: { title: string; instructions: string; maxScore: number; courseTitle: string };
 };
 
+const submissionSelect = {
+  id: true,
+  body: true,
+  status: true,
+  score: true,
+  feedback: true,
+  submittedAt: true,
+  user: { select: { name: true, email: true } },
+  assignment: { select: { title: true, instructions: true, maxScore: true, course: { select: { title: true } } } },
+} as const;
+
+function toSubmission({ user, assignment: { course, ...assignment }, ...r }: Prisma.AssignmentSubmissionGetPayload<{ select: typeof submissionSelect }>): AdminSubmissionRow {
+  return { ...r, student: user, assignment: { ...assignment, courseTitle: course.title } };
+}
+
+/** Waiting answers oldest first (they have waited longest), marked ones newest first. */
 export async function listSubmissions(status?: "SUBMITTED" | "GRADED", limit = 200): Promise<AdminSubmissionRow[]> {
   const rows = await db.assignmentSubmission.findMany({
     where: status ? { status } : {},
-    orderBy: [{ submittedAt: status === "GRADED" ? "desc" : "asc" }, { id: "asc" }],
+    orderBy: [status === "GRADED" ? { gradedAt: "desc" } : { submittedAt: "asc" }, { id: "asc" }],
     take: limit,
-    select: {
-      id: true,
-      body: true,
-      status: true,
-      score: true,
-      feedback: true,
-      submittedAt: true,
-      user: { select: { name: true, email: true } },
-      assignment: { select: { title: true, maxScore: true, course: { select: { title: true } } } },
-    },
+    select: submissionSelect,
   });
-  return rows.map((r) => ({
-    id: r.id,
-    body: r.body,
-    status: r.status,
-    score: r.score,
-    feedback: r.feedback,
-    submittedAt: r.submittedAt,
-    student: r.user,
-    assignment: { title: r.assignment.title, maxScore: r.assignment.maxScore, courseTitle: r.assignment.course.title },
-  }));
+  return rows.map(toSubmission);
+}
+
+export async function getSubmission(id: string): Promise<AdminSubmissionRow | null> {
+  const row = await db.assignmentSubmission.findUnique({ where: { id }, select: submissionSelect });
+  return row && toSubmission(row);
 }
 
 export async function countPendingSubmissions(): Promise<number> {

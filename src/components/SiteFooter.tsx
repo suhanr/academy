@@ -2,10 +2,11 @@ import Link from "next/link";
 import { FitText } from "@/components/home/FitText";
 import { getLang, getT } from "@/lib/i18n";
 import { getFeaturedSlug } from "@/server/home/featured";
+import { getContact } from "@/server/settings/contact";
 
 export async function SiteFooter() {
   const t = getT(await getLang());
-  const featured = await getFeaturedSlug();
+  const [featured, contact] = await Promise.all([getFeaturedSlug(), getContact()]);
   const head = "label mb-5 text-white/60";
   const list = "space-y-2.5 text-[15px]";
   return (
@@ -29,6 +30,8 @@ export async function SiteFooter() {
           <ul className={list}>
             <li><Link className="f-link" href="/about">{t("nav.about")}</Link></li>
             <li><Link className="f-link" href="/faq">{t("nav.faq")}</Link></li>
+            {contact.phone ? <li><a className="f-link" href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`}>{contact.phone}</a></li> : null}
+            {contact.email ? <li><a className="f-link break-all" href={`mailto:${contact.email}`}>{contact.email}</a></li> : null}
           </ul>
         </nav>
         <nav aria-label={t("footer.legal")}>

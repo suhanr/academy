@@ -127,6 +127,7 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
     saveHomeSettingsAction: [
       fd({ featuredCourse: fx.publishedCourseId, heroImage: "" }),
     ],
+    saveContactAction: [fd({ phone: "01700000000", email: "x@example.com", payment: "Send it here" })],
     saveDeckAction: [fx.draftCourseId, fd({ cards: "Sneaky | card" })],
     resolveReportAction: [fx.reportId],
     deleteReportAction: [fx.reportId],

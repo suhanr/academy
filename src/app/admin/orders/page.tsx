@@ -1,120 +1,52 @@
-import Link from "next/link";
-import { ActionButton } from "@/components/admin/ActionButton";
-import { formatBdt, formatDateTime } from "@/lib/format";
+import type { Metadata } from "next";
+import { FilterLinks, hrefWith, Pager, readList, SearchBox } from "@/components/portal/ListTools";
+import { OrdersTable } from "@/components/portal/OrdersTable";
+import { Empty, PageHead } from "@/components/portal/Shell";
 import { getLang, getT } from "@/lib/i18n";
-import { cancelOrderAction, markOrderPaidAction } from "@/server/admin/actions";
-import { adminErrors } from "@/server/admin/form-messages";
 import { requireAdminPage } from "@/server/admin/page-guard";
-import { listOrders, ORDER_STATUSES, type OrderStatusValue } from "@/server/admin/queries";
+import { listOrders, ORDER_STATUSES, PAGE_SIZE, type OrderStatusValue } from "@/server/admin/queries";
 
-type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getT(await getLang())("admin.orders.title") };
+}
+
+const LABEL = { PENDING: "order.status.pending", PAID: "order.status.paid", CANCELLED: "order.status.cancelled" } as const;
 
 /** Only an exact enum value is accepted; anything else means "all orders". */
 function parseStatus(raw: string | string[] | undefined): OrderStatusValue | undefined {
   return typeof raw === "string" ? ORDER_STATUSES.find((s) => s === raw) : undefined;
 }
 
-export default async function AdminOrdersPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   await requireAdminPage();
-  const lang = await getLang();
-  const t = getT(lang);
-  const status = parseStatus((await searchParams).status);
-  const orders = await listOrders(status);
-  const errors = adminErrors(t);
-
-  const statusLabel: Record<OrderStatusValue, string> = {
-    PENDING: t("order.status.pending"),
-    PAID: t("order.status.paid"),
-    CANCELLED: t("order.status.cancelled"),
-  };
-  const filters: Array<{ value: OrderStatusValue | undefined; label: string; href: string }> = [
-    { value: undefined, label: t("admin.orders.filterAll"), href: "/admin/orders" },
-    ...ORDER_STATUSES.map((s) => ({ value: s, label: statusLabel[s], href: `/admin/orders?status=${s}` })),
-  ];
+  const t = getT(await getLang());
+  const params = await searchParams;
+  const status = parseStatus(params.status);
+  const { q, page } = readList(params);
+  const { rows, total } = await listOrders({ status, q, page });
+  const path = "/admin/orders";
 
   return (
-    <main className="space-y-6">
-      <h1 className="text-2xl font-bold">{t("admin.orders.title")}</h1>
-      <nav aria-label={t("admin.orders.filterLabel")} className="flex flex-wrap gap-2 text-sm">
-        {filters.map((f) => {
-          const active = f.value === status;
-          return (
-            <Link
-              key={f.label}
-              href={f.href}
-              aria-current={active ? "page" : undefined}
-              className={`rounded-full border px-3 py-1 ${active ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 hover:bg-slate-100"}`}
-            >
-              {f.label}
-            </Link>
-          );
-        })}
-      </nav>
-      {orders.length === 0 ? (
-        <p className="text-slate-700">{t("admin.orders.empty")}</p>
+    <main className="space-y-5">
+      <PageHead title={t("admin.orders.title")} intro={t("portal2.orders.intro")} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterLinks
+          label={t("admin.orders.filterLabel")}
+          items={[
+            { label: t("admin.orders.filterAll"), href: hrefWith(path, { q }), active: !status },
+            ...ORDER_STATUSES.map((s) => ({ label: t(LABEL[s]), href: hrefWith(path, { status: s, q }), active: s === status })),
+          ]}
+        />
+        <SearchBox path={path} q={q} label={t("portal2.orders.search")} keep={{ status }} />
+      </div>
+      {rows.length === 0 ? (
+        <Empty>{t(q ? "portal2.list.noMatch" : status === "PENDING" ? "portal2.orders.nonePending" : "admin.orders.empty")}</Empty>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="rtable w-full sm:min-w-[48rem] text-left text-sm">
-            <caption className="sr-only">{t("admin.orders.title")}</caption>
-            <thead className="border-b border-slate-300">
-              <tr>
-                <th scope="col" className="p-2">{t("admin.orders.colDate")}</th>
-                <th scope="col" className="p-2">{t("admin.orders.colStudent")}</th>
-                <th scope="col" className="p-2">{t("admin.orders.colCourse")}</th>
-                <th scope="col" className="p-2">{t("admin.orders.colAmount")}</th>
-                <th scope="col" className="p-2">{t("admin.orders.colStatus")}</th>
-                <th scope="col" className="p-2">{t("admin.orders.colGateway")}</th>
-                <th scope="col" className="p-2">{t("admin.orders.colActions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => {
-                const who = `${o.userEmail} / ${o.courseTitle}`;
-                return (
-                  <tr key={o.id} className="border-b border-slate-200 align-top">
-                    <td data-label={t("admin.orders.colDate")} className="p-2 whitespace-nowrap">{formatDateTime(o.createdAt, lang)}</td>
-                    <td data-label={t("admin.orders.colStudent")} className="p-2">
-                      <span className="block font-medium">{o.userName}</span>
-                      <span className="block break-all text-slate-600">{o.userEmail}</span>
-                    </td>
-                    <td data-label={t("admin.orders.colCourse")} className="p-2">{o.courseTitle}</td>
-                    <td data-label={t("admin.orders.colAmount")} className="p-2 whitespace-nowrap">{formatBdt(o.amountBdt, lang)}</td>
-                    <td data-label={t("admin.orders.colStatus")} className="p-2">{statusLabel[o.status]}</td>
-                    <td data-label={t("admin.orders.colGateway")} className="p-2">{o.gateway}</td>
-                    <td data-label="" className="p-2">
-                      {o.status === "PENDING" ? (
-                        <div className="flex flex-wrap gap-2">
-                          <ActionButton
-                            action={markOrderPaidAction.bind(null, o.id)}
-                            label={t("admin.orders.markPaid")}
-                            ariaLabel={`${t("admin.orders.markPaid")}: ${who}`}
-                            pendingLabel={t("admin.working")}
-                            variant="primary"
-                            confirmText={t("admin.orders.confirmPaid")}
-                            confirmLabel={t("admin.orders.confirmYes")}
-                            cancelLabel={t("common.cancel")}
-                            errors={errors}
-                          />
-                          <ActionButton
-                            action={cancelOrderAction.bind(null, o.id)}
-                            label={t("admin.orders.cancel")}
-                            ariaLabel={`${t("admin.orders.cancel")}: ${who}`}
-                            pendingLabel={t("admin.working")}
-                            confirmText={t("admin.orders.confirmCancel")}
-                            confirmLabel={t("admin.orders.confirmYes")}
-                            cancelLabel={t("common.cancel")}
-                            errors={errors}
-                          />
-                        </div>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="sm:bg-white sm:px-6 sm:pb-3">
+          <OrdersTable orders={rows} />
         </div>
       )}
+      <Pager path={path} page={page} total={total} size={PAGE_SIZE} keep={{ status, q }} />
     </main>
   );
 }

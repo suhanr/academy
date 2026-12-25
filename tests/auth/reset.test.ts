@@ -12,9 +12,11 @@ import {
   type AuthDeps,
 } from "@/server/auth/service";
 import { createSession, getSessionUser } from "@/server/auth/session";
+import { isChallengeOpen, openChallenge } from "@/server/auth/two-step";
 import { DisabledMailer, type Mailer } from "@/server/mail/mailer";
 import { makeUser, resetDb } from "../helpers/db";
 import { InMemoryMailer } from "../helpers/mailer";
+import { signedIn } from "./helpers";
 
 let mailer: InMemoryMailer;
 let clock: Date;
@@ -119,21 +121,15 @@ describe("requestPasswordReset", () => {
     await expect(resetPassword(aliceToken, "new-password-1", deps)).resolves.toBeUndefined();
   });
 
-  it("stays generic and leaves no token when mail is disabled", async () => {
+  it("says that mail is off, for a known and an unknown address alike, and leaves no token", async () => {
     await makeUser({ email: "alice@example.com" });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      await expect(
-        requestPasswordReset("alice@example.com", { ...deps, mailer: new DisabledMailer() }),
-      ).resolves.toBeUndefined();
-      expect(await db.emailToken.count()).toBe(0);
-      expect(err).not.toHaveBeenCalled();
-      expect([...warn.mock.calls].flat().join(" ")).not.toContain("alice@example.com");
-    } finally {
-      warn.mockRestore();
-      err.mockRestore();
+    const off = { ...deps, mailer: new DisabledMailer() };
+    // Many times: an address that exists must not start answering differently once a limit is hit.
+    for (let i = 0; i < 5; i++) {
+      await expectAuthError(requestPasswordReset("alice@example.com", off, ip), "MAIL_UNAVAILABLE");
+      await expectAuthError(requestPasswordReset("ghost@example.com", off, ip), "MAIL_UNAVAILABLE");
     }
+    expect(await db.emailToken.count()).toBe(0);
   });
 
   describe("when the mailer fails", () => {
@@ -188,7 +184,7 @@ describe("resetPassword", () => {
     const { token } = await requested();
     await resetPassword(token, "new-password-1", deps);
     await expectAuthError(login({ email: "alice@example.com", password: "old-password-1", ip }, deps), "INVALID_CREDENTIALS");
-    const res = await login({ email: "alice@example.com", password: "new-password-1", ip }, deps);
+    const res = signedIn(await login({ email: "alice@example.com", password: "new-password-1", ip }, deps));
     expect(res.user.email).toBe("alice@example.com");
   });
 
@@ -202,6 +198,13 @@ describe("resetPassword", () => {
     expect(await getSessionUser(s1, clock)).toBeNull();
     expect(await getSessionUser(s2, clock)).toBeNull();
     expect(await getSessionUser(keep, clock)).not.toBeNull();
+  });
+
+  it("ends a login that waits for its two-step code", async () => {
+    const { user, token } = await requested();
+    const challenge = await openChallenge(user.id, clock);
+    await resetPassword(token, "new-password-1", deps);
+    expect(await isChallengeOpen(challenge, clock)).toBe(false);
   });
 
   it("marks the token used and rejects reuse", async () => {

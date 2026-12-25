@@ -30,7 +30,7 @@ Root's own Docker (the neighbours' containers) is never touched. Everything of o
 ## Lesson videos
 
 - Trainer uploads in the admin portal (course -> lesson -> "Video and quiz"). The browser cuts the file into 4 MiB chunks (nginx allows 5 MB bodies, Cloudflare 100 MB) and `PUT`s them to `/api/admin/videos/<id>/chunk`; max 2 GB per video.
-- Storage: named Docker volume `videos`, mounted at `/data/videos` in `app` (`uploads/` originals, `hls/<id>/` encrypted output, `keys/` AES keys). The original is deleted once the encrypted copy exists. The volume is NOT backed up and is not touched by a rollback or deploy.
+- Storage: named Docker volume `videos`, mounted at `/data/videos` in `app` (`uploads/` originals, `hls/<id>/` encrypted output, `keys/` AES keys). The original is deleted once the encrypted copy exists. Pictures of the media library are in `media/`, files of lessons in `files/`, the encrypted nightly backups in `backups/`. Lesson videos are NOT in the backups. The volume is not touched by a rollback or deploy.
 - Transcoding runs inside the `app` container (`src/instrumentation.ts` starts one loop; one video at a time, `nice 10`, ffmpeg 2 threads, container capped at 1.5 CPU / 1536 MB). A deploy restarts the container; a video that was converting is picked up again from its original.
 - Playback: `/api/stream/<videoId>/{index.m3u8,segNNNNN.ts,enc.key}` answers only a signed-in admin or a student enrolled in the lesson's course (404 otherwise). The AES-128 key is served from the database, never from disk. The player shows the viewer's email as a faint moving watermark. This stops casual downloading and sharing of links; it cannot stop screen recording.
 - Disk: roughly 0.4-0.7 GB per hour of 720p video. Check `df -h` on the VPS before large uploads; delete a video from the lesson page to free its space (orphaned files are also swept at app start).
@@ -81,7 +81,7 @@ Tests always gate deploys; the `security` job in `checks.yml` gates them when th
 | `MAIL_FROM` | provision (optional) | `Academy <no-reply@academy.suhanurrahman.com>` (this is also the default when unset) |
 | `ADMIN_PASSWORD` | create-admin | set just before the run, deleted right after; never a workflow input (inputs are visible in the run page) |
 
-`GITHUB_TOKEN` (automatic) pushes the images in `build`. `provision` rewrites `.env` on the server; the app only reads it at the next deploy (the app container is not restarted by provision). Mail: while the site is under development email is OFF (`SMTP_URL` secret unset, `.env` has `MAIL_TRANSPORT=disabled`). Registration then answers "email service is not available" (no account is left behind), password reset stays generic and sends nothing, and admins created by `create-admin` (already verified) log in normally. To turn email on: set up the provider (SPF, DKIM, DMARC for the sub-domain `academy.suhanurrahman.com`, DNS-only records), add the `SMTP_URL` and `MAIL_FROM` secrets, run Ops `provision`, then redeploy the current release (Ops `rollback` with `tag` = the current SHA from `status`, or the next normal Deploy) because the app only reads `.env` when its container is recreated.
+`GITHUB_TOKEN` (automatic) pushes the images in `build`. `provision` rewrites `.env` on the server; the app only reads it at the next deploy (the app container is not restarted by provision). Mail: while the site is under development email is OFF (`SMTP_URL` secret unset, `.env` has `MAIL_TRANSPORT=disabled`). Registration works without mail: the account is created unverified and signed in at once, and unverified accounts may log in for as long as mail is off. Password reset answers that the site cannot send mail yet. Admins created by `create-admin` are verified. Once mail is on, an account that never confirmed its address must do so before its next login (open sessions stay); the link in the "forgot password" mail also confirms it. To turn email on: set up the provider (SPF, DKIM, DMARC for the sub-domain `academy.suhanurrahman.com`, DNS-only records), add the `SMTP_URL` and `MAIL_FROM` secrets, run Ops `provision`, then redeploy the current release (Ops `rollback` with `tag` = the current SHA from `status`, or the next normal Deploy) because the app only reads `.env` when its container is recreated.
 
 ## Logs and status
 
@@ -103,10 +103,47 @@ Tests always gate deploys; the `security` job in `checks.yml` gates them when th
 ## Rotating credentials
 
 - Deploy key: as root run `bash /root/academy-bootstrap.sh --rotate-key` (replaces only the `academy-deploy` line), copy the printed key into `SSH_PRIVATE_KEY`, run Ops `status` to confirm. `SSH_KNOWN_HOSTS` changes only if the server host key changes.
-- Key theft or a modified `~/app`: rotate is not enough, because the thief could have synced scripts that run as `academy`. Rebuild the `academy` user: stop its containers, remove the user and home (this destroys the database volume, so restore from backup once backups exist), re-run the bootstrap, `provision`, deploy.
+- Key theft or a modified `~/app`: rotate is not enough, because the thief could have synced scripts that run as `academy`. Rebuild the `academy` user: stop its containers, remove the user and home (this destroys the database and the `videos` volume with the backups in it: first copy the newest backup off the server, see "Backups and restore"), re-run the bootstrap, `provision`, deploy.
 - `GHCR_TOKEN`: create a new classic token (`read:packages`), update the secret, run Ops `provision` (it rewrites `.env` and logs in again). Token expiry shows up as a failed pull in Deploy.
 - `SMTP_URL`, `MAIL_FROM`: update the secrets (both optional; removing `SMTP_URL` switches email off again), run Ops `provision`, then redeploy so the app reads the new `.env`.
-- Admin password: `create-admin` on an existing email is refused by the app; use the app's own password reset. That needs email on: while mail is disabled there is no reset, so keep the `create-admin` password safe.
+- Admin password: Ops `create-admin` with the email of the existing admin replaces the password, signs out every session and turns two-step login off (the name stays). It is also the way back in when the phone and the recovery codes are both lost. Afterwards pair the phone again on `/admin/security`.
+- Backup password: set a new one on `/admin/security` (needs the login password). Files made before that still need the old password; nobody can recover it.
+
+## Two-step login and alerts
+
+Admins turn two-step login on themselves on `/admin/security` (any authenticator app, 8 one-time recovery codes). It is offered, not forced. The same page lists security events, the backups and who changed what. The number in the menu counts unread events of the kinds `FAST_DOWNLOAD`, `TWO_STEP_FAILED`, `RECOVERY_CODE_USED` and `BACKUP_FAILED`.
+
+## Backups and restore
+
+- Made by the app itself (`src/server/backup/`), once a night after 03:00 Bangladesh time, or with the button on `/admin/security`. Nothing is made until the owner has set a backup password there. The last 14 are kept in `/data/videos/backups/`.
+- Content: every table of the database as of one moment, plus `media/` and `files/`. Not in it: lesson videos (`hls/`, `keys/`, `uploads/`) and `.env`.
+- Encryption: a key pair is derived from the backup password; the server stores only the public half, so neither the server nor a stolen copy of it can open a backup. Without the password a backup is worthless.
+- A failed backup shows as an alert on `/admin/security` (`BACKUP_FAILED`) and in the app log; the app tries again after 6 hours. It refuses to start when less than 512 MB would stay free.
+- Take a copy off the server regularly: the download link on `/admin/security`.
+
+Restore, as root on the server. The database must be migrated by the same or a newer release than the one that made the backup. On a new server: bootstrap, `provision` and one Deploy first, no `create-admin`. This procedure was tested with a local database, not yet with the containers on the real server.
+
+```
+cp <file>.backup /home/academy/restore.backup && chmod 644 /home/academy/restore.backup
+su -s /bin/bash - academy
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock
+. ~/app/lib.sh && use_image "$(read_state .current-image)"
+compose stop app
+read -rs BACKUP_PASSWORD; export BACKUP_PASSWORD     # type it, nothing is shown
+compose --profile tools run --rm -T --pull never -e BACKUP_PASSWORD -e VIDEO_DIR=/data/videos \
+  -v academy_videos:/data/videos -v /home/academy/restore.backup:/restore.backup:ro \
+  migrate npx tsx scripts/restore-backup.ts /restore.backup
+unset BACKUP_PASSWORD
+compose up -d app
+rm /home/academy/restore.backup
+```
+
+- The script reads the whole file first: a wrong password or a damaged file changes nothing. The database part is one transaction.
+- It refuses a database that already holds data. Add `--overwrite` at the end to replace all of it; make a fresh backup first if that database still works.
+- Existing files in `media/` and `files/` with other names stay; those in the backup are written over.
+- Lesson videos have to be uploaded again if their files are gone. Passwords, two-step login and the backup password are those of the day of the backup.
+- Locally: `BACKUP_PASSWORD='...' npx tsx scripts/restore-backup.ts <file>` with `DATABASE_URL` and `VIDEO_DIR` set.
 
 ## Renewing the Cloudflare IP list
 
@@ -123,7 +160,7 @@ Do not let the lock list go stale: a new Cloudflare range that is not in the loc
 
 - Single host, single container, no zero-downtime: a deploy restarts `app` (a few seconds of errors).
 - The login and register rate limiter is in memory (per process, reset on restart); the real limit is the Cloudflare rule.
-- No backups yet. They are added only when the owner asks at the final deploy; until then a lost database volume is lost data.
+- Backups lie on the same server as the site until someone downloads one, and lesson videos are not in them. A lost server without a downloaded backup is lost data.
 - Origin lock: the origin accepts only Cloudflare on HTTPS. Turning the Cloudflare proxy off breaks the site (the lock must be disabled first).
 - The vhost listens on IPv4 only. Port 3100 is reachable only on 127.0.0.1.
 - Not exercised in CI (first seen at rollout): apt installs, `systemctl daemon-reload`, linger and cgroup v2 delegation on the real systemd, certbot behind Cloudflare (with several ACME accounts), the real `nginx -T` of the shared host, a real sshd, IPv6. Rootless tmpfs uid mapping is also unverified.

@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
+import { FormNotice } from "@/components/FormNotice";
+import { Icon } from "@/components/ui/Icon";
 import { getLang, getT } from "@/lib/i18n";
 import { verifyEmailAction } from "@/server/auth/actions";
 
 // The verification token is in the URL: never leak it through the Referer header.
-export const metadata: Metadata = { referrer: "no-referrer" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getT(await getLang())("auth.verifyTitle"), referrer: "no-referrer", robots: { index: false } };
+}
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -19,27 +23,23 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
   return (
     <AuthShell title={t("auth.verifyTitle")}>
       {canConfirm ? (
-        <form action={verifyEmailAction} className="space-y-4">
-          <p className="text-sm text-slate-700">{t("auth.verifyPrompt")}</p>
+        <form action={verifyEmailAction} className="space-y-6">
+          <p className="text-[17px] leading-[1.6] text-[#303a49]">{t("auth.verifyPrompt")}</p>
           <input type="hidden" name="token" value={token} />
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700"
-          >
+          <button type="submit" className="flex h-[56px] w-full cursor-pointer items-center justify-between bg-brand-600 px-5 text-[17px] font-medium text-white transition-colors hover:bg-brand-700">
             {t("auth.verifyConfirm")}
+            <Icon name="arrowRight" className="h-5 w-5" />
           </button>
         </form>
       ) : (
         <>
-          <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-            {t("auth.verifyFailed")}
-          </p>
-          <p className="flex flex-col gap-2 text-sm">
-            <Link href="/login" className="underline">
-              {t("auth.submitLogin")}
+          <FormNotice tone="error">{t("auth.verifyFailed")}</FormNotice>
+          <p className="mt-4 flex flex-wrap gap-x-6">
+            <Link href="/login" className="inline-flex min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
+              {t("public.auth.backToLogin")}
             </Link>
-            <Link href="/register" className="underline">
-              {t("auth.noAccount")}
+            <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
+              {t("public.auth.newLink")}
             </Link>
           </p>
         </>

@@ -3,48 +3,37 @@ import { formatDate } from "@/lib/format";
 import type { Lang, MessageKey } from "@/lib/i18n";
 import type { CertificateView } from "@/server/certificates/service";
 
-/** The printable certificate (landscape card). Pure presentation, shared by the owner page and the public check. */
-export function CertificateSheet({
-  cert,
-  lang,
-  t,
-  verifyUrl,
-}: {
-  cert: CertificateView;
-  lang: Lang;
-  t: (key: MessageKey) => string;
-  verifyUrl: string;
-}) {
+/** The printable certificate (one landscape page). Pure presentation. */
+export function CertificateSheet({ cert, lang, t, verifyUrl }: { cert: CertificateView; lang: Lang; t: (key: MessageKey) => string; verifyUrl: string }) {
+  const facts: Array<[MessageKey, string]> = [
+    ["cert.issuedOn", formatDate(cert.issuedAt, lang)],
+    ["cert.code", cert.code],
+    ["cert.verifyAt", verifyUrl],
+  ];
   return (
-    <div className="mx-auto w-full max-w-4xl rounded-3xl bg-gradient-to-br from-brand-600 via-brand-400 to-amber-300 p-2 shadow-lift print:shadow-none">
-      <div className="relative overflow-hidden rounded-[1.25rem] bg-white px-6 py-10 text-center sm:px-14 sm:py-14">
-        <div aria-hidden="true" className="absolute -left-16 -top-16 h-48 w-48 rounded-full bg-brand-50" />
-        <div aria-hidden="true" className="absolute -bottom-20 -right-16 h-56 w-56 rounded-full bg-amber-50" />
-        <div className="relative">
-          <LogoMark className="mx-auto h-14 w-14" />
-          <p className="mt-3 text-sm font-semibold uppercase tracking-[0.25em] text-brand-700">{t("brand.name")}</p>
-          <h2 className="mt-6 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{t("cert.title")}</h2>
-          <p className="mt-8 text-slate-600">{t("cert.presented")}</p>
-          <p className="mx-auto mt-3 max-w-2xl break-words border-b-2 border-brand-200 pb-3 text-3xl font-bold text-brand-800 sm:text-4xl">{cert.holderName}</p>
-          <p className="mt-6 text-slate-600">{t("cert.completed")}</p>
-          <p className="mx-auto mt-3 max-w-2xl break-words text-2xl font-bold text-slate-900">{cert.courseTitle}</p>
-          <dl className="mt-10 grid gap-6 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-slate-500">{t("cert.issuedOn")}</dt>
-              <dd className="mt-1 font-semibold text-slate-900">{formatDate(cert.issuedAt, lang)}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">{t("cert.code")}</dt>
-              <dd className="mt-1 font-mono font-semibold tracking-wider text-slate-900">{cert.code}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">{t("cert.verifyAt")}</dt>
-              <dd className="mt-1 break-all font-semibold text-slate-900">{verifyUrl}</dd>
-            </div>
-          </dl>
-          {cert.instructorName ? <p className="mt-8 text-sm text-slate-600">{cert.instructorName}</p> : null}
-        </div>
+    <article className="flex w-full flex-col border border-slate-300 border-t-[12px] border-t-brand-600 bg-white p-6 text-slate-950 [print-color-adjust:exact] tb:aspect-[1.414] tb:p-14 print:aspect-auto print:h-[180mm] print:p-[14mm]">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <p className="flex items-center gap-3 text-[20px] font-medium">
+          <LogoMark className="h-9 w-9" />
+          {t("brand.name")}
+        </p>
+        <h1 className="text-[17px] text-slate-600">{t("cert.title")}</h1>
+      </header>
+      <div className="my-auto py-12 tb:py-8">
+        <p className="text-[17px] text-slate-600">{t("cert.presented")}</p>
+        <p className="jost mt-3 break-words text-[38px] font-medium! normal-case! leading-[1.15]! tb:text-[64px]">{cert.holderName}</p>
+        <p className="mt-6 text-[17px] text-slate-600">{t("cert.completed")}</p>
+        <p className="mt-2 max-w-[40rem] break-words text-[22px] font-medium leading-snug text-brand-700 tb:text-[28px]">{cert.courseTitle}</p>
       </div>
-    </div>
+      {cert.instructorName ? <p className="mb-6 w-fit border-t border-slate-950 pt-2 text-[16px] font-medium">{cert.instructorName}</p> : null}
+      <dl className="grid gap-4 border-t border-slate-300 pt-5 tb:grid-cols-[auto_auto_1fr] tb:gap-10">
+        {facts.map(([key, value]) => (
+          <div key={key} className="min-w-0">
+            <dt className="text-[14px] text-slate-600">{t(key)}</dt>
+            <dd className="mt-1 break-words text-[16px] font-medium [overflow-wrap:anywhere]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </article>
   );
 }

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { LearnResult } from "@/server/learning/actions";
 
-// Generic "run a learner action, then refresh" button (mark complete, book a seat, cancel a seat).
+// Generic "run a learner action, then refresh" button (finish a lesson, book a seat, cancel a seat).
 export function LearnActionButton({
   action,
   label,
@@ -35,22 +35,18 @@ export function LearnActionButton({
     });
   }
 
-  const style =
-    variant === "primary"
-      ? "bg-brand-600 text-white hover:bg-brand-700"
-      : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50";
   return (
     <div className="space-y-2">
       <button
         type="button"
         onClick={run}
         disabled={pending}
-        className={`rounded-lg px-4 py-2 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-60 ${style}`}
+        className={`cursor-pointer disabled:opacity-60 ${variant === "primary" ? "btn-gloss" : "inline-flex min-h-11 items-center border border-slate-300 bg-white px-4 font-medium text-slate-800 hover:border-brand-600 hover:text-brand-700"}`}
       >
         {pending ? pendingLabel : label}
       </button>
       {error ? (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-2 text-sm text-red-800">
+        <p role="alert" className="border-l-4 border-rose-600 bg-white px-3 py-2 text-[15px] text-rose-800">
           {error}
         </p>
       ) : null}

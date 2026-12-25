@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/server/audit";
+import { settleLesson } from "./completion";
 import { LearnError } from "./errors";
-import { completeLesson } from "./progress";
 import { QUIZ_LIMITS, type QuizQuestionInput } from "./quiz-text";
 
 const questionSchema = z.object({
@@ -143,6 +143,8 @@ export type QuizResult = {
   unanswered: number;
   /** Per question, in order: whether it was right, plus the trainer's explanation when there is one. */
   results: Array<{ correct: boolean; explanation: string | null }>;
+  /** This attempt was the last thing the lesson was waiting for. */
+  completed: boolean;
 };
 
 const answersSchema = z.array(z.number().int().min(-1).max(100)).max(QUIZ_LIMITS.maxQuestions);
@@ -226,6 +228,6 @@ export async function submitQuiz(userId: string, lessonId: string, answers: unkn
   await db.quizAttempt.create({
     data: { userId, quizId: quiz.id, scorePercent, passed, answers: parsedAnswers.data },
   });
-  if (passed) await completeLesson(userId, lessonId);
-  return { scorePercent, passed, passPercent: quiz.passPercent, right, wrong, unanswered, results };
+  const completed = passed && (await settleLesson(userId, lessonId));
+  return { scorePercent, passed, passPercent: quiz.passPercent, right, wrong, unanswered, results, completed };
 }

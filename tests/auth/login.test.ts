@@ -4,7 +4,9 @@ import { AuthError } from "@/server/auth/errors";
 import { login, resetAuthRateLimits, type AuthDeps } from "@/server/auth/service";
 import { getSessionUser } from "@/server/auth/session";
 import { makeUser, resetDb } from "../helpers/db";
+import { DisabledMailer } from "@/server/mail/mailer";
 import { InMemoryMailer } from "../helpers/mailer";
+import { signedIn } from "./helpers";
 
 let deps: AuthDeps;
 const ip = "10.0.0.1";
@@ -23,7 +25,7 @@ beforeEach(async () => {
 describe("login", () => {
   it("normalizes the email and returns a working session", async () => {
     const user = await makeUser({ email: "alice@example.com", name: "Alice", password: "password123" });
-    const res = await login({ email: "  ALICE@example.com", password: "password123", ip, userAgent: "UA" }, deps);
+    const res = signedIn(await login({ email: "  ALICE@example.com", password: "password123", ip, userAgent: "UA" }, deps));
     expect(res.user).toEqual({ id: user.id, name: "Alice", email: "alice@example.com", role: "STUDENT" });
     expect(await getSessionUser(res.sessionToken)).toEqual(res.user);
     const row = await db.session.findFirstOrThrow();
@@ -55,6 +57,15 @@ describe("login", () => {
     expect(await db.session.count()).toBe(0);
   });
 
+  it("lets unverified accounts in while mail is off, because nobody can verify then", async () => {
+    const user = await makeUser({ email: "bob@example.com", password: "password123", verified: false });
+    const off = { ...deps, mailer: new DisabledMailer() };
+    await expectAuthError(login({ email: "bob@example.com", password: "wrong-wrong", ip }, off), "INVALID_CREDENTIALS");
+    const res = signedIn(await login({ email: "bob@example.com", password: "password123", ip }, off));
+    expect((await getSessionUser(res.sessionToken))?.id).toBe(user.id);
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).emailVerifiedAt).toBeNull();
+  });
+
   it("does not count an unverified-but-correct login as a failed attempt", async () => {
     await makeUser({ email: "bob@example.com", password: "password123", verified: false });
     for (let i = 0; i < 8; i++) {
@@ -78,7 +89,7 @@ describe("login", () => {
       await expectAuthError(login({ email: " Alice@Example.com", password: "wrong-wrong", ip }, deps), "INVALID_CREDENTIALS");
     }
     await expectAuthError(login({ email: "alice@example.com", password: "password123", ip }, deps), "RATE_LIMITED");
-    const ok = await login({ email: "alice@example.com", password: "password123", ip: "10.0.0.2" }, deps);
+    const ok = signedIn(await login({ email: "alice@example.com", password: "password123", ip: "10.0.0.2" }, deps));
     expect(ok.user.email).toBe("alice@example.com");
   });
 

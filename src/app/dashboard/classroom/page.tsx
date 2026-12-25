@@ -1,45 +1,45 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { CourseCover } from "@/components/ui/CourseCover";
+import { Bar, Empty, PageHead } from "@/components/portal/Shell";
 import { Icon } from "@/components/ui/Icon";
-import { ProgressBar } from "@/components/ui/ProgressBar";
-import { categoryIcon } from "@/components/ui/category";
 import { formatBdt, formatDate, formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
 import { requireUser } from "@/server/auth/guards";
 import { listPendingOrders } from "@/server/enrollment/queries";
 import { listEnrollments } from "@/server/enrollment/service";
 import { getFeaturedSlug } from "@/server/home/featured";
-import { progressByCourse } from "@/server/learning/progress";
+import { getLearningMap } from "@/server/portal/map";
 
-export const metadata = { title: "Classroom" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getT(await getLang())("portal.classroom.title") };
+}
 
 export default async function ClassroomPage() {
   const user = await requireUser();
   const lang = await getLang();
   const t = getT(lang);
   const [enrollments, pending, featured] = await Promise.all([listEnrollments(user.id), listPendingOrders(user.id), getFeaturedSlug()]);
-  const progress = await progressByCourse(user.id, enrollments.map((e) => e.course.id));
-  const empty = { total: 0, completed: 0, percent: 0 };
+  const maps = await Promise.all(enrollments.map((e) => getLearningMap(user, e.course.id)));
   const n = (v: number) => formatNumber(v, lang);
 
   return (
     <main className="space-y-6">
-      <h1 className="text-3xl">{t("portal.classroom.title")}</h1>
+      <PageHead title={t("portal.classroom.title")} />
 
       {pending.length > 0 ? (
-        <section aria-labelledby="pending-title" className="rounded-md border border-amber-300 bg-amber-50 p-5">
-          <h2 id="pending-title" className="text-lg">
+        <section aria-labelledby="pending-title" className="border-l-4 border-amber-500 bg-white p-5 tb:p-6">
+          <h2 id="pending-title" className="text-[20px] font-medium">
             {t("dashboard.pendingTitle")}
           </h2>
-          <p className="mt-1 text-sm text-amber-900">{t("dashboard.pendingIntro")}</p>
-          <ul className="mt-3 space-y-2">
+          <p className="mt-1 text-[16px] leading-relaxed text-slate-700">{t("dashboard.pendingIntro")}</p>
+          <ul className="mt-3 divide-y divide-slate-200 border-t border-slate-200">
             {pending.map((o) => (
-              <li key={o.orderId} className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-white px-4 py-3 text-sm">
-                <Link href={`/courses/${encodeURIComponent(o.courseSlug)}`} className="font-semibold hover:text-brand-700">
+              <li key={o.orderId} className="flex flex-wrap items-center justify-between gap-x-4 py-3 text-[16px]">
+                <Link href={`/courses/${encodeURIComponent(o.courseSlug)}`} className="font-medium underline-offset-4 hover:text-brand-700 hover:underline">
                   {o.courseTitle}
                 </Link>
-                <span className="text-slate-600">
-                  {formatBdt(o.amountBdt, lang)} · {formatDate(o.createdAt, lang)}
+                <span className="text-slate-700">
+                  {formatBdt(o.amountBdt, lang)}, {formatDate(o.createdAt, lang)}
                 </span>
               </li>
             ))}
@@ -48,42 +48,64 @@ export default async function ClassroomPage() {
       ) : null}
 
       {enrollments.length === 0 ? (
-        <div className="rounded-md border border-dashed border-slate-300 bg-white p-10 text-center">
-          <Icon name="video" className="mx-auto h-8 w-8 text-slate-400" />
-          <p className="mt-3 text-slate-700">{t("dashboard.empty")}</p>
-          <Link href={featured ? `/courses/${featured}` : "/courses"} className="btn-gloss mt-5">
+        <Empty>
+          <p>{t("dashboard.empty")}</p>
+          <Link href={featured ? `/courses/${featured}` : "/courses"} className="btn-gloss">
             {t("portal.start")}
             <Icon name="arrowRight" className="h-4 w-4" />
           </Link>
-        </div>
+        </Empty>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {enrollments.map(({ course, enrolledAt }) => {
-            const p = progress.get(course.id) ?? empty;
+        <ul className="space-y-4">
+          {enrollments.map(({ course, enrolledAt }, i) => {
+            const map = maps[i];
+            const [completed, total] = [map?.completed ?? 0, map?.total ?? 0];
+            const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+            const href = `/learn/${encodeURIComponent(course.slug)}`;
+            const cover = course.thumbnailUrl?.startsWith("/media/") ? course.thumbnailUrl : null;
             return (
-              <li key={course.id} className="group relative flex flex-col overflow-hidden rounded-md border border-slate-200 bg-white transition-colors hover:border-brand-600">
-                <CourseCover theme={course.coverTheme} icon={categoryIcon(course.category)} image={course.thumbnailUrl} />
-                <div className="flex flex-1 flex-col gap-3 p-5">
-                  <h2 className="text-lg leading-snug">
-                    <Link href={`/learn/${encodeURIComponent(course.slug)}`} className="after:absolute after:inset-0 focus:outline-none">
-                      {course.title}
-                    </Link>
-                  </h2>
+              <li key={course.id} className="flex flex-col gap-5 bg-white p-5 tb:flex-row tb:p-6">
+                {cover ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={cover} alt="" loading="lazy" className="aspect-video w-full shrink-0 self-start object-cover tb:w-56" />
+                ) : null}
+                <div className="flex min-w-0 flex-1 flex-col gap-4">
                   <div>
-                    <ProgressBar percent={p.percent} label={course.title} />
-                    <p className="mt-1.5 text-xs text-slate-600">
-                      {n(p.completed)} / {n(p.total)} {t("learn.lessonsDone")} ({n(p.percent)}%)
+                    <h2 className="jost text-[26px] leading-[1.25]! tb:text-[30px]">{course.title}</h2>
+                    <p className="mt-1 text-[16px] leading-relaxed text-slate-700">
+                      {map?.next
+                        ? `${t("portal2.job.place").replace("{m}", n(map.next.module)).replace("{l}", n(map.next.lesson))}: ${map.next.title}`
+                        : t(map?.finished ? "portal2.job.finished" : "portal2.job.soon")}
                     </p>
                   </div>
-                  <p className="mt-auto flex items-center justify-between text-xs text-slate-500">
-                    <span>
-                      {t("dashboard.enrolledOn")}: {formatDate(enrolledAt, lang)}
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-brand-700">
-                      {p.completed > 0 ? t("dashboard.continue") : t("course.startLearning")}
-                      <Icon name="arrowRight" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                    </span>
-                  </p>
+                  {total > 0 ? (
+                    <div>
+                      <Bar percent={percent} label={course.title} />
+                      <p className="mt-2 flex flex-wrap justify-between gap-x-4 text-[15px] text-slate-700">
+                        <span>
+                          {n(completed)} / {n(total)} {t("learn.lessonsDone")} ({n(percent)}%)
+                        </span>
+                        <span>
+                          {t("dashboard.enrolledOn")}: {formatDate(enrolledAt, lang)}
+                        </span>
+                      </p>
+                    </div>
+                  ) : null}
+                  {total > 0 ? (
+                    <div className="flex flex-wrap gap-2.5">
+                      {map?.finished ? (
+                        <Link href={`/certificate/${encodeURIComponent(course.slug)}`} className="btn-gloss">
+                          <Icon name="award" className="h-4 w-4" />
+                          {t("portal2.job.certificate")}
+                        </Link>
+                      ) : null}
+                      <Link href={href} className={map?.finished ? "btn-ink" : "btn-gloss"}>
+                        {t(map?.finished ? "portal2.classroom.again" : completed > 0 ? "dashboard.continue" : "course.startLearning")}
+                        <span className="sr-only">: {course.title}</span>
+                        <Icon name="arrowRight" className="h-4 w-4" />
+                      </Link>
+                    </div>
+                  ) : null}
                 </div>
               </li>
             );

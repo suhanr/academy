@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import {
-  getAdminStats,
+  getAdminTodo,
+  getAdminTotals,
+  getStudentForAdmin,
+  getWeeklyFigures,
   listAdminCourses,
+  listLatestEnrollments,
   listOrders,
   listStudents,
+  listTopCourses,
+  PAGE_SIZE,
 } from "@/server/admin/queries";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
@@ -12,22 +18,64 @@ beforeEach(resetDb);
 
 const keys = (o: object) => Object.keys(o).sort();
 
-describe("getAdminStats", () => {
-  it("counts courses, published courses, STUDENT users and PENDING orders", async () => {
-    expect(await getAdminStats()).toEqual({ courses: 0, publishedCourses: 0, students: 0, pendingOrders: 0 });
-    const admin = await makeUser({ role: "ADMIN" });
-    const s1 = await makeUser();
-    await makeUser();
-    const draft = await makeCourse();
-    const pub = await makeCourse({ status: "PUBLISHED" });
-    await db.order.createMany({
-      data: [
-        { userId: s1.id, courseId: draft.id, amountBdt: 1, status: "PENDING", gateway: "manual" },
-        { userId: s1.id, courseId: pub.id, amountBdt: 1, status: "PAID", gateway: "manual" },
-        { userId: admin.id, courseId: pub.id, amountBdt: 1, status: "CANCELLED", gateway: "manual" },
-      ],
-    });
-    expect(await getAdminStats()).toEqual({ courses: 2, publishedCourses: 1, students: 2, pendingOrders: 1 });
+describe("getAdminTodo", () => {
+  it("counts only what is waiting for the trainer", async () => {
+    expect(await getAdminTodo()).toEqual({ orders: 0, grading: 0, questions: 0, reports: 0, requests: 0, alerts: 0 });
+    const s = await makeUser();
+    const course = await makeCourse();
+    const lesson = await db.lesson.findFirstOrThrow();
+    const order = { userId: s.id, courseId: course.id, amountBdt: 1, gateway: "manual" };
+    await db.order.createMany({ data: [{ ...order, status: "PENDING" }, { ...order, status: "PENDING" }, { ...order, status: "PAID" }] });
+    const a = await db.assignment.create({ data: { courseId: course.id, title: "A" } });
+    await db.assignmentSubmission.create({ data: { assignmentId: a.id, userId: s.id, body: "x" } });
+    await db.lessonQuestion.createMany({ data: [{ userId: s.id, lessonId: lesson.id, body: "?" }, { userId: s.id, lessonId: lesson.id, body: "?", answer: "!", answeredAt: new Date() }] });
+    await db.lessonReport.create({ data: { userId: s.id, lessonId: lesson.id, message: "m" } });
+    await db.courseRequest.createMany({ data: [{ userId: s.id, title: "t" }, { userId: s.id, title: "t", status: "DONE" }] });
+    await db.securityEvent.createMany({ data: [{ kind: "FAST_DOWNLOAD" }, { kind: "ADMIN_LOGIN" }] });
+    expect(await getAdminTodo()).toEqual({ orders: 2, grading: 1, questions: 1, reports: 1, requests: 1, alerts: 1 });
+  });
+});
+
+describe("figures for the admin home", () => {
+  it("puts income and new students into weeks that start on Saturday in Dhaka", async () => {
+    const now = new Date("2026-12-23T06:00:00Z"); // Wednesday; its week began on Saturday 19 December
+    const joined = async (iso: string, role: "STUDENT" | "ADMIN" = "STUDENT") => {
+      const u = await makeUser({ role });
+      return db.user.update({ where: { id: u.id }, data: { createdAt: new Date(iso) } });
+    };
+    // 18:30 UTC on Friday is already Saturday in Dhaka; 17:30 UTC is still Friday.
+    const s = await joined("2026-12-18T18:30:00Z");
+    await joined("2026-12-18T17:30:00Z");
+    await joined("2026-12-22T00:00:00Z", "ADMIN");
+    await joined("2026-01-01T00:00:00Z");
+    const course = await makeCourse();
+    const order = (status: "PAID" | "PENDING", amountBdt: number, paidAt: string | null) => ({ userId: s.id, courseId: course.id, amountBdt, gateway: "manual", status, paidAt: paidAt && new Date(paidAt) });
+    await db.order.createMany({ data: [order("PAID", 1500, "2026-12-20T10:00:00Z"), order("PAID", 500, "2026-12-13T10:00:00Z"), order("PENDING", 900, null), order("PAID", 70, "2026-01-05T10:00:00Z")] });
+    const weeks = await getWeeklyFigures(3, now);
+    expect(weeks).toEqual([
+      { start: new Date("2026-12-05T00:00:00Z"), revenueBdt: 0, students: 0 },
+      { start: new Date("2026-12-12T00:00:00Z"), revenueBdt: 500, students: 1 },
+      { start: new Date("2026-12-19T00:00:00Z"), revenueBdt: 1500, students: 1 },
+    ]);
+    expect(await getAdminTotals()).toEqual({ revenueBdt: 2070, students: 3, courses: 1, lessons: 2 });
+  });
+
+  it("lists the courses with the most students and the newest enrolments", async () => {
+    const [a, b] = [await makeUser({ name: "A" }), await makeUser({ name: "B" })];
+    const big = await makeCourse({ title: "Big" });
+    const small = await makeCourse({ title: "Small" });
+    await makeCourse({ title: "Nobody" });
+    await db.order.create({ data: { userId: a.id, courseId: big.id, amountBdt: 1200, gateway: "manual", status: "PAID", paidAt: new Date() } });
+    await db.order.create({ data: { userId: b.id, courseId: big.id, amountBdt: 999, gateway: "manual", status: "PENDING" } });
+    const enroll = (userId: string, courseId: string, day: string) => db.enrollment.create({ data: { userId, courseId, source: "PAID", createdAt: new Date(day) } });
+    await enroll(a.id, big.id, "2026-01-01");
+    await enroll(b.id, big.id, "2026-01-03");
+    await enroll(a.id, small.id, "2026-01-02");
+    expect(await listTopCourses()).toEqual([
+      { id: big.id, title: "Big", students: 2, revenueBdt: 1200 },
+      { id: small.id, title: "Small", students: 1, revenueBdt: 0 },
+    ]);
+    expect((await listLatestEnrollments(2)).map((e) => [e.studentName, e.courseTitle, e.source])).toEqual([["B", "Big", "PAID"], ["A", "Small", "PAID"]]);
   });
 });
 
@@ -53,74 +101,81 @@ describe("listAdminCourses", () => {
 });
 
 describe("listOrders", () => {
-  it("returns exactly the listed fields, newest first, optionally filtered by status", async () => {
+  it("returns exactly the listed fields, newest first, filtered by status", async () => {
     const student = await makeUser({ name: "Alice", email: "alice@example.com" });
     const course = await makeCourse({ title: "Python" });
+    const coupon = await db.coupon.create({ data: { code: "HALF", percentOff: 50 } });
     const base = { userId: student.id, courseId: course.id, amountBdt: 500, gateway: "manual" };
     const o1 = await db.order.create({ data: { ...base, status: "CANCELLED", createdAt: new Date("2026-01-01") } });
-    const o2 = await db.order.create({ data: { ...base, status: "PAID", createdAt: new Date("2026-01-03") } });
+    const o2 = await db.order.create({ data: { ...base, status: "PAID", createdAt: new Date("2026-01-03"), paidAt: new Date("2026-01-04"), couponId: coupon.id, discountBdt: 500 } });
     const o3 = await db.order.create({ data: { ...base, status: "PENDING", createdAt: new Date("2026-01-02") } });
 
     const all = await listOrders();
-    expect(all.map((o) => o.id)).toEqual([o2.id, o3.id, o1.id]);
-    expect(keys(all[0])).toEqual(
-      ["amountBdt", "courseTitle", "createdAt", "gateway", "id", "status", "userEmail", "userName"].sort(),
-    );
-    expect(all[0]).toMatchObject({
-      amountBdt: 500,
-      status: "PAID",
-      gateway: "manual",
-      userEmail: "alice@example.com",
-      userName: "Alice",
-      courseTitle: "Python",
-    });
-    expect((await listOrders("PENDING")).map((o) => o.id)).toEqual([o3.id]);
-    expect((await listOrders("CANCELLED")).map((o) => o.id)).toEqual([o1.id]);
+    expect(all.total).toBe(3);
+    expect(all.rows.map((o) => o.id)).toEqual([o2.id, o3.id, o1.id]);
+    expect(keys(all.rows[0])).toEqual(["amountBdt", "couponCode", "courseTitle", "createdAt", "discountBdt", "gateway", "id", "paidAt", "status", "userEmail", "userId", "userName"]);
+    expect(all.rows[0]).toMatchObject({ amountBdt: 500, status: "PAID", gateway: "manual", userEmail: "alice@example.com", userName: "Alice", courseTitle: "Python", couponCode: "HALF", discountBdt: 500 });
+    expect((await listOrders({ status: "PENDING" })).rows.map((o) => o.id)).toEqual([o3.id]);
   });
 
-  it("caps the result at 200 rows", async () => {
+  it("searches the student, the course and the coupon, and takes wildcards literally", async () => {
+    const alice = await makeUser({ name: "Alice", email: "alice@example.com" });
+    const bob = await makeUser({ name: "Bob", email: "bob@example.com" });
+    const course = await makeCourse({ title: "Python" });
+    const coupon = await db.coupon.create({ data: { code: "EID50", percentOff: 50 } });
+    await db.order.create({ data: { userId: alice.id, courseId: course.id, amountBdt: 1, gateway: "manual", couponId: coupon.id } });
+    await db.order.create({ data: { userId: bob.id, courseId: course.id, amountBdt: 1, gateway: "manual" } });
+    const found = async (q: string) => (await listOrders({ q })).total;
+    expect(await Promise.all(["ali", "BOB@", "python", "eid", "%", "zzz", "  "].map(found))).toEqual([1, 1, 2, 1, 0, 0, 2]);
+  });
+
+  it("comes in pages", async () => {
     const student = await makeUser();
     const course = await makeCourse();
     await db.order.createMany({
-      data: Array.from({ length: 205 }, () => ({
-        userId: student.id,
-        courseId: course.id,
-        amountBdt: 1,
-        gateway: "manual",
-        status: "CANCELLED" as const,
-      })),
+      data: Array.from({ length: PAGE_SIZE + 5 }, () => ({ userId: student.id, courseId: course.id, amountBdt: 1, gateway: "manual", status: "CANCELLED" as const })),
     });
-    expect(await listOrders()).toHaveLength(200);
+    const [one, two] = [await listOrders(), await listOrders({ page: 2 })];
+    expect([one.rows.length, two.rows.length, two.total]).toEqual([PAGE_SIZE, 5, PAGE_SIZE + 5]);
+    expect(new Set([...one.rows, ...two.rows].map((o) => o.id)).size).toBe(PAGE_SIZE + 5);
   });
 });
 
-describe("listStudents", () => {
-  it("lists only STUDENT users, newest first, with verified flag and enrollment count and no secrets", async () => {
+describe("students", () => {
+  it("lists only STUDENT users, newest first, with their courses, progress, last visit and no secrets", async () => {
     await makeUser({ role: "ADMIN", email: "admin@example.com" });
-    const a = await makeUser({ email: "a@example.com", name: "A" });
+    const a = await makeUser({ email: "a@example.com", name: "Asha" });
     await db.user.update({ where: { id: a.id }, data: { createdAt: new Date("2026-01-01") } });
-    const b = await makeUser({ email: "b@example.com", name: "B", verified: false });
+    const b = await makeUser({ email: "b@example.com", name: "Babu", verified: false });
     await db.user.update({ where: { id: b.id }, data: { createdAt: new Date("2026-01-02") } });
-    const course = await makeCourse();
+    const course = await makeCourse({ title: "AI", lessons: 3 });
+    const lesson = await db.lesson.findFirstOrThrow({ where: { title: "Lesson 1" } });
     await db.enrollment.create({ data: { userId: a.id, courseId: course.id, source: "ADMIN" } });
+    await db.lessonProgress.create({ data: { userId: a.id, lessonId: lesson.id, completedAt: new Date() } });
+    await db.session.create({ data: { userId: a.id, tokenHash: "x", expiresAt: new Date(), createdAt: new Date("2026-01-05") } });
 
-    const rows = await listStudents();
+    const { rows, total } = await listStudents();
+    expect(total).toBe(2);
     expect(rows.map((r) => r.email)).toEqual(["b@example.com", "a@example.com"]);
-    expect(keys(rows[0])).toEqual(["createdAt", "email", "enrollmentCount", "id", "name", "verified"]);
-    expect(rows[0]).toMatchObject({ verified: false, enrollmentCount: 0 });
-    expect(rows[1]).toMatchObject({ verified: true, enrollmentCount: 1 });
+    expect(keys(rows[0])).toEqual(["courses", "createdAt", "email", "id", "lastSeenAt", "name", "verified"]);
+    expect(rows[0]).toMatchObject({ verified: false, courses: [], lastSeenAt: null });
+    expect(rows[1]).toMatchObject({ verified: true, courses: [{ id: course.id, title: "AI", completed: 1, total: 3 }] });
+    // The lesson of a moment ago is later than the sign-in of January.
+    expect(rows[1].lastSeenAt!.getTime()).toBeGreaterThan(Date.now() - 60_000);
     expect(JSON.stringify(rows)).not.toMatch(/passwordHash|tokenHash|\$2[aby]\$/);
+
+    expect((await listStudents({ q: "ash" })).rows.map((r) => r.name)).toEqual(["Asha"]);
+    expect((await listStudents({ q: "B@EXAMPLE" })).total).toBe(1);
+    expect((await listStudents({ q: "admin" })).total).toBe(0);
   });
 
-  it("caps the result at 500 rows", async () => {
-    const hash = (await makeUser()).passwordHash;
-    await db.user.createMany({
-      data: Array.from({ length: 505 }, (_, i) => ({
-        email: `bulk${i}@example.com`,
-        name: `Bulk ${i}`,
-        passwordHash: hash,
-      })),
-    });
-    expect(await listStudents()).toHaveLength(500);
+  it("opens one student with courses and orders", async () => {
+    const s = await makeUser({ name: "Asha" });
+    const course = await makeCourse({ title: "AI", lessons: 2 });
+    await db.enrollment.create({ data: { userId: s.id, courseId: course.id, source: "ADMIN" } });
+    await db.order.create({ data: { userId: s.id, courseId: course.id, amountBdt: 700, gateway: "manual" } });
+    const got = (await getStudentForAdmin(s.id))!;
+    expect(got).toMatchObject({ name: "Asha", courses: [{ title: "AI", completed: 0, total: 2 }], orders: [{ amountBdt: 700, status: "PENDING", courseTitle: "AI" }] });
+    expect(await getStudentForAdmin("nope")).toBeNull();
   });
 });

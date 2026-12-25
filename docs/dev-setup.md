@@ -27,7 +27,8 @@ For tests create `.env.test` (gitignored) with the same keys, but
 `next build` / `next start` run with `NODE_ENV=production`, which refuses the console mail
 transport. For a local production build set `ALLOW_CONSOLE_MAIL=1` (never in real production).
 Production itself uses `MAIL_TRANSPORT=smtp`, or `MAIL_TRANSPORT=disabled` until email is set up
-(register and password reset then show "email service is not available"; nothing is sent).
+(a new account then works at once without a verification email, and password reset says that
+email is not available; nothing is sent).
 
 ## 3. Run
 

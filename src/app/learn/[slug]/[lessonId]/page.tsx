@@ -1,218 +1,228 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionButton } from "@/components/admin/ActionButton";
-import { AdminField } from "@/components/admin/AdminField";
-import { AdminForm } from "@/components/admin/AdminForm";
-import { Icon } from "@/components/ui/Icon";
+import { Fragment, type ReactNode } from "react";
 import { LearnActionButton } from "@/components/learn/CompleteButton";
+import { LessonFiles, LessonLive, LessonNotes, LessonQuestions, ReportMistake, type Speak } from "@/components/learn/LessonParts";
 import { LessonPlayer } from "@/components/learn/LessonPlayer";
-import { StudyTimer } from "@/components/learn/StudyTimer";
+import { LessonSteps, type NextStep, type Step } from "@/components/learn/LessonSteps";
+import { LessonTabs, type LessonTab } from "@/components/learn/LessonTabs";
+import { LessonText } from "@/components/learn/LessonText";
+import { PracticePanel } from "@/components/learn/practice/PracticePanel";
+import { NextLink } from "@/components/learn/practice/shared";
+import { practiceWords } from "@/components/learn/practice/words";
+import { ProtectedText } from "@/components/learn/ProtectedText";
+import { playerLabels } from "@/components/learn/player/labels";
 import { QuizRunner } from "@/components/learn/QuizRunner";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { StudyTimer } from "@/components/learn/StudyTimer";
+import { Icon } from "@/components/ui/Icon";
+import { formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
-import { safeDecodeSlug } from "@/lib/slug";
-import { requireUser } from "@/server/auth/guards";
-import { completeLessonAction, savePositionAction, startQuizAction, submitQuizAction } from "@/server/learning/actions";
+import { completeLessonAction, savePositionAction, startQuizAction, submitPracticeAction, submitQuizAction } from "@/server/learning/actions";
 import { learnErrors } from "@/server/learning/error-key";
-import { getLearnCourse, getLessonView } from "@/server/learning/queries";
-import { addNoteAction, deleteNoteAction, reportLessonAction } from "@/server/study/actions";
-import { listLessonNotes, NOTE_LIMITS } from "@/server/study/notes";
-import { REPORT_LIMITS } from "@/server/study/reports";
+import { hasStarted } from "@/server/learning/progress";
+import { getLessonView, type LessonView } from "@/server/learning/queries";
+import type { StudentQuiz } from "@/server/learning/quiz";
+import { listLessonNotes } from "@/server/study/notes";
+import { listLessonQuestions } from "@/server/study/questions";
+import { loadClassroom } from "../load";
 
 export const dynamic = "force-dynamic";
 
-export default async function LessonPage({ params }: { params: Promise<{ slug: string; lessonId: string }> }) {
-  const user = await requireUser();
-  const { slug: rawSlug, lessonId } = await params;
-  const slug = safeDecodeSlug(rawSlug);
-  if (slug === null) notFound();
-  const course = await getLearnCourse(user, slug);
-  if (!course) notFound();
+const STEP_LABEL = { VIDEO: "classroom.need.video", QUIZ: "classroom.need.quiz", PRACTICE: "classroom.need.practice" } as const;
+const FIRST_MESSAGE = { VIDEO: "classroom.first.video", QUIZ: "classroom.first.quiz", PRACTICE: "classroom.first.practice", FINISH: "classroom.first.finish" } as const;
 
-  // The lesson must belong to this course (the layout only proved access to the course).
+export default async function LessonPage({ params }: { params: Promise<{ slug: string; lessonId: string }> }) {
+  const { slug, lessonId } = await params;
+  const { user, course, base } = await loadClassroom(slug);
+  // The lesson must belong to this course, and be open for this student.
   const flat = course.modules.flatMap((m) => m.lessons);
   const index = flat.findIndex((l) => l.id === lessonId);
-  if (index === -1) notFound();
-  const [lesson, notes] = await Promise.all([getLessonView(user.id, lessonId), listLessonNotes(user.id, lessonId)]);
-  if (!lesson) notFound();
+  const here = flat[index];
+  if (!here) notFound();
 
   const lang = await getLang();
   const t = getT(lang);
-  const errors = learnErrors(t);
-  const base = `/learn/${encodeURIComponent(course.slug)}`;
-  const prev = flat[index - 1];
+  const to = (id: string) => `${base}/${encodeURIComponent(id)}`;
+  const current = flat.find((l) => l.id === course.currentId);
+
+  if (here.state === "locked") {
+    return (
+      <main className="bg-[#0a1832] p-6 tb:p-12">
+        <p className="flex items-center gap-2 text-[16px] text-sky">
+          <Icon name="lock" className="h-4 w-4" />
+          {t("classroom.locked.label")}
+        </p>
+        <h1 className="jost mt-4 break-words text-[34px] font-medium! normal-case! leading-[1.2]! tb:text-[44px]">{here.title}</h1>
+        <p className="mt-4 max-w-[36rem] text-[17px] text-white/80">{t("classroom.locked.why")}</p>
+        {current ? (
+          <div className="mt-8 border-t border-white/15 pt-6">
+            <p className="text-[16px] text-white/70">{t("classroom.locked.first")}</p>
+            <p className="mt-1 break-words text-[22px] font-medium leading-snug">{current.title}</p>
+            <Link href={to(current.id)} className="btn-gloss mt-5 h-[52px]">
+              {t("classroom.locked.go")}
+              <Icon name="arrowRight" className="h-4 w-4" />
+            </Link>
+          </div>
+        ) : null}
+        {(await hasStarted(user.id, lessonId)) ? <p className="mt-8 text-[16px] text-white/70">{t("classroom.locked.kept")}</p> : null}
+      </main>
+    );
+  }
+
+  const [lesson, notes, questions] = await Promise.all([getLessonView(user.id, lessonId), listLessonNotes(user.id, lessonId), listLessonQuestions(user.id, lessonId)]);
+  if (!lesson) notFound();
+  const speak: Speak = { t, lang, errors: learnErrors(t) };
   const next = flat[index + 1];
-  const canComplete = !lesson.completed && lesson.quiz === null;
+  const prev = flat[index - 1];
+  const open = lesson.needs.find((n) => !n.done);
+
+  let step: NextStep | null = null;
+  if (next && next.state !== "locked") step = { href: to(next.id), label: t("learn.next") };
+  else if (next && course.currentId === lessonId) step = { locked: true, label: t("learn.next"), first: open?.kind ?? "FINISH", message: t(FIRST_MESSAGE[open?.kind ?? "FINISH"]) };
+  // Something before this lesson is still open (added later, or left out): that comes first.
+  else if (current && current.id !== lessonId) step = { href: to(current.id), label: t("classroom.toOpen") };
+  else if (!current) step = { href: base, label: t("classroom.toEnd") };
+
+  const after = {
+    message: t(lesson.completed ? "classroom.afterPass" : "classroom.afterPart"),
+    next: lesson.completed && step && "href" in step ? step : null,
+  };
+  const guard = { mark: `${user.name}, ${user.email}`, printNote: t("classroom.noPrint"), className: "p-5 tb:p-8" };
+
+  const parts: Partial<Record<LessonView["blocks"][number], ReactNode>> = {
+    TEXT: (
+      <ProtectedText {...guard} className="bg-white p-5 text-slate-950 tb:p-10">
+        {lesson.body.trim() && lesson.description?.trim() ? <p className="mb-6 max-w-[44rem] whitespace-pre-line break-words text-[20px] font-medium leading-[1.55] text-slate-950">{lesson.description}</p> : null}
+        <LessonText source={lesson.body.trim() ? lesson.body : (lesson.description ?? "")} promptLabel={t("classroom.prompt")} />
+      </ProtectedText>
+    ),
+    FILE: <LessonFiles files={lesson.files} {...speak} />,
+    LIVE: <LessonLive sessions={lesson.live} {...speak} />,
+  };
+
+  const tasks: LessonTab[] = lesson.blocks.flatMap((kind): LessonTab[] => {
+    if (kind === "PRACTICE" && lesson.practice) {
+      const panel = <PracticePanel key={lessonId} practice={lesson.practice} submit={submitPracticeAction.bind(null, lessonId)} words={practiceWords(t)} after={after} errors={speak.errors} lang={lang} />;
+      return [{ id: "practice", label: t("classroom.tab.practice"), panel: <ProtectedText {...guard}>{panel}</ProtectedText> }];
+    }
+    if (kind === "QUIZ" && lesson.quiz) return [{ id: "quiz", label: t("classroom.tab.quiz"), panel: <ProtectedText {...guard}><Quiz key={lessonId} lessonId={lessonId} quiz={lesson.quiz} after={after} {...speak} /></ProtectedText> }];
+    return [];
+  });
+  const tabs = (
+    <LessonTabs
+      key={lessonId}
+      label={t("classroom.tabs")}
+      start={(open?.kind === "QUIZ" || open?.kind === "PRACTICE" ? open.kind.toLowerCase() : tasks[0]?.id) ?? "notes"}
+      tabs={[
+        ...tasks,
+        { id: "notes", label: t("classroom.tab.notes"), panel: <div className="p-5 tb:p-8"><LessonNotes lessonId={lessonId} notes={notes} {...speak} /></div> },
+        { id: "ask", label: t("classroom.tab.ask"), panel: <div className="p-5 tb:p-8"><LessonQuestions lessonId={lessonId} questions={questions} {...speak} /></div> },
+      ]}
+    />
+  );
+  const isTask = (kind: string) => kind === "QUIZ" || kind === "PRACTICE";
+  const tabsAt = lesson.blocks.findIndex(isTask);
+  const pending = lesson.video?.status === "UPLOADING" || lesson.video?.status === "PROCESSING";
 
   return (
-    <main className="space-y-6">
+    <main>
       <StudyTimer lessonId={lessonId} />
-      <header className="space-y-2">
-        <p className="flex items-center gap-1.5 text-sm text-slate-600">
-          <Link href={`/courses/${encodeURIComponent(course.slug)}`} className="hover:text-brand-700 hover:underline">
-            {course.title}
-          </Link>
-          <Icon name="chevronRight" className="h-3.5 w-3.5" />
-          <span>
-            {t("learn.lessonOf")} {formatNumber(index + 1, lang)} / {formatNumber(flat.length, lang)}
-          </span>
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{lesson.title}</h1>
-          {lesson.completed ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-              <Icon name="check" className="h-3.5 w-3.5" />
-              {t("learn.completed")}
-            </span>
-          ) : null}
-        </div>
-      </header>
-
       {lesson.video?.status === "READY" ? (
         <LessonPlayer
-          src={`/api/stream/${encodeURIComponent(lesson.video.id)}/index.m3u8`}
+          videoId={lesson.video.id}
+          lessonId={lessonId}
+          title={lesson.title}
+          lang={lang}
+          durationSec={flat[index]!.durationSec}
           startAt={lesson.completed ? 0 : lesson.positionSec}
-          watermark={user.email}
+          watermark={`${user.name}, ${user.email}`}
           savePosition={savePositionAction.bind(null, lessonId)}
-          onEnded={lesson.quiz === null ? completeLessonAction.bind(null, lessonId) : savePositionAction.bind(null, lessonId, 0)}
-          labels={{ fullscreen: t("learn.fullscreen"), error: t("learn.videoError") }}
+          labels={playerLabels(t)}
         />
-      ) : (
-        lesson.video || !lesson.description ? (
-          <div className="flex aspect-video items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-slate-600">
-            {lesson.video?.status === "PROCESSING" || lesson.video?.status === "UPLOADING" ? t("learn.videoPreparing") : t("learn.noVideo")}
-          </div>
-        ) : null
-      )}
-
-      {lesson.description ? (
-        <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-          <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">{lesson.description}</p>
-        </article>
+      ) : pending ? (
+        <p className="grid aspect-video place-items-center border border-dashed border-white/25 p-6 text-center text-[17px] text-white/75">{t("learn.videoPreparing")}</p>
       ) : null}
 
-      {lesson.quiz ? (
-        <QuizRunner
-          questions={lesson.quiz.questions}
-          passed={lesson.quiz.passed}
-          action={submitQuizAction.bind(null, lessonId)}
-          timed={lesson.quiz.timeLimitMin !== null ? { start: startQuizAction.bind(null, lessonId) } : undefined}
-          errors={errors}
-          labels={{
-            timedIntro: t("learn.quiz.timedIntro")
-              .replace("{min}", formatNumber(lesson.quiz.timeLimitMin ?? 0, lang))
-              .replace("{neg}", lesson.quiz.negativePercent > 0 ? t("learn.quiz.negative").replace("{pct}", formatNumber(lesson.quiz.negativePercent, lang)) : t("learn.quiz.noNegative")),
-            start: t("learn.quiz.start"),
-            timeLeft: t("learn.quiz.timeLeft"),
-            timeUp: t("learn.quiz.timeUp"),
-            submitAnyway: t("learn.quiz.submitAnyway"),
-            tally: t("learn.quiz.tally"),
-            title: t("learn.quiz.title"),
-            passMark: `${t("learn.quiz.passMark")}: ${formatNumber(lesson.quiz.passPercent, lang)}%`,
-            submit: t("learn.quiz.submit"),
-            pending: t("learn.working"),
-            retry: t("learn.quiz.retry"),
-            scoreLabel: t("learn.quiz.score"),
-            passed: t("learn.quiz.passed"),
-            notPassed: t("learn.quiz.notPassed"),
-            right: t("learn.quiz.right"),
-            wrong: t("learn.quiz.wrong"),
-            unanswered: t("learn.quiz.unanswered"),
-            alreadyPassed: t("learn.quiz.alreadyPassed"),
-          }}
+      <div className={lesson.video?.status === "READY" || pending ? "mt-7" : "mt-3"}>
+        <LessonSteps
+          key={lessonId}
+          title={lesson.title}
+          completed={lesson.completed}
+          steps={lesson.needs.map((n): Step => ({ kind: n.kind, done: n.done, label: t(STEP_LABEL[n.kind]), ...(n.kind === "VIDEO" ? { leftSec: n.leftSec } : {}) }))}
+          next={step}
+          lang={lang}
+          labels={{ needs: t("classroom.needs"), done: t("classroom.lessonDone"), stepDone: t("classroom.state.done"), minutes: t("classroom.need.minutes"), seconds: t("classroom.need.seconds") }}
         />
-      ) : null}
+      </div>
 
-      {canComplete ? (
-        <LearnActionButton
-          action={completeLessonAction.bind(null, lessonId)}
-          label={t("learn.markComplete")}
-          pendingLabel={t("learn.working")}
-          errors={errors}
-        />
-      ) : null}
-
-      <section aria-labelledby="notes-title" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-        <h2 id="notes-title" className="text-lg font-bold">
-          {t("notes.title")}
-        </h2>
-        <AdminForm
-          action={addNoteAction.bind(null, lessonId)}
-          submitLabel={t("notes.add")}
-          pendingLabel={t("learn.working")}
-          errors={errors}
-          resetOnSuccess
-        >
-          <AdminField id="note-body" name="body" label={t("notes.label")} kind="textarea" rows={3} required maxLength={NOTE_LIMITS.maxLength} />
-        </AdminForm>
-        {notes.length === 0 ? (
-          <p className="text-sm text-slate-600">{t("notes.empty")}</p>
-        ) : (
-          <ul className="space-y-3">
-            {notes.map((n) => (
-              <li key={n.id} className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 p-3">
-                <div className="min-w-0">
-                  <p className="whitespace-pre-wrap break-words">{n.body}</p>
-                  <p className="mt-1 text-xs text-slate-500">{formatDateTime(n.createdAt, lang)}</p>
-                </div>
-                <ActionButton action={deleteNoteAction.bind(null, n.id)} label={t("notes.delete")} pendingLabel={t("learn.working")} errors={errors} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <details className="rounded-2xl border border-slate-200 bg-white shadow-card">
-        <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-6 py-3 text-sm font-semibold text-slate-700 hover:text-brand-700">
-          <Icon name="help" className="h-4 w-4" />
-          {t("report.summary")}
-        </summary>
-        <div className="space-y-3 border-t border-slate-100 p-6">
-          <p className="text-sm text-slate-700">{t("report.intro")}</p>
-          <AdminForm
-            action={reportLessonAction.bind(null, lessonId)}
-            submitLabel={t("report.submit")}
-            pendingLabel={t("learn.working")}
-            successMessage={t("report.sent")}
-            errors={errors}
-            resetOnSuccess
-          >
-            <AdminField id="report-message" name="message" label={t("report.label")} kind="textarea" rows={4} required maxLength={REPORT_LIMITS.maxLength} />
-          </AdminForm>
-        </div>
-      </details>
-
-      {course.progress.total > 0 && course.progress.percent === 100 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-          <p className="flex items-center gap-2 font-semibold text-emerald-900">
-            <Icon name="award" className="h-5 w-5" />
-            {t("learn.courseDone")}
-          </p>
-          <Link
-            href={`/certificate/${encodeURIComponent(course.slug)}`}
-            className="inline-flex min-h-11 items-center rounded-xl bg-emerald-600 px-5 font-semibold text-white hover:bg-emerald-700"
-          >
-            {t("learn.certificate")}
-          </Link>
-        </div>
-      ) : null}
-
-      <nav aria-label={t("learn.lessonNav")} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
-        {prev ? (
-          <Link href={`${base}/${encodeURIComponent(prev.id)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold hover:bg-slate-50">
-            <Icon name="arrowLeft" className="h-4 w-4" />
-            {t("learn.prev")}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {next ? (
-          <Link href={`${base}/${encodeURIComponent(next.id)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white shadow-md shadow-brand-600/25 hover:bg-brand-700">
-            {t("learn.next")}
-            <Icon name="arrowRight" className="h-4 w-4" />
-          </Link>
+      <div className="mt-7 space-y-6">
+        {lesson.blocks.length === 0 && !pending ? <p className="bg-[#0a1832] p-6 text-[17px] text-white/80">{t("classroom.empty")}</p> : null}
+        {lesson.blocks.map((kind, i) => (i === tabsAt ? <Fragment key="tabs">{tabs}</Fragment> : isTask(kind) ? null : <Fragment key={kind}>{parts[kind]}</Fragment>))}
+        {lesson.needs.length === 0 || (!lesson.completed && !open) ? (
+          <section id="finish" aria-live="polite" className="flex flex-col gap-4 bg-[#0a1832] p-5 tb:flex-row tb:items-center tb:justify-between tb:p-6">
+            {lesson.completed ? (
+              <>
+                <p className="flex items-center gap-3 text-[17px]">
+                  <Icon name="check" className="h-5 w-5 text-sky" />
+                  {after.next ? after.message : t("classroom.lessonDone")}
+                </p>
+                {after.next ? <NextLink next={after.next} /> : null}
+              </>
+            ) : (
+              <>
+                <p className="text-[17px]">{t("classroom.finishAsk")}</p>
+                <LearnActionButton action={completeLessonAction.bind(null, lessonId)} label={t("classroom.finish")} pendingLabel={t("learn.working")} errors={speak.errors} />
+              </>
+            )}
+          </section>
         ) : null}
-      </nav>
+        {tabsAt === -1 ? tabs : null}
+        <div className="flex flex-col gap-2 border-t border-white/10 pt-4">
+          {prev ? (
+            <Link href={to(prev.id)} prefetch={false} className="flex min-h-11 w-fit items-center gap-2 text-[15px] text-white/70 hover:text-white">
+              <Icon name="arrowLeft" className="h-4 w-4" />
+              {t("learn.prev")}
+            </Link>
+          ) : null}
+          <ReportMistake lessonId={lessonId} {...speak} />
+        </div>
+      </div>
     </main>
+  );
+}
+
+function Quiz({ lessonId, quiz, after, t, lang, errors }: { lessonId: string; quiz: StudentQuiz; after: { message: string; next: { href: string; label: string } | null } } & Speak) {
+  const n = (v: number) => formatNumber(v, lang);
+  return (
+    <QuizRunner
+      questions={quiz.questions}
+      passed={quiz.passed}
+      action={submitQuizAction.bind(null, lessonId)}
+      timed={quiz.timeLimitMin !== null ? { start: startQuizAction.bind(null, lessonId) } : undefined}
+      after={after}
+      errors={errors}
+      lang={lang}
+      labels={{
+        timedIntro: t("learn.quiz.timedIntro")
+          .replace("{min}", n(quiz.timeLimitMin ?? 0))
+          .replace("{neg}", quiz.negativePercent > 0 ? t("learn.quiz.negative").replace("{pct}", n(quiz.negativePercent)) : t("learn.quiz.noNegative")),
+        start: t("learn.quiz.start"),
+        timeLeft: t("learn.quiz.timeLeft"),
+        submitAnyway: t("learn.quiz.submitAnyway"),
+        tally: t("learn.quiz.tally"),
+        title: t("learn.quiz.title"),
+        passMark: `${t("learn.quiz.passMark")}: ${n(quiz.passPercent)}%`,
+        submit: t("learn.quiz.submit"),
+        pending: t("learn.working"),
+        retry: t("learn.quiz.retry"),
+        scoreLabel: t("learn.quiz.score"),
+        passed: t("learn.quiz.passed"),
+        notPassed: t("learn.quiz.notPassed"),
+        right: t("learn.quiz.right"),
+        wrong: t("learn.quiz.wrong"),
+        unanswered: t("learn.quiz.unanswered"),
+        alreadyPassed: t("learn.quiz.alreadyPassed"),
+      }}
+    />
   );
 }

@@ -1,34 +1,53 @@
 import type { ReactNode } from "react";
+import { getLang } from "@/lib/i18n";
+import { Announcer } from "./Act";
 import { SideNav, type SideNavItem } from "./SideNav";
 
 /**
  * Two-pane workspace used by the student portal and the admin panel: a night-navy sidebar that
- * stays put on wide screens (a scrolling tab strip on phones) and a light working area.
+ * stays put on wide screens (one folding button on phones) and a light working area.
  */
-export function PortalShell({ head, items, navLabel, foot, children }: { head: ReactNode; items: SideNavItem[]; navLabel: string; foot?: ReactNode; children: ReactNode }) {
+export async function PortalShell({ head, items, navLabel, foot, children }: { head: ReactNode; items: SideNavItem[]; navLabel: string; foot?: ReactNode; children: ReactNode }) {
+  const lang = await getLang();
   return (
     // A page that needs room (the course builder) puts data-wide on its own root element.
     <div className="mx-auto grid max-w-[76rem] grid-cols-1 gap-5 px-3.5 py-4 has-[[data-wide]]:max-w-[92rem] sm:px-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-6 lg:py-6 lg:has-[[data-wide]]:grid-cols-[14.5rem_minmax(0,1fr)]">
-      {/* min-w-0: on phones the nav is a scrolling strip, so it must not widen the column. */}
-      <aside className="no-print min-w-0 self-start rounded-md bg-ink p-3 text-white lg:sticky lg:top-[4.5rem] lg:p-4">
+      {/* min-w-0: a long name must not widen the column. */}
+      <aside className="no-print min-w-0 self-start bg-ink p-3 text-white lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:p-4">
         <div className="border-b border-white/10 px-1 pb-4">{head}</div>
         <div className="pt-3">
-          <SideNav items={items} label={navLabel} />
+          <SideNav items={items} label={navLabel} lang={lang} />
         </div>
-        {foot ? <div className="mt-4 hidden lg:block">{foot}</div> : null}
+        {/* A long menu needs the height for itself, so its note only shows on tall screens. */}
+        {foot ? <div className={`mt-4 hidden ${items.length > 10 ? "lg:[@media(min-height:62rem)]:block" : "lg:block"}`}>{foot}</div> : null}
       </aside>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0">
+        <Announcer>{children}</Announcer>
+      </div>
     </div>
   );
 }
 
-/** A white work panel with an optional title row. */
-export function Panel({ title, aside, className = "", children }: { title?: ReactNode; aside?: ReactNode; className?: string; children: ReactNode }) {
+/** The title row of a portal page: name, one line of help, and room for a link or a button. */
+export function PageHead({ title, intro, children }: { title: string; intro?: string; children?: ReactNode }) {
   return (
-    <section className={`rounded-md border border-slate-200 bg-white p-5 ${className}`}>
+    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="min-w-0">
+        <h1 className="jost text-[32px] leading-[1.2]! tb:text-[40px]">{title}</h1>
+        {intro ? <p className="mt-2 max-w-2xl text-[16px] leading-relaxed text-slate-700">{intro}</p> : null}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+/** A white work panel with an optional title row. */
+export function Panel({ title, aside, className = "", id, children }: { title?: ReactNode; aside?: ReactNode; className?: string; id?: string; children: ReactNode }) {
+  return (
+    <section id={id} className={`min-w-0 scroll-mt-24 bg-white p-5 tb:p-6 ${className}`}>
       {title ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg">{title}</h2>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-[20px] font-medium leading-snug">{title}</h2>
           {aside}
         </div>
       ) : null}
@@ -37,13 +56,17 @@ export function Panel({ title, aside, className = "", children }: { title?: Reac
   );
 }
 
-/** Figure tile for the top of an overview page. */
-export function StatTile({ label, value, tone = "ink" }: { label: string; value: string; tone?: "ink" | "blue" | "green" | "amber" | "rose" }) {
-  const color = { ink: "text-slate-950", blue: "text-brand-600", green: "text-emerald-600", amber: "text-amber-600", rose: "text-rose-600" }[tone];
+/** What a list says when there is nothing in it. */
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="space-y-4 bg-white px-5 py-10 text-center text-[17px] leading-relaxed text-slate-700 tb:px-8">{children}</div>;
+}
+
+/** Share done, as a square bar. `label` names it for screen readers; the figures stand beside it in the page. */
+export function Bar({ percent, label, className = "" }: { percent: number; label: string; className?: string }) {
+  const value = Math.max(0, Math.min(100, Math.round(percent)));
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-4 sm:p-5">
-      <p className="text-sm text-slate-600">{label}</p>
-      <p className={`mt-2 font-[family-name:var(--font-display)] text-3xl leading-none sm:text-4xl ${color}`}>{value}</p>
+    <div role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label} className={`h-2 bg-slate-200 ${className}`}>
+      <div className="h-full bg-brand-600" style={{ width: `${value}%` }} />
     </div>
   );
 }

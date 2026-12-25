@@ -11,6 +11,7 @@ import { requireAdmin } from "@/server/auth/guards";
 import { createCourse, deleteCourse } from "@/server/courses/service";
 import { enrollManually } from "@/server/enrollment/service";
 import { cancelLiveSession, createLiveSession } from "@/server/learning/live";
+import { saveContact } from "@/server/settings/contact";
 import { setSetting } from "@/server/settings/service";
 import { deleteMedia, updateMedia } from "@/server/media/service";
 import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
@@ -375,6 +376,24 @@ export async function saveHomeSettingsAction(form: FormData): Promise<AdminResul
   if (!featured.success) return INVALID;
   return runAdminAction("saveHomeSettingsAction", async () => {
     await setSetting("home.featuredCourse", featured.data);
+    revalidatePath("/", "layout");
+    return { ok: true as const };
+  });
+}
+
+const contactForm = z.object({
+  phone: z.string().max(40).transform(toAsciiDigits).pipe(z.union([z.literal(""), z.string().regex(/^\+?[\d\s-]{6,24}$/)])),
+  email: z.string().max(254).transform((v) => v.trim()).pipe(z.union([z.literal(""), z.email()])),
+  payment: z.string().max(1000),
+});
+
+/** How students reach the academy, and where they send the money. */
+export async function saveContactAction(form: FormData): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  const parsed = contactForm.safeParse({ phone: form.get("phone") ?? "", email: form.get("email") ?? "", payment: form.get("payment") ?? "" });
+  if (!parsed.success) return INVALID;
+  return runAdminAction("saveContactAction", async () => {
+    await saveContact(parsed.data, admin.id);
     revalidatePath("/", "layout");
     return { ok: true as const };
   });

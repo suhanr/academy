@@ -1,4 +1,11 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { countPendingSubmissions } from "@/server/portal/assignments";
+import { dhakaDay } from "@/server/portal/time";
+import { countUnseenEvents } from "@/server/security/events";
+import { countOpenQuestions } from "@/server/study/questions";
+import { countOpenReports } from "@/server/study/reports";
+import { countOpenRequests } from "@/server/study/requests";
 
 // Read-only queries for the admin pages. They take no actor and do NOT check
 // roles: call them only after `requireAdmin()` (the admin layout does, and so
@@ -9,19 +16,30 @@ export type CourseStatusValue = "DRAFT" | "PUBLISHED";
 export type OrderStatusValue = "PENDING" | "PAID" | "CANCELLED";
 export const ORDER_STATUSES: readonly OrderStatusValue[] = ["PENDING", "PAID", "CANCELLED"];
 
-const MAX_ORDERS = 200;
-const MAX_STUDENTS = 500;
+const DAY_MS = 86_400_000;
 
-export type AdminStats = { courses: number; publishedCourses: number; students: number; pendingOrders: number };
+/** Rows on one page of the orders and students lists. */
+export const PAGE_SIZE = 50;
 
-export async function getAdminStats(): Promise<AdminStats> {
-  const [courses, publishedCourses, students, pendingOrders] = await Promise.all([
-    db.course.count(),
-    db.course.count({ where: { status: "PUBLISHED" } }),
-    db.user.count({ where: { role: "STUDENT" } }),
+/** "contains" search text; the LIKE wildcards are escaped so "%" and "_" search for themselves. */
+function contains(q: string | undefined) {
+  const text = (q ?? "").trim().slice(0, 100).replace(/[\\%_]/g, "\\$&");
+  return text === "" ? null : { contains: text, mode: "insensitive" as const };
+}
+
+export type AdminTodo = { orders: number; grading: number; questions: number; reports: number; requests: number; alerts: number };
+
+/** What is waiting for the trainer right now. */
+export async function getAdminTodo(): Promise<AdminTodo> {
+  const [orders, grading, questions, reports, requests, alerts] = await Promise.all([
     db.order.count({ where: { status: "PENDING" } }),
+    countPendingSubmissions(),
+    countOpenQuestions(),
+    countOpenReports(),
+    countOpenRequests(),
+    countUnseenEvents(),
   ]);
-  return { courses, publishedCourses, students, pendingOrders };
+  return { orders, grading, questions, reports, requests, alerts };
 }
 
 export type AdminCourseRow = {
@@ -63,111 +81,185 @@ export async function listAdminCourses(): Promise<AdminCourseRow[]> {
 export type AdminOrderRow = {
   id: string;
   createdAt: Date;
+  paidAt: Date | null;
   amountBdt: number;
+  discountBdt: number;
+  couponCode: string | null;
   status: OrderStatusValue;
   gateway: string;
+  userId: string;
   userEmail: string;
   userName: string;
   courseTitle: string;
 };
 
-/** Newest first, at most 200 rows. */
-export async function listOrders(status?: OrderStatusValue): Promise<AdminOrderRow[]> {
-  const rows = await db.order.findMany({
-    where: status ? { status } : undefined,
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    take: MAX_ORDERS,
-    select: {
-      id: true,
-      createdAt: true,
-      amountBdt: true,
-      status: true,
-      gateway: true,
-      user: { select: { email: true, name: true } },
-      course: { select: { title: true } },
-    },
-  });
-  return rows.map(({ user, course, ...order }) => ({
-    ...order,
-    userEmail: user.email,
-    userName: user.name,
-    courseTitle: course.title,
-  }));
+const orderSelect = {
+  id: true,
+  createdAt: true,
+  paidAt: true,
+  amountBdt: true,
+  discountBdt: true,
+  status: true,
+  gateway: true,
+  userId: true,
+  user: { select: { email: true, name: true } },
+  course: { select: { title: true } },
+  coupon: { select: { code: true } },
+} as const;
+
+function toOrder({ user, course, coupon, ...order }: Prisma.OrderGetPayload<{ select: typeof orderSelect }>): AdminOrderRow {
+  return { ...order, couponCode: coupon?.code ?? null, userEmail: user.email, userName: user.name, courseTitle: course.title };
 }
 
+/** Newest first. `q` looks in the student's name and email, the course title and the coupon code. */
+export async function listOrders({ status, q, page = 1 }: { status?: OrderStatusValue; q?: string; page?: number } = {}): Promise<{ rows: AdminOrderRow[]; total: number }> {
+  const text = contains(q);
+  const where: Prisma.OrderWhereInput = {
+    ...(status ? { status } : {}),
+    ...(text ? { OR: [{ user: { name: text } }, { user: { email: text } }, { course: { title: text } }, { coupon: { code: text } }] } : {}),
+  };
+  const [rows, total] = await Promise.all([
+    db.order.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, select: orderSelect }),
+    db.order.count({ where }),
+  ]);
+  return { rows: rows.map(toOrder), total };
+}
+
+export type StudentCourse = { id: string; title: string; completed: number; total: number };
 export type AdminStudentRow = {
   id: string;
   name: string;
   email: string;
   verified: boolean;
   createdAt: Date;
-  enrollmentCount: number;
+  /** The last sign-in or lesson; null when the student never came. */
+  lastSeenAt: Date | null;
+  courses: StudentCourse[];
 };
 
-/** Role STUDENT only, newest first, at most 500 rows. */
-export async function listStudents(): Promise<AdminStudentRow[]> {
-  const rows = await db.user.findMany({
-    where: { role: "STUDENT" },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    take: MAX_STUDENTS,
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      emailVerifiedAt: true,
-      createdAt: true,
-      _count: { select: { enrollments: true } },
-    },
-  });
-  return rows.map(({ emailVerifiedAt, _count, ...student }) => ({
-    ...student,
+const studentSelect = {
+  id: true,
+  name: true,
+  email: true,
+  emailVerifiedAt: true,
+  createdAt: true,
+  enrollments: {
+    orderBy: { createdAt: "asc" },
+    select: { course: { select: { id: true, title: true, modules: { select: { _count: { select: { lessons: true } } } } } } },
+  },
+} as const;
+
+async function toStudents(users: Prisma.UserGetPayload<{ select: typeof studentSelect }>[]): Promise<AdminStudentRow[]> {
+  const ids = users.map((u) => u.id);
+  const where = { userId: { in: ids } };
+  const [done, sessions, devices, progress] = await Promise.all([
+    db.lessonProgress.findMany({ where: { ...where, completedAt: { not: null } }, select: { userId: true, lesson: { select: { module: { select: { courseId: true } } } } } }),
+    db.session.groupBy({ by: ["userId"], where, _max: { createdAt: true } }),
+    db.knownDevice.groupBy({ by: ["userId"], where, _max: { lastSeenAt: true } }),
+    db.lessonProgress.groupBy({ by: ["userId"], where, _max: { updatedAt: true } }),
+  ]);
+  const completed = new Map<string, number>();
+  for (const d of done) {
+    const key = `${d.userId}/${d.lesson.module.courseId}`;
+    completed.set(key, (completed.get(key) ?? 0) + 1);
+  }
+  const seen = new Map<string, Date>();
+  const visits = [...sessions.map((s) => [s.userId, s._max.createdAt] as const), ...devices.map((d) => [d.userId, d._max.lastSeenAt] as const), ...progress.map((p) => [p.userId, p._max.updatedAt] as const)];
+  for (const [id, at] of visits) if (at && at > (seen.get(id) ?? new Date(0))) seen.set(id, at);
+  return users.map(({ emailVerifiedAt, enrollments, ...u }) => ({
+    ...u,
     verified: emailVerifiedAt !== null,
-    enrollmentCount: _count.enrollments,
+    lastSeenAt: seen.get(u.id) ?? null,
+    courses: enrollments.map(({ course }) => ({
+      id: course.id,
+      title: course.title,
+      completed: completed.get(`${u.id}/${course.id}`) ?? 0,
+      total: course.modules.reduce((sum, m) => sum + m._count.lessons, 0),
+    })),
   }));
 }
 
-export type MonthPoint = { month: Date; revenueBdt: number; enrollments: number };
-export type AdminOverview = {
-  revenueBdt: number;
-  students: number;
-  courses: number;
-  lessons: number;
-  pendingOrders: number;
-  pendingGrading: number;
-  months: MonthPoint[];
-};
+/** Role STUDENT only, newest first. `q` looks in the name and the email. */
+export async function listStudents({ q, page = 1 }: { q?: string; page?: number } = {}): Promise<{ rows: AdminStudentRow[]; total: number }> {
+  const text = contains(q);
+  const where: Prisma.UserWhereInput = { role: "STUDENT", ...(text ? { OR: [{ name: text }, { email: text }] } : {}) };
+  const [users, total] = await Promise.all([
+    db.user.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, select: studentSelect }),
+    db.user.count({ where }),
+  ]);
+  return { rows: await toStudents(users), total };
+}
 
-/**
- * Figures for the admin overview. Months are calendar months in Bangladesh time, oldest first,
- * ending with the current month; revenue counts PAID orders by the day they were paid.
- */
-export async function getAdminOverview(monthCount = 6, now: Date = new Date()): Promise<AdminOverview> {
-  const dhaka = new Date(now.getTime() + 6 * 60 * 60 * 1000);
-  const firstMonth = new Date(Date.UTC(dhaka.getUTCFullYear(), dhaka.getUTCMonth() - (monthCount - 1), 1));
-  // Start of that month in Dhaka, as an instant.
-  const since = new Date(firstMonth.getTime() - 6 * 60 * 60 * 1000);
-  const [revenue, students, courses, lessons, pendingOrders, pendingGrading, revRows, enrolRows] = await Promise.all([
+export type AdminStudentDetail = AdminStudentRow & { orders: AdminOrderRow[] };
+
+/** Any account may be opened: the trainer's own test orders link here too. */
+export async function getStudentForAdmin(id: string): Promise<AdminStudentDetail | null> {
+  const user = await db.user.findUnique({ where: { id }, select: studentSelect });
+  if (!user) return null;
+  const [[student], orders] = await Promise.all([toStudents([user]), db.order.findMany({ where: { userId: id }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: orderSelect })]);
+  return { ...student, orders: orders.map(toOrder) };
+}
+
+export type AdminTotals = { revenueBdt: number; students: number; courses: number; lessons: number };
+
+export async function getAdminTotals(): Promise<AdminTotals> {
+  const [revenue, students, courses, lessons] = await Promise.all([
     db.order.aggregate({ where: { status: "PAID" }, _sum: { amountBdt: true } }),
     db.user.count({ where: { role: "STUDENT" } }),
     db.course.count(),
     db.lesson.count(),
-    db.order.count({ where: { status: "PENDING" } }),
-    db.assignmentSubmission.count({ where: { status: "SUBMITTED" } }),
-    db.$queryRaw<{ m: Date; total: bigint }[]>`
-      SELECT date_trunc('month', ("paidAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Dhaka') AS m, COALESCE(SUM("amountBdt"), 0)::bigint AS total
-      FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${since} GROUP BY 1`,
-    db.$queryRaw<{ m: Date; total: bigint }[]>`
-      SELECT date_trunc('month', ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Dhaka') AS m, COUNT(*)::bigint AS total
-      FROM "Enrollment" WHERE "createdAt" >= ${since} GROUP BY 1`,
   ]);
-  const key = (d: Date) => `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
-  const rev = new Map(revRows.map((r) => [key(new Date(r.m)), Number(r.total)]));
-  const enr = new Map(enrolRows.map((r) => [key(new Date(r.m)), Number(r.total)]));
-  const months = Array.from({ length: monthCount }, (_, i) => {
-    const month = new Date(Date.UTC(firstMonth.getUTCFullYear(), firstMonth.getUTCMonth() + i, 1));
-    return { month, revenueBdt: rev.get(key(month)) ?? 0, enrollments: enr.get(key(month)) ?? 0 };
+  return { revenueBdt: revenue._sum.amountBdt ?? 0, students, courses, lessons };
+}
+
+export type WeekPoint = { start: Date; revenueBdt: number; students: number };
+
+/**
+ * Income and new student accounts per week, oldest first, ending with the running week. Weeks start
+ * on Saturday in Bangladesh time; income counts PAID orders by the day they were paid. `start` is
+ * that Saturday as a UTC-midnight date.
+ */
+export async function getWeeklyFigures(count = 8, now: Date = new Date()): Promise<WeekPoint[]> {
+  const today = dhakaDay(now);
+  const saturday = new Date(today.getTime() - ((today.getUTCDay() + 1) % 7) * DAY_MS);
+  const first = new Date(saturday.getTime() - (count - 1) * 7 * DAY_MS);
+  // Midnight in Dhaka (UTC+6) of the first Saturday, as an instant.
+  const since = new Date(first.getTime() - DAY_MS / 4);
+  const [paid, joined] = await Promise.all([
+    db.order.findMany({ where: { status: "PAID", paidAt: { gte: since } }, select: { paidAt: true, amountBdt: true } }),
+    db.user.findMany({ where: { role: "STUDENT", createdAt: { gte: since } }, select: { createdAt: true } }),
+  ]);
+  const weeks = Array.from({ length: count }, (_, i) => ({ start: new Date(first.getTime() + i * 7 * DAY_MS), revenueBdt: 0, students: 0 }));
+  const week = (at: Date) => weeks[Math.min(count - 1, Math.floor((dhakaDay(at).getTime() - first.getTime()) / (7 * DAY_MS)))];
+  for (const o of paid) week(o.paidAt!).revenueBdt += o.amountBdt;
+  for (const u of joined) week(u.createdAt).students += 1;
+  return weeks;
+}
+
+export type TopCourse = { id: string; title: string; students: number; revenueBdt: number };
+
+/** The courses with the most students; courses nobody is in are left out. */
+export async function listTopCourses(limit = 5): Promise<TopCourse[]> {
+  const top = await db.course.findMany({
+    where: { enrollments: { some: {} } },
+    orderBy: [{ enrollments: { _count: "desc" } }, { createdAt: "asc" }, { id: "asc" }],
+    take: limit,
+    select: { id: true, title: true, _count: { select: { enrollments: true } } },
   });
-  return { revenueBdt: revenue._sum.amountBdt ?? 0, students, courses, lessons, pendingOrders, pendingGrading, months };
+  const income = await db.order.groupBy({ by: ["courseId"], where: { status: "PAID", courseId: { in: top.map((c) => c.id) } }, _sum: { amountBdt: true } });
+  const byCourse = new Map(income.map((r) => [r.courseId, r._sum.amountBdt ?? 0]));
+  return top.map((c) => ({ id: c.id, title: c.title, students: c._count.enrollments, revenueBdt: byCourse.get(c.id) ?? 0 }));
+}
+
+export type LatestEnrollment = { id: string; createdAt: Date; source: "FREE" | "PAID" | "ADMIN"; studentId: string; studentName: string; courseTitle: string };
+
+export async function listLatestEnrollments(limit = 6): Promise<LatestEnrollment[]> {
+  const rows = await db.enrollment.findMany({
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: limit,
+    select: { id: true, createdAt: true, source: true, userId: true, user: { select: { name: true } }, course: { select: { title: true } } },
+  });
+  return rows.map(({ userId, user, course, ...r }) => ({ ...r, studentId: userId, studentName: user.name, courseTitle: course.title }));
 }
 
 export async function listCourseOptions(): Promise<Array<{ id: string; title: string; status: CourseStatusValue }>> {

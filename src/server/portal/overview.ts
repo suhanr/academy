@@ -1,38 +1,5 @@
 import { db } from "@/lib/db";
-import { lastSevenDays, learningStreak, type DayTotal } from "./time";
-
-export type StudentOverview = {
-  enrolled: number;
-  lessonsDone: number;
-  /** Average of the best score on each quiz taken, or null before the first quiz. */
-  quizAverage: number | null;
-  graded: number;
-  certificates: number;
-  streak: number;
-  week: DayTotal[];
-};
-
-export async function getStudentOverview(userId: string, now: Date = new Date()): Promise<StudentOverview> {
-  const [enrolled, lessonsDone, bestScores, graded, certificates, streak, week] = await Promise.all([
-    db.enrollment.count({ where: { userId } }),
-    db.lessonProgress.count({ where: { userId, completedAt: { not: null } } }),
-    db.quizAttempt.groupBy({ by: ["quizId"], where: { userId }, _max: { scorePercent: true } }),
-    db.assignmentSubmission.count({ where: { userId, status: "GRADED" } }),
-    db.certificate.count({ where: { userId } }),
-    learningStreak(userId, now),
-    lastSevenDays(userId, now),
-  ]);
-  const scores = bestScores.map((b) => b._max.scorePercent ?? 0);
-  return {
-    enrolled,
-    lessonsDone,
-    quizAverage: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
-    graded,
-    certificates,
-    streak,
-    week,
-  };
-}
+import { progressByCourse } from "@/server/learning/progress";
 
 /** Assignments in the student's courses that have no answer yet (the sidebar badge). */
 export async function countOpenAssignments(userId: string): Promise<number> {
@@ -68,4 +35,23 @@ export async function listStudentOrders(userId: string): Promise<StudentOrder[]>
     },
   });
   return rows.map(({ course, coupon, ...r }) => ({ ...r, courseTitle: course.title, couponCode: coupon?.code ?? null }));
+}
+
+export type CourseCertificate = { courseId: string; slug: string; title: string; completed: number; total: number; code: string | null; issuedAt: Date | null };
+
+/**
+ * Every course of the student with the lessons done and the certificate, if one was given. A
+ * certificate stays valid when the trainer adds lessons later, so it is listed on its own.
+ */
+export async function listCertificates(userId: string): Promise<CourseCertificate[]> {
+  const [enrollments, given] = await Promise.all([
+    db.enrollment.findMany({ where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { course: { select: { id: true, slug: true, title: true } } } }),
+    db.certificate.findMany({ where: { userId }, select: { courseId: true, code: true, issuedAt: true } }),
+  ]);
+  const progress = await progressByCourse(userId, enrollments.map((e) => e.course.id));
+  return enrollments.map(({ course }) => {
+    const certificate = given.find((c) => c.courseId === course.id);
+    const p = progress.get(course.id);
+    return { courseId: course.id, slug: course.slug, title: course.title, completed: p?.completed ?? 0, total: p?.total ?? 0, code: certificate?.code ?? null, issuedAt: certificate?.issuedAt ?? null };
+  });
 }
