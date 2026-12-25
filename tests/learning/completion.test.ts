@@ -51,14 +51,14 @@ describe("what a lesson needs", () => {
     await quiz();
     await practice();
     expect((await lessonCompletion(userId, lessonId))!.needs).toEqual([
-      { kind: "VIDEO", done: false, leftSec: 80 },
+      { kind: "VIDEO", done: false, watchSec: 80, leftSec: 80 },
       { kind: "QUIZ", done: false },
       { kind: "PRACTICE", done: false },
     ]);
     await play(0, 60);
-    expect((await lessonCompletion(userId, lessonId))!.needs[0]).toEqual({ kind: "VIDEO", done: false, leftSec: 20 });
+    expect((await lessonCompletion(userId, lessonId))!.needs[0]).toEqual({ kind: "VIDEO", done: false, watchSec: 80, leftSec: 20 });
     await play(60, 90, 60);
-    expect((await lessonCompletion(userId, lessonId))!.needs[0]).toEqual({ kind: "VIDEO", done: true, leftSec: 0 });
+    expect((await lessonCompletion(userId, lessonId))!.needs[0]).toEqual({ kind: "VIDEO", done: true, watchSec: 80, leftSec: 0 });
   });
 
   it("does not ask for a video whose length is unknown", async () => {
@@ -95,6 +95,14 @@ describe("a lesson finishes by itself", () => {
     await submitQuiz(userId, lessonId, [1]);
     expect(await db.lessonProgress.count({ where: { completedAt: { not: null } } })).toBe(0);
     expect(await play(0, 90)).toBe(true);
+  });
+
+  it("says once when the video part is done, also while other things are open", async () => {
+    await video();
+    await quiz();
+    await play(0, 75);
+    expect(await savePosition(userId, lessonId, 90, at(90))).toEqual({ videoDone: true, completed: false });
+    expect(await savePosition(userId, lessonId, 100, at(105))).toEqual({ videoDone: false, completed: false });
   });
 
   it("the finish button works for reading lessons and refuses while something is open", async () => {

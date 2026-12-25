@@ -24,8 +24,9 @@ export async function savePositionAction(lessonId: string, positionSec: number):
   if (typeof positionSec !== "number") return INVALID;
   try {
     await requireLessonAccess(user, lessonId);
-    // Refresh only when the lesson is done: a refresh every 15 s would be wasted work.
-    if ((await savePosition(user.id, lessonId, positionSec)).completed) refreshClassroom();
+    // Refresh only when something changed on the page: a refresh every 15 s would be wasted work.
+    const saved = await savePosition(user.id, lessonId, positionSec);
+    if (saved.videoDone || saved.completed) refreshClassroom();
     return { ok: true };
   } catch (e) {
     return learnFailure("savePositionAction", e);

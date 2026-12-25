@@ -13,7 +13,7 @@ export function neededSec(durationSec: number): number {
   return Math.floor(durationSec * WATCH_SHARE);
 }
 
-export type LessonNeed = { kind: "VIDEO"; done: boolean; leftSec: number } | { kind: "QUIZ" | "PRACTICE"; done: boolean };
+export type LessonNeed = { kind: "VIDEO"; done: boolean; watchSec: number; leftSec: number } | { kind: "QUIZ" | "PRACTICE"; done: boolean };
 
 export type LessonCompletion = {
   /** Finished once is finished for good, whatever the trainer adds later. */
@@ -39,8 +39,9 @@ export async function lessonCompletion(userId: string, lessonId: string): Promis
   const needs: LessonNeed[] = [];
   // Without a known length there is nothing to measure against, so such a video is not asked for.
   if (lesson.video?.status === "READY" && lesson.video.durationSec) {
-    const leftSec = Math.max(0, neededSec(lesson.video.durationSec) - (progress?.watchedSec ?? 0));
-    needs.push({ kind: "VIDEO", done: leftSec === 0, leftSec });
+    const watchSec = neededSec(lesson.video.durationSec);
+    const leftSec = Math.max(0, watchSec - (progress?.watchedSec ?? 0));
+    needs.push({ kind: "VIDEO", done: leftSec === 0, watchSec, leftSec });
   }
   if (lesson.quiz && lesson.quiz._count.questions > 0) needs.push({ kind: "QUIZ", done: lesson.quiz.attempts.length > 0 });
   if (lesson.practice && parsePractice(lesson.practice.kind, lesson.practice.data)) {
@@ -61,8 +62,8 @@ export async function markDone(userId: string, lessonId: string): Promise<boolea
  * Called after every step forward (video watched, quiz or practice passed): the lesson finishes by
  * itself once nothing is open any more. True when that happened just now.
  */
-export async function settleLesson(userId: string, lessonId: string): Promise<boolean> {
-  const c = await lessonCompletion(userId, lessonId);
+export async function settleLesson(userId: string, lessonId: string, known?: LessonCompletion | null): Promise<boolean> {
+  const c = known ?? (await lessonCompletion(userId, lessonId));
   if (!c || c.completed || c.needs.length === 0 || c.needs.some((n) => !n.done)) return false;
   return markDone(userId, lessonId);
 }

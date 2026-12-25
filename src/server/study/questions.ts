@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/server/audit";
@@ -45,10 +46,9 @@ export type AnsweredQuestion = {
 
 const lessonSelect = { select: { id: true, title: true, module: { select: { course: { select: { id: true, slug: true, title: true } } } } } } as const;
 
-/** The student's questions the trainer has answered, the latest answer first. */
-export async function listAnsweredQuestions(userId: string, limit: number): Promise<AnsweredQuestion[]> {
+async function answered(where: Prisma.LessonQuestionWhereInput, limit: number): Promise<AnsweredQuestion[]> {
   const rows = await db.lessonQuestion.findMany({
-    where: { userId, answeredAt: { not: null } },
+    where,
     orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
     take: limit,
     select: { id: true, body: true, answer: true, answeredAt: true, lesson: lessonSelect },
@@ -62,6 +62,17 @@ export async function listAnsweredQuestions(userId: string, limit: number): Prom
     answer: r.answer,
     answeredAt: r.answeredAt!,
   }));
+}
+
+/** The student's questions the trainer has answered, the latest answer first. */
+export async function listAnsweredQuestions(userId: string, limit: number): Promise<AnsweredQuestion[]> {
+  return answered({ userId, answeredAt: { not: null } }, limit);
+}
+
+/** The latest answer in a course while it is still news, for the message in the classroom. */
+export async function freshAnswer(userId: string, courseId: string, now: Date = new Date()): Promise<AnsweredQuestion | null> {
+  const since = new Date(now.getTime() - 14 * DAY_MS);
+  return (await answered({ userId, answeredAt: { gt: since }, lesson: { module: { courseId } } }, 1))[0] ?? null;
 }
 
 export type AdminQuestionRow = LessonQuestionRow & {
@@ -81,7 +92,7 @@ export async function listQuestions(limit = 200): Promise<{ open: AdminQuestionR
     user: { select: { name: true, email: true } },
     lesson: lessonSelect,
   } as const;
-  const [open, answered] = await Promise.all([
+  const [open, done] = await Promise.all([
     db.lessonQuestion.findMany({ where: { answeredAt: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: limit, select }),
     db.lessonQuestion.findMany({ where: { answeredAt: { not: null } }, orderBy: [{ answeredAt: "desc" }, { id: "desc" }], take: limit, select }),
   ]);
@@ -90,7 +101,7 @@ export async function listQuestions(limit = 200): Promise<{ open: AdminQuestionR
     student: user,
     lesson: { id: lesson.id, title: lesson.title, courseId: lesson.module.course.id, courseSlug: lesson.module.course.slug, courseTitle: lesson.module.course.title },
   });
-  return { open: open.map(toRow), answered: answered.map(toRow) };
+  return { open: open.map(toRow), answered: done.map(toRow) };
 }
 
 /** Writes or corrects the answer. A correction keeps the date the answer first came. */

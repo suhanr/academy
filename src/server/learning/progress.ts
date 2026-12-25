@@ -33,16 +33,16 @@ function playedSince(last: { positionSec: number; updatedAt: Date } | null, posi
   return stretch > possible + JITTER_SEC ? 0 : Math.min(stretch, possible);
 }
 
-/**
- * Remembers where the student is in the video and counts the time really watched. `completed` is
- * true when that was the last thing the lesson was waiting for. Callers must have checked access.
- */
-export async function savePosition(userId: string, lessonId: string, positionSec: number, now: Date = new Date()): Promise<{ completed: boolean }> {
+/** What changed with this save: enough of the video is watched now, and with it maybe the whole lesson. */
+export type SavedPosition = { videoDone: boolean; completed: boolean };
+
+/** Remembers where the student is in the video and counts the time really watched. Callers must have checked access. */
+export async function savePosition(userId: string, lessonId: string, positionSec: number, now: Date = new Date()): Promise<SavedPosition> {
   if (!Number.isFinite(positionSec)) throw new LearnError("INVALID_INPUT", "position");
   const position = Math.min(MAX_POSITION_SEC, Math.max(0, Math.floor(positionSec)));
   const last = await db.lessonProgress.findUnique({
     where: { userId_lessonId: { userId, lessonId } },
-    select: { positionSec: true, updatedAt: true, completedAt: true },
+    select: { positionSec: true, watchedSec: true, updatedAt: true, completedAt: true },
   });
   const played = playedSince(last, position, now);
   const watched = played > 0 ? { watchedAt: now } : {};
@@ -55,8 +55,15 @@ export async function savePosition(userId: string, lessonId: string, positionSec
       data: { positionSec: position, watchedSec: { increment: played }, updatedAt: now, ...watched },
     });
   }
-  if (last?.completedAt) return { completed: false };
-  return { completed: await settleLesson(userId, lessonId) };
+  if (last?.completedAt || played === 0) return { videoDone: false, completed: false };
+  const c = await lessonCompletion(userId, lessonId);
+  const videoDone = c?.needs.some((n) => n.kind === "VIDEO" && n.done && (last?.watchedSec ?? 0) < n.watchSec) ?? false;
+  return { videoDone, completed: await settleLesson(userId, lessonId, c) };
+}
+
+/** Whether the student ever got anywhere in this lesson (shown when it is locked again). */
+export async function hasStarted(userId: string, lessonId: string): Promise<boolean> {
+  return (await db.lessonProgress.count({ where: { userId, lessonId } })) > 0;
 }
 
 /**

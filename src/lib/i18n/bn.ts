@@ -284,7 +284,7 @@ export const bn: Record<MessageKey, string> = {
   "learn.quiz.submit": "উত্তর জমা দিন",
   "learn.quiz.retry": "আবার চেষ্টা করুন",
   "learn.quiz.score": "আপনার স্কোর",
-  "learn.quiz.passed": "আপনি পাস করেছেন! পাঠটি সম্পন্ন।",
+  "learn.quiz.passed": "আপনি পাস করেছেন!",
   "learn.quiz.notPassed": "এখনো পাস হয়নি। পাঠটা আবার দেখে নতুন করে চেষ্টা করুন।",
   "learn.quiz.right": "সঠিক",
   "learn.quiz.wrong": "সঠিক হয়নি",

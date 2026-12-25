@@ -4,6 +4,7 @@ import {
   answerQuestion,
   askQuestion,
   countOpenQuestions,
+  freshAnswer,
   listAnsweredQuestions,
   listLessonQuestions,
   listQuestions,
@@ -105,5 +106,17 @@ describe("answering", () => {
     await ask("open", "2026-12-04T00:00:00Z");
     expect((await listAnsweredQuestions(student.id, 2)).map((q) => q.body)).toEqual(["q3", "q2"]);
     expect(await listAnsweredQuestions(admin.id, 5)).toEqual([]);
+  });
+
+  it("tells about the latest answer of the course for two weeks", async () => {
+    const { id: courseId } = await db.course.findFirstOrThrow({ select: { id: true } });
+    const now = new Date("2026-12-20T00:00:00Z");
+    expect(await freshAnswer(student.id, courseId, now)).toBeNull();
+    await answerQuestion(await ask("old", "2026-12-01T00:00:00Z"), "ok", admin.id, new Date("2026-12-02T00:00:00Z"));
+    expect(await freshAnswer(student.id, courseId, now)).toBeNull();
+    await answerQuestion(await ask("new", "2026-12-01T00:00:00Z"), "ok", admin.id, new Date("2026-12-10T00:00:00Z"));
+    expect(await freshAnswer(student.id, courseId, now)).toMatchObject({ body: "new", lessonId: first() });
+    expect(await freshAnswer(student.id, (await makeCourse()).id, now)).toBeNull();
+    expect(await freshAnswer(admin.id, courseId, now)).toBeNull();
   });
 });

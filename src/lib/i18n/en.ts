@@ -284,7 +284,7 @@ export const en = {
   "learn.quiz.submit": "Submit answers",
   "learn.quiz.retry": "Try again",
   "learn.quiz.score": "Your score",
-  "learn.quiz.passed": "You passed! This lesson is complete.",
+  "learn.quiz.passed": "You passed!",
   "learn.quiz.notPassed": "Not passed yet. Review the lesson and try again.",
   "learn.quiz.right": "Correct",
   "learn.quiz.wrong": "Not correct",
