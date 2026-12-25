@@ -21,8 +21,7 @@ type Row = {
 export async function courseInfo(courseId: string, client: Prisma.TransactionClient = db): Promise<Record<string, LessonInfo>> {
   const rows = await client.$queryRaw<Row[]>`
     SELECT l.id, l."durationSec",
-      -- The second half is hasOldText() of the model.
-      (l.body ~ '\\S' OR (cardinality(l.blocks) = 0 AND COALESCE(l.description, '') ~ '\\S')) AS text,
+      (l.body ~ '\\S') AS text,
       (SELECT count(*) FROM "QuizQuestion" q WHERE q."quizId" = z.id)::int AS questions,
       (p.id IS NOT NULL) AS practice,
       (SELECT count(*) FROM "LessonFile" f WHERE f."lessonId" = l.id)::int AS files,

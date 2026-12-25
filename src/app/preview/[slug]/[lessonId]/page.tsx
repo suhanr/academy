@@ -44,8 +44,7 @@ export default async function PreviewPage({ params }: Params) {
   const lang = await getLang();
   const t = getT(lang);
   const courseHref = `/courses/${encodeURIComponent(course.slug)}`;
-  const summary = lesson.description?.trim() ?? "";
-  const text = lesson.body.trim() || summary;
+  const text = lesson.body.trim();
 
   return (
     <main className="bg-ink text-white">
@@ -80,7 +79,7 @@ export default async function PreviewPage({ params }: Params) {
             </Link>
           </div>
 
-          {summary && summary !== text ? <p className="mt-5 max-w-[44rem] break-words text-[18px] leading-relaxed text-white/80">{summary}</p> : null}
+          {lesson.intro ? <p className="mt-5 max-w-[44rem] whitespace-pre-line break-words text-[18px] leading-relaxed text-white/80">{lesson.intro}</p> : null}
 
           {text ? (
             <article className="mt-7 bg-paper px-5 py-7 text-slate-950 tb:px-10 tb:py-10">

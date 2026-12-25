@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import type { LessonBlockKind } from "@/lib/lesson-blocks";
 import { parsePractice, type PracticeContent } from "@/lib/practice";
-import { recordAudit } from "@/server/audit";
+import { recordAudit, recordTyping } from "@/server/audit";
 import { CourseError } from "@/server/courses/errors";
 import { removeStoredFiles } from "@/server/courses/service";
 import { LESSON_FILE_TYPES, MAX_LESSON_FILE_BYTES, writeLessonFile } from "@/server/files/storage";
@@ -12,7 +12,7 @@ import { deleteQuiz, getQuizForEdit, saveQuiz } from "@/server/learning/quiz";
 import type { QuizQuestionInput } from "@/server/learning/quiz-text";
 import { deleteVideo } from "@/server/video/upload";
 import { fileKind } from "./file-type";
-import { hasOldText } from "./model";
+import { introOf, LIMITS } from "./model";
 
 // The content behind a lesson's blocks, one lesson at a time. No role checks here: the guarded
 // actions and routes do that.
@@ -31,12 +31,9 @@ export const MAX_LESSON_FILES = 20;
 const digest = (value: unknown): string => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 20);
 const versioned = <T>(data: T): Versioned<T> => ({ version: digest(data), data });
 
-async function readText(lessonId: string): Promise<{ text: string; old: boolean } | null> {
-  const l = await db.lesson.findUnique({ where: { id: lessonId }, select: { body: true, description: true, blocks: true } });
-  if (!l) return null;
-  const old = hasOldText(l);
-  return { text: old ? l.description! : l.body, old };
-}
+const textSelect = { body: true, description: true } as const;
+/** A new text for the lesson. A description that only repeats the old one goes with it. */
+const newText = (was: { body: string; description: string | null }, body: string) => ({ body, description: introOf(was) || null });
 
 async function readPractice(lessonId: string): Promise<PracticeData | null> {
   const p = await db.practice.findUnique({ where: { lessonId }, select: { kind: true, title: true, hint: true, data: true } });
@@ -48,6 +45,7 @@ export async function getLessonData(courseId: string, lessonId: string): Promise
   const lesson = await db.lesson.findFirst({
     where: { id: lessonId, module: { courseId } },
     select: {
+      body: true,
       files: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, title: true, fileName: true, sizeBytes: true } },
       liveSessions: {
         orderBy: { startsAt: "desc" },
@@ -56,9 +54,9 @@ export async function getLessonData(courseId: string, lessonId: string): Promise
     },
   });
   if (!lesson) throw new CourseError("NOT_FOUND", "lesson not found");
-  const [text, quiz, practice] = await Promise.all([readText(lessonId), getQuizForEdit(lessonId), readPractice(lessonId)]);
+  const [quiz, practice] = await Promise.all([getQuizForEdit(lessonId), readPractice(lessonId)]);
   return {
-    text: versioned(text?.text ?? ""),
+    text: versioned(lesson.body),
     quiz: versioned(quiz),
     practice: versioned(practice),
     files: lesson.files,
@@ -99,16 +97,16 @@ export async function saveContent(lessonId: string, version: string, input: Cont
   const parsed = contentSchema.safeParse(input);
   if (!parsed.success) throw new CourseError("INVALID_INPUT", "content");
   const { kind, data } = parsed.data;
-  const text = await readText(lessonId);
-  if (!text) throw new CourseError("NOT_FOUND", "lesson not found");
+  const lesson = await db.lesson.findUnique({ where: { id: lessonId }, select: textSelect });
+  if (!lesson) throw new CourseError("NOT_FOUND", "lesson not found");
 
   if (kind === "TEXT") {
     const next = digest(data);
-    if (next === digest(text.text) && !text.old) return { version: next };
-    if (version !== digest(text.text)) throw new CourseError("CONFLICT", "text changed");
+    if (next === digest(lesson.body)) return { version: next };
+    if (version !== digest(lesson.body)) throw new CourseError("CONFLICT", "text changed");
     await db.$transaction(async (tx) => {
-      await tx.lesson.update({ where: { id: lessonId }, data: { body: data, ...(text.old ? { description: null } : {}) } });
-      await recordAudit({ actorId, action: "lesson.update", entityType: "Lesson", entityId: lessonId, meta: { fields: ["body"] } }, tx);
+      await tx.lesson.update({ where: { id: lessonId }, data: newText(lesson, data) });
+      await recordTyping({ actorId, action: "lesson.update", entityType: "Lesson", entityId: lessonId, meta: { fields: ["body"] } }, tx);
     });
     return { version: next };
   }
@@ -131,7 +129,7 @@ export async function saveContent(lessonId: string, version: string, input: Cont
   const row = { kind: content.kind, title: data.title, hint: data.hint, data: content.data as Prisma.InputJsonValue };
   await db.$transaction(async (tx) => {
     await tx.practice.upsert({ where: { lessonId }, create: { lessonId, ...row }, update: row });
-    await recordAudit({ actorId, action: "practice.save", entityType: "Lesson", entityId: lessonId, meta: { kind: content.kind } }, tx);
+    await recordTyping({ actorId, action: "practice.save", entityType: "Lesson", entityId: lessonId, meta: { kind: content.kind } }, tx);
   });
   return { version: digest(await readPractice(lessonId)) };
 }
@@ -144,9 +142,9 @@ export async function clearBlock(lessonId: string, kind: LessonBlockKind, actorI
   }
   if (kind === "QUIZ") return deleteQuiz(lessonId, actorId);
   const files = await db.$transaction(async (tx) => {
-    const lesson = await tx.lesson.findUnique({ where: { id: lessonId }, select: { body: true, description: true, blocks: true, files: { select: { id: true } } } });
+    const lesson = await tx.lesson.findUnique({ where: { id: lessonId }, select: { ...textSelect, files: { select: { id: true } } } });
     if (!lesson) throw new CourseError("NOT_FOUND", "lesson not found");
-    if (kind === "TEXT") await tx.lesson.update({ where: { id: lessonId }, data: { body: "", ...(hasOldText(lesson) ? { description: null } : {}) } });
+    if (kind === "TEXT") await tx.lesson.update({ where: { id: lessonId }, data: newText(lesson, "") });
     if (kind === "PRACTICE") await tx.practice.deleteMany({ where: { lessonId } });
     if (kind === "LIVE") await tx.liveSession.updateMany({ where: { lessonId }, data: { lessonId: null } });
     if (kind === "FILE") await tx.lessonFile.deleteMany({ where: { lessonId } });
@@ -164,12 +162,12 @@ export async function forgetVideoLength(lessonId: string): Promise<void> {
 
 /** Sets a lesson's length; null goes back to the length of its video. Returns the length in seconds. */
 export async function setLessonMinutes(lessonId: string, minutes: number | null, actorId: string): Promise<number | null> {
-  if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)) throw new CourseError("INVALID_INPUT", "minutes");
+  if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > LIMITS.minutes)) throw new CourseError("INVALID_INPUT", "minutes");
   const lesson = await db.lesson.findUnique({ where: { id: lessonId }, select: { video: { select: { durationSec: true } } } });
   if (!lesson) throw new CourseError("NOT_FOUND", "lesson not found");
   const durationSec = minutes === null ? (lesson.video?.durationSec ?? null) : minutes * 60;
   await db.lesson.update({ where: { id: lessonId }, data: { durationSec } });
-  await recordAudit({ actorId, action: "lesson.update", entityType: "Lesson", entityId: lessonId, meta: { fields: ["durationSec"] } });
+  await recordTyping({ actorId, action: "lesson.update", entityType: "Lesson", entityId: lessonId, meta: { fields: ["durationSec"] } });
   return durationSec;
 }
 

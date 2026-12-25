@@ -92,8 +92,8 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   const parts: Partial<Record<LessonView["blocks"][number], ReactNode>> = {
     TEXT: (
       <ProtectedText {...guard} className="bg-white p-5 text-slate-950 tb:p-10">
-        {lesson.body.trim() && lesson.description?.trim() ? <p className="mb-6 max-w-[44rem] whitespace-pre-line break-words text-[20px] font-medium leading-[1.55] text-slate-950">{lesson.description}</p> : null}
-        <LessonText source={lesson.body.trim() ? lesson.body : (lesson.description ?? "")} promptLabel={t("classroom.prompt")} />
+        {lesson.intro ? <p className="mb-6 max-w-[44rem] whitespace-pre-line break-words text-[20px] font-medium leading-[1.55] text-slate-950">{lesson.intro}</p> : null}
+        <LessonText source={lesson.body} promptLabel={t("classroom.prompt")} />
       </ProtectedText>
     ),
     FILE: <LessonFiles files={lesson.files} {...speak} />,
@@ -156,6 +156,8 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
       </div>
 
       <div className="mt-7 space-y-6">
+        {/* With a text it stands above that text. */}
+        {lesson.intro && !lesson.blocks.includes("TEXT") ? <p className="max-w-[44rem] whitespace-pre-line break-words text-[18px] leading-relaxed text-white/85">{lesson.intro}</p> : null}
         {lesson.blocks.length === 0 && !pending ? <p className="bg-[#0a1832] p-6 text-[17px] text-white/80">{t("classroom.empty")}</p> : null}
         {lesson.blocks.map((kind, i) => (i === tabsAt ? <Fragment key="tabs">{tabs}</Fragment> : isTask(kind) ? null : <Fragment key={kind}>{parts[kind]}</Fragment>))}
         {lesson.needs.length === 0 || (!lesson.completed && !open) ? (

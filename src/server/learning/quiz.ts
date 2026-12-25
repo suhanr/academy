@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { recordAudit } from "@/server/audit";
+import { recordAudit, recordTyping } from "@/server/audit";
 import { settleLesson } from "./completion";
 import { LearnError } from "./errors";
 import { QUIZ_LIMITS, type QuizQuestionInput } from "./quiz-text";
@@ -49,7 +49,7 @@ export async function saveQuiz(
         position,
       })),
     });
-    await recordAudit(
+    await recordTyping(
       { actorId, action: "quiz.save", entityType: "Lesson", entityId: lessonId, meta: { questions: questions.length } },
       tx,
     );

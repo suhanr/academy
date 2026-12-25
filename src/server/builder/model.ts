@@ -54,7 +54,7 @@ export type BuilderCourse = {
   info: Record<string, LessonInfo>;
 };
 
-export const LIMITS = { modules: 60, lessons: 400, title: 200, lines: 12, price: 10_000_000 } as const;
+export const LIMITS = { modules: 60, lessons: 400, title: 200, lines: 12, price: 10_000_000, minutes: 1440 } as const;
 
 /** Content that exists, whatever its state (a video still being prepared counts). */
 export function hasContent(i: LessonInfo): LessonContent {
@@ -97,10 +97,11 @@ export function openPlaces(modules: BuilderModule[], info: Record<string, Lesson
 }
 
 /**
- * Before the builder a lesson had no blocks, and its `description` was its reading text. Such a
- * lesson keeps working as it is; the first save of the course's list moves that text to `body`.
+ * The one or two lines under a lesson's name. Before the builder `description` was the reading text;
+ * a migration copied it to `body` and left the original for the version before, so a description
+ * that repeats the text is not an introduction.
  */
-export const hasOldText = (l: { blocks: readonly unknown[]; body: string; description: string | null }): boolean => l.blocks.length === 0 && l.body.trim() === "" && !!l.description?.trim();
+export const introOf = (l: { body: string; description: string | null }): string => (l.description === l.body ? "" : (l.description?.trim() ?? ""));
 
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 /** Ids are made in the browser, so a new row can be edited, moved and undone before it was ever saved. */

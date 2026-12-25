@@ -3,8 +3,8 @@ import type { ContentInput, LessonData } from "@/server/builder/content";
 import type { SaveCourseInput } from "@/server/builder/course";
 import type { LessonBlockKind } from "@/lib/lesson-blocks";
 import {
-  EMPTY_INFO, forget, hasContent, isPrecious, sameDoc, stepBack,
-  type BuilderCourse, type CourseDoc, type Facts, type Gone, type LessonInfo,
+  EMPTY_INFO, findLesson, forget, hasContent, isPrecious, patchLesson, sameDoc, stepBack,
+  type BuilderCourse, type CourseDoc, type Gone, type LessonInfo,
 } from "@/server/builder/model";
 
 // Everything the builder knows, outside React: the course, what is not saved yet, and the way back.
@@ -16,11 +16,15 @@ export type BuilderApi = {
   saveCourse(courseId: string, input: SaveCourseInput): Promise<{ ok: true; revision: number } | Failure>;
   loadLesson(courseId: string, lessonId: string): Promise<{ ok: true; lesson: LessonData } | Failure>;
   saveContent(lessonId: string, version: string, input: ContentInput): Promise<{ ok: true; version: string } | Failure>;
+  saveMinutes(lessonId: string, minutes: number | null): Promise<{ ok: true; durationSec: number | null } | Failure>;
 };
 
 export type SaveState = "saved" | "saving" | "failed" | "conflict";
-/** Unsaved text, quiz or practice. `input` is null while it is not complete enough to be stored. */
-export type Draft = { form: unknown; input: ContentInput | null };
+/**
+ * Unsaved text, quiz or practice. `input` is null while it is not complete enough to be stored.
+ * `version` is the stored state it was written over: when that changed elsewhere, saving is refused.
+ */
+export type Draft = { form: unknown; input: ContentInput | null; version: string };
 export type ContentKind = ContentInput["kind"];
 /** A planned live class is stored by its own button; its half-filled form is only kept safe here. */
 type DraftKind = ContentKind | "LIVE";
@@ -33,6 +37,8 @@ export type BuilderState = {
   /** Content of the lessons that were opened, as the server has it. */
   lessons: Readonly<Record<string, LessonData>>;
   drafts: Readonly<Record<string, Draft>>;
+  /** Lengths the trainer typed that are not saved yet; null gives the length back to the video. */
+  minutes: Readonly<Record<string, number | null>>;
   uploads: readonly Upload[];
   /** Goes up when everything was loaded again: open editors must start over. */
   epoch: number;
@@ -53,6 +59,7 @@ export const draftKey = (lessonId: string, kind: LessonBlockKind) => `${lessonId
 
 /** A course without a name cannot be stored; until there is one the old name stays. */
 const storable = (doc: CourseDoc, base: CourseDoc): CourseDoc => (doc.facts.title.trim() ? doc : { ...doc, facts: { ...doc.facts, title: base.facts.title } });
+const without = <T>(all: Readonly<Record<string, T>>, gone: (key: string) => boolean): Record<string, T> => Object.fromEntries(Object.entries(all).filter(([key]) => !gone(key)));
 
 export class BuilderStore {
   state: BuilderState;
@@ -77,7 +84,7 @@ export class BuilderStore {
   constructor(course: BuilderCourse, private api: BuilderApi) {
     this.base = course.doc;
     this.revision = course.revision;
-    this.state = { course, save: "saved", canUndo: false, lessons: {}, drafts: {}, uploads: [], epoch: 0 };
+    this.state = { course, save: "saved", canUndo: false, lessons: {}, drafts: {}, minutes: {}, uploads: [], epoch: 0 };
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -136,10 +143,7 @@ export class BuilderStore {
     const gone = { lessons: new Set(lessonIds), moduleId };
     for (const id of lessonIds) this.confirmed.add(id);
     const mine = (key: string) => gone.lessons.has(key.split("/")[0]!);
-    this.patch({
-      drafts: Object.fromEntries(Object.entries(this.state.drafts).filter(([k]) => !mine(k))),
-      lessons: Object.fromEntries(Object.entries(this.state.lessons).filter(([k]) => !mine(k))),
-    });
+    this.patch({ drafts: without(this.state.drafts, mine), lessons: without(this.state.lessons, mine), minutes: without(this.state.minutes, mine) });
     this.forget(gone);
   }
 
@@ -189,27 +193,55 @@ export class BuilderStore {
 
   // ---------- Lesson content ----------
 
-  /** Fetches what a lesson holds. Unsaved work in it stays as it is. */
+  /**
+   * Fetches what a lesson holds. An editor must wait for it: over an older copy it would show, and
+   * then save, what another tab has already replaced. Without internet the older copy has to do.
+   */
   async openLesson(lessonId: string): Promise<boolean> {
-    // The lesson itself may be a second old: the server must know it first.
-    if (!(await this.flush())) return this.state.lessons[lessonId] !== undefined;
-    const r = await this.api.loadLesson(this.id, lessonId).catch(() => null);
-    if (!r?.ok) return false;
-    this.patch({ lessons: { ...this.state.lessons, [lessonId]: r.lesson } });
-    return true;
+    // Alone: the server must know the lesson first, and no save may overtake the answer.
+    const r = await this.alone(() => this.api.loadLesson(this.id, lessonId)).catch(() => null);
+    if (r?.ok) this.patch({ lessons: { ...this.state.lessons, [lessonId]: r.lesson } });
+    return this.state.lessons[lessonId] !== undefined;
   }
 
   edit(lessonId: string, kind: DraftKind, form: unknown, input: ContentInput | null): void {
-    this.patch({ drafts: { ...this.state.drafts, [draftKey(lessonId, kind)]: { form, input } } });
+    const key = draftKey(lessonId, kind);
+    const version = this.state.drafts[key]?.version ?? (kind === "LIVE" ? undefined : this.state.lessons[lessonId]?.[SLOT[kind]].version) ?? "";
+    this.patch({ drafts: { ...this.state.drafts, [key]: { form, input, version } } });
+    this.expect(lessonId, input);
+    this.touch();
+  }
+
+  /** The list shows content from the moment it is written. */
+  private expect(lessonId: string, input: ContentInput | null): void {
     if (input?.kind === "TEXT") this.setInfo(lessonId, { text: input.data.trim() !== "" });
     if (input?.kind === "QUIZ") this.setInfo(lessonId, { questions: input.data.questions.length });
     if (input?.kind === "PRACTICE") this.setInfo(lessonId, { practice: true });
+  }
+
+  /** Takes back work that a closed page left behind (see keep-drafts.ts). What is being written here now stays. */
+  restore(saved: Readonly<Record<string, Draft>>): void {
+    const back = Object.entries(saved).filter(([key]) => !this.state.drafts[key] && findLesson(this.doc, key.split("/")[0]!));
+    if (back.length === 0) return;
+    this.patch({ drafts: { ...this.state.drafts, ...Object.fromEntries(back) }, epoch: this.state.epoch + 1 });
+    for (const [key, { input }] of back) {
+      const [lessonId, kind] = key.split("/") as [string, LessonBlockKind];
+      const { blocks } = findLesson(this.doc, lessonId)!.lesson;
+      if (!blocks.includes(kind)) this.setDoc(patchLesson(this.doc, lessonId, { blocks: [...blocks, kind] }));
+      this.expect(lessonId, input);
+    }
+    this.touch();
+  }
+
+  /** How long the lesson takes, as typed; null leaves it to the video. */
+  setMinutes(lessonId: string, minutes: number | null): void {
+    this.patch({ minutes: { ...this.state.minutes, [lessonId]: minutes } });
     this.touch();
   }
 
   /** Forgets what was not saved in one block (it is about to be deleted, or was put back). */
   drop(lessonId: string, kind: LessonBlockKind): void {
-    this.patch({ drafts: Object.fromEntries(Object.entries(this.state.drafts).filter(([key]) => key !== draftKey(lessonId, kind))) });
+    this.patch({ drafts: without(this.state.drafts, (key) => key === draftKey(lessonId, kind)) });
   }
 
   /** Files are stored one by one, outside the queue; this keeps the opened lesson and the list in step. */
@@ -227,14 +259,9 @@ export class BuilderStore {
     if (this.lost) return this.lost;
     const doc = storable(this.doc, this.base);
     if (!sameDoc(doc, this.base)) {
-      const facts = Object.fromEntries(Object.entries(doc.facts).filter(([k, v]) => this.base.facts[k as keyof Facts] !== v)) as Partial<Facts>;
-      const modulesChanged = JSON.stringify(doc.modules) !== JSON.stringify(this.base.modules);
       const confirmed = [...this.confirmed];
-      const input: SaveCourseInput = {
-        revision: this.revision,
-        ...(Object.keys(facts).length > 0 ? { facts } : {}),
-        ...(modulesChanged ? { modules: doc.modules, confirmed } : {}),
-      };
+      // Always the whole course: only then does "nothing to change" really mean that both sides agree.
+      const input: SaveCourseInput = { revision: this.revision, ...doc, confirmed };
       let revision = this.revision;
       return {
         send: async () => {
@@ -249,12 +276,27 @@ export class BuilderStore {
         },
       };
     }
+    const [length] = Object.entries(this.state.minutes);
+    if (length) {
+      const [lessonId, minutes] = length;
+      let durationSec: number | null = null;
+      return {
+        send: async () => {
+          const r = await this.api.saveMinutes(lessonId, minutes);
+          if (r.ok) durationSec = r.durationSec;
+          return r;
+        },
+        done: () => {
+          this.setInfo(lessonId, { durationSec });
+          if (this.state.minutes[lessonId] === minutes) this.patch({ minutes: without(this.state.minutes, (id) => id === lessonId) });
+        },
+      };
+    }
     for (const [key, draft] of Object.entries(this.state.drafts)) {
       const [lessonId, kind] = key.split("/") as [string, ContentKind];
-      const loaded = this.state.lessons[lessonId];
       const { input } = draft;
-      if (!input || !loaded) continue;
-      let version = loaded[SLOT[kind]].version;
+      if (!input) continue;
+      let { version } = draft;
       return {
         send: async () => {
           const r = await this.api.saveContent(lessonId, version, input);
@@ -263,10 +305,11 @@ export class BuilderStore {
         },
         done: () => {
           const lesson = this.state.lessons[lessonId];
-          if (!lesson) return;
-          this.patch({ lessons: { ...this.state.lessons, [lessonId]: { ...lesson, [SLOT[kind]]: { version, data: input.data } } } });
-          // Edited again meanwhile: the newer draft stays and goes out next.
-          if (this.state.drafts[key] === draft) this.drop(lessonId, kind);
+          if (lesson) this.patch({ lessons: { ...this.state.lessons, [lessonId]: { ...lesson, [SLOT[kind]]: { version, data: input.data } } } });
+          const now = this.state.drafts[key];
+          if (now === draft) this.drop(lessonId, kind);
+          // Edited again meanwhile: the newer draft goes out next, over what was just stored.
+          else if (now) this.patch({ drafts: { ...this.state.drafts, [key]: { ...now, version } } });
         },
       };
     }
@@ -353,21 +396,25 @@ export class BuilderStore {
     return done;
   }
 
-  /** Runs a call that changes the course by itself (publishing), with nothing else on its way. */
+  /** Runs a call after everything is saved, with nothing else on its way. Null when saving did not work. */
   async alone<T>(call: () => Promise<T>): Promise<T | null> {
-    if (!(await this.flush())) return null;
+    // Two of these may have waited for the same save: the second one waits again.
+    do if (!(await this.flush())) return null;
+    while (this.busy);
     this.busy = true;
     try {
       return await call();
     } finally {
       this.busy = false;
-      if (this.nextJob()) this.touch();
+      // Whoever asked for a save meanwhile gets the answer now.
+      if (this.waiting.length > 0) void this.pump();
+      else if (this.nextJob()) this.touch();
     }
   }
 
   /** Work that would be lost with the page. */
   hasUnsaved(): boolean {
-    return this.busy || this.nextJob() !== null || Object.keys(this.state.drafts).length > 0 || this.state.uploads.some((u) => u.state !== "failed");
+    return this.nextJob() !== null || Object.keys(this.state.drafts).length > 0 || this.state.uploads.some((u) => u.state !== "failed");
   }
 
   // ---------- Loading again ----------
@@ -405,7 +452,7 @@ export class BuilderStore {
     this.run = "";
     this.base = r.course.doc;
     this.revision = r.course.revision;
-    this.patch({ course: r.course, lessons: {}, drafts: {}, canUndo: false, epoch: this.state.epoch + 1 });
+    this.patch({ course: r.course, lessons: {}, drafts: {}, minutes: {}, canUndo: false, epoch: this.state.epoch + 1 });
     this.settle(true);
     return true;
   }

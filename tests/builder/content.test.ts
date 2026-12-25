@@ -36,8 +36,8 @@ describe("text", () => {
     expect(await saveContent(lessonId, before.text.version, { kind: "TEXT", data: "## Hello" }, actorId)).toEqual(a);
     expect(await db.auditLog.count()).toBe(1);
   });
-  it("shows the old description as the text and moves it over with the first edit", async () => {
-    await db.lesson.update({ where: { id: lessonId }, data: { description: "Old" } });
+  it("a description that was only the old text goes with the first edit", async () => {
+    await db.lesson.update({ where: { id: lessonId }, data: { description: "Old", body: "Old" } });
     const before = await read();
     expect(before.text.data).toBe("Old");
     await saveContent(lessonId, before.text.version, { kind: "TEXT", data: "Old and new" }, actorId);

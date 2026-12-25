@@ -275,7 +275,12 @@ export function Sheet({ label, side = false, onClose, className = "", children }
       }}
       // Some browsers close on a second Escape whatever we say. A dialog inside this one reports here too.
       onClose={(e) => e.target === e.currentTarget && !e.currentTarget.open && onClose()}
-      onPointerDown={(e) => e.target === e.currentTarget && onClose()}
+      // The dimmed page around the sheet counts as the sheet itself, and so does its scrollbar: only the place tells them apart.
+      onPointerDown={(e) => {
+        const box = e.currentTarget.getBoundingClientRect();
+        const outside = e.clientX < box.left || e.clientX >= box.right || e.clientY < box.top || e.clientY >= box.bottom;
+        if (e.target === e.currentTarget && outside) onClose();
+      }}
       className={`fixed inset-0 overflow-y-auto overscroll-contain bg-paper p-0 text-slate-950 backdrop:bg-ink/60 ${place} ${className}`}
     >
       {children}

@@ -10,6 +10,21 @@ export type AuditEntry = {
   meta?: Record<string, unknown>;
 };
 
+const TYPING_MS = 10 * 60_000;
+
+/**
+ * For work that saves itself while somebody types: the same person changing the same thing again
+ * within ten minutes is one entry, or the log would be nothing but that.
+ */
+export async function recordTyping(entry: AuditEntry, client: PrismaClient | Prisma.TransactionClient = db): Promise<void> {
+  const { meta, ...same } = entry;
+  const known = await client.auditLog.findFirst({
+    where: { ...same, createdAt: { gt: new Date(Date.now() - TYPING_MS) }, ...(meta ? { meta: { equals: meta as Prisma.InputJsonObject } } : {}) },
+    select: { id: true },
+  });
+  if (!known) await recordAudit(entry, client);
+}
+
 /**
  * Appends one audit row. Pass a transaction client as `client` so the entry
  * commits (or rolls back) together with the change it describes.

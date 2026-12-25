@@ -19,6 +19,9 @@ const data: LessonData = { text: { version: "v0", data: "" }, quiz: { version: "
 function fakeServer() {
   const calls: SaveCourseInput[] = [];
   const texts: Array<[version: string, text: unknown]> = [];
+  const lengths: Array<number | null> = [];
+  /** What another tab saved meanwhile. */
+  const stored = { text: data.text };
   const script: Array<"lost" | "conflict" | "busy" | "invalid" | Promise<void>> = [];
   let revision = 1;
   let text = 0;
@@ -40,10 +43,14 @@ function fakeServer() {
       texts.push([version, input.data]);
       return answer(() => ({ ok: true as const, version: `v${(text += 1)}` }));
     },
-    loadLesson: async () => ({ ok: true, lesson: data }),
+    saveMinutes: (_id, minutes) => {
+      lengths.push(minutes);
+      return answer(() => ({ ok: true as const, durationSec: minutes === null ? 95 : minutes * 60 }));
+    },
+    loadLesson: async () => ({ ok: true, lesson: { ...data, text: stored.text } }),
     loadCourse: async () => ({ ok: true, course: { ...course, revision: 50, doc: { ...doc, facts: { ...doc.facts, title: "From server" } } } }),
   };
-  return { api, calls, texts, script };
+  return { api, calls, texts, lengths, stored, script };
 }
 
 const shape = (d: CourseDoc) => d.modules.map((m) => m.lessons.map((l) => l.id).join("")).join("|");
@@ -69,7 +76,8 @@ describe("saving by itself", () => {
     await vi.advanceTimersByTimeAsync(600);
     expect(server.calls).toHaveLength(1);
     expect(server.calls[0]).toMatchObject({ revision: 1, modules: [{ lessons: [{ title: "Hel" }, {}] }, {}] });
-    expect(server.calls[0]!.facts).toBeUndefined();
+    // The whole course goes along: only then can the server tell a repeat from an old copy.
+    expect(server.calls[0]).toMatchObject({ facts: doc.facts, confirmed: [] });
     expect(store.state.save).toBe("saved");
     expect(store.hasUnsaved()).toBe(false);
   });
@@ -115,7 +123,7 @@ describe("saving by itself", () => {
     expect(server.calls).toHaveLength(0);
     store.change({ ...store.doc, facts: { ...store.doc.facts, priceBdt: 9 } });
     await vi.advanceTimersByTimeAsync(5000);
-    expect(server.calls[0]!.facts).toEqual({ priceBdt: 9 });
+    expect(server.calls[0]!.facts).toMatchObject({ title: "Course", priceBdt: 9 });
   });
 });
 
@@ -271,6 +279,82 @@ describe("lesson content", () => {
   });
 });
 
+describe("two tabs with the same lesson", () => {
+  const write = (text: string) => store.edit("a", "TEXT", text, { kind: "TEXT", data: text });
+
+  it("shows the newer text when the lesson is opened again", async () => {
+    await store.openLesson("a");
+    server.stored.text = { version: "v9", data: "From the other tab" };
+    await store.openLesson("a");
+    expect(store.state.lessons.a!.text.data).toBe("From the other tab");
+  });
+
+  it("saves unfinished work over the text it was written over, not over a newer one", async () => {
+    await store.openLesson("a");
+    server.script.push("lost");
+    write("mine");
+    await vi.advanceTimersByTimeAsync(800);
+    server.stored.text = { version: "v9", data: "From the other tab" };
+    server.script.push("conflict");
+    await store.openLesson("a");
+    expect(server.texts).toEqual([["v0", "mine"], ["v0", "mine"]]);
+    expect(store.state.save).toBe("conflict");
+  });
+
+  it("without internet the copy from before will do", async () => {
+    await store.openLesson("a");
+    server.api.loadLesson = () => Promise.reject(new Error("Failed to fetch"));
+    expect(await store.openLesson("a")).toBe(true);
+    expect(await store.openLesson("b")).toBe(false);
+  });
+});
+
+describe("work left behind by a closed page", () => {
+  const half = { form: { half: true }, input: null, version: "q0" };
+
+  it("is back, makes open editors start over, and is saved when it can be", async () => {
+    store.restore({ "a/QUIZ": half, "b/TEXT": { form: "words", input: { kind: "TEXT", data: "words" }, version: "v7" }, "gone/TEXT": half });
+    expect(store.state.epoch).toBe(1);
+    expect(Object.keys(store.state.drafts)).toEqual(["a/QUIZ", "b/TEXT"]);
+    // Its block may not have been saved in time either.
+    expect(store.doc.modules[0]!.lessons.map((l) => l.blocks)).toEqual([["QUIZ"], ["TEXT"]]);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(server.texts).toEqual([["v7", "words"]]);
+    expect(store.state.drafts).toEqual({ "a/QUIZ": half });
+  });
+
+  it("does not replace what is being written now", () => {
+    store.edit("a", "QUIZ", { half: "newer" }, null);
+    store.restore({ "a/QUIZ": half });
+    expect(store.state.drafts["a/QUIZ"]!.form).toEqual({ half: "newer" });
+    expect(store.state.epoch).toBe(0);
+  });
+});
+
+describe("the length of a lesson", () => {
+  it("is saved like everything else, also when the lesson is closed at once", async () => {
+    store.setMinutes("a", 1);
+    store.setMinutes("a", 12);
+    expect(store.hasUnsaved()).toBe(true);
+    expect(await store.flush()).toBe(true);
+    expect(server.lengths).toEqual([12]);
+    expect(store.info("a").durationSec).toBe(720);
+    expect(store.state.minutes).toEqual({});
+  });
+  it("shows the length of the video again when it is emptied", async () => {
+    store.setMinutes("a", null);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(store.info("a").durationSec).toBe(95);
+  });
+  it("goes with a deleted lesson", async () => {
+    store.setMinutes("a", 5);
+    store.remove(["a"]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(server.lengths).toEqual([]);
+    expect(store.state.save).toBe("saved");
+  });
+});
+
 describe("catching up with other tabs", () => {
   it("takes a newer course when everything here is saved, never over unsaved work", async () => {
     typed(store, "mine");
@@ -291,6 +375,24 @@ describe("catching up with other tabs", () => {
     server.script.push("lost");
     typed(store, "two");
     expect(await store.alone(async () => "never")).toBeNull();
+  });
+  it("answers whoever asked for a save while a call ran, and never runs two calls at once", async () => {
+    let free = () => {};
+    const seen: string[] = [];
+    const call = (name: string, wait?: Promise<void>) => store.alone(async () => {
+      seen.push(`${name} in`);
+      await wait;
+      seen.push(`${name} out`);
+    });
+    const first = call("first", new Promise<void>((r) => (free = r)));
+    const second = call("second");
+    await vi.advanceTimersByTimeAsync(0);
+    const opened = store.openLesson("a");
+    free();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all([first, second]);
+    expect(await opened).toBe(true);
+    expect(seen).toEqual(["first in", "first out", "second in", "second out"]);
   });
 });
 

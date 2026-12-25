@@ -7,25 +7,26 @@ import { Icon } from "@/components/ui/Icon";
 import type { Lang } from "@/lib/i18n";
 import { isLessonBlock, type LessonBlockKind } from "@/lib/lesson-blocks";
 import type { MediaLabels } from "@/server/admin/media-labels";
-import { loadCourseAction, loadLessonAction, saveContentAction, saveCourseAction, setPublishedAction } from "@/server/builder/actions";
+import { loadCourseAction, loadLessonAction, saveContentAction, saveCourseAction, setLessonMinutesAction, setPublishedAction } from "@/server/builder/actions";
 import { canPublish, findLesson, LIMITS, publishProblems, type BuilderCourse } from "@/server/builder/model";
 import { AskDialog, Name, QUIET, Sheet, ToastView } from "./bits";
 import { EnvProvider, translator, useBuilder, useEnv, type Env, type Question, type Say } from "./context";
 import { Curriculum } from "./Curriculum";
 import { nameId } from "./editing";
 import { Facts } from "./Facts";
+import { keepDrafts } from "./keep-drafts";
 import { LessonDrawer } from "./LessonDrawer";
 import { Checklist, missingFacts, Phone } from "./Preview";
 import { SaveNote } from "./SaveNote";
 import { BuilderStore, type BuilderApi } from "./store";
 import { Uploads } from "./uploads";
 
-const api: BuilderApi = { loadCourse: loadCourseAction, saveCourse: saveCourseAction, loadLesson: loadLessonAction, saveContent: saveContentAction };
+const api: BuilderApi = { loadCourse: loadCourseAction, saveCourse: saveCourseAction, loadLesson: loadLessonAction, saveContent: saveContentAction, saveMinutes: setLessonMinutesAction };
 const POLL_MS = 4000;
 const TOAST_MS = 7000;
 const OPEN_AT_FIRST = 2;
 
-type Desk = { store: BuilderStore; uploads: Uploads };
+type Desk = { store: BuilderStore; uploads: Uploads; forget?: () => void };
 // Kept outside React: an upload goes on, and the last change is still saved, when the trainer
 // opens another page of the admin.
 const desks = new Map<string, Desk>();
@@ -49,8 +50,15 @@ function deskFor(course: BuilderCourse): Desk {
     return known;
   }
   const desk = newDesk(course);
+  desk.forget = keepDrafts(desk.store);
   desks.set(course.id, desk);
   return desk;
+}
+
+/** The course is deleted. */
+function forgetDesk(courseId: string): void {
+  desks.get(courseId)?.forget?.();
+  desks.delete(courseId);
 }
 
 export function Builder({ course, labels, media, lang }: { course: BuilderCourse; labels: Record<string, string>; media: MediaLabels; lang: Lang }) {
@@ -202,7 +210,7 @@ function Page({ over }: { over: React.ReactNode }) {
 
       <div className="mt-3 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17.5rem]">
         <div role="tabpanel" id="builder-panel" aria-labelledby={`tab-${tab}`} className="min-w-0">
-          {tab === "facts" ? <Facts onForget={() => desks.delete(store.id)} /> : <Curriculum closed={closed} setClosed={setClosed} onOpen={openLesson} />}
+          {tab === "facts" ? <Facts onForget={() => forgetDesk(store.id)} /> : <Curriculum closed={closed} setClosed={setClosed} onOpen={openLesson} />}
         </div>
         <aside aria-label={t("builder.phone.title")} className="hidden xl:sticky xl:top-20 xl:block xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto">
           <p className="mb-2 text-[15px] font-medium text-slate-700">{t("builder.phone.title")}</p>

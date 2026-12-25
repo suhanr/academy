@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { LESSON_BLOCKS, type LessonBlockKind } from "@/lib/lesson-blocks";
-import { setLessonMinutesAction } from "@/server/builder/actions";
 import { EMPTY_INFO, findLesson, hasContent, LIMITS, patchLesson } from "@/server/builder/model";
 import { AddMenu, BLOCK, FIELD, HIT, Name, NumberField, Sheet, Switch } from "./bits";
 import { useBuilder, useEnv, type BuilderKey } from "./context";
@@ -34,16 +33,19 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
   const data = useBuilder((s) => s.lessons[lessonId]);
   const info = useBuilder((s) => s.course.info[lessonId]) ?? EMPTY_INFO;
   const drafts = useBuilder((s) => s.drafts);
-  const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
+  // Editors copy what they show when they appear, so they wait for this opening to finish.
+  const opening = `${lessonId}/${round}/${epoch}`;
+  const [opened, setOpened] = useState({ opening: "", ok: false });
+  const ready = opened.opening === opening;
 
   useEffect(() => {
     let gone = false;
-    void store.openLesson(lessonId).then((ok) => !gone && setFailed(!ok));
+    void store.openLesson(lessonId).then((ok) => !gone && setOpened({ opening, ok }));
     return () => {
       gone = true;
     };
-  }, [store, lessonId, round, epoch]);
+  }, [store, lessonId, opening]);
 
   // The buttons above the text stick right below this header, however high it is.
   const head = useCallback((el: HTMLElement | null) => {
@@ -127,7 +129,7 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
               ))}
             </ul>
           </section>
-        ) : data ? (
+        ) : ready && data ? (
           <section key={`${lessonId}/${active}/${epoch}`} aria-label={t(BLOCK[active].label)}>
             {active === "VIDEO" ? <VideoEditor lessonId={lessonId} /> : null}
             {active === "TEXT" ? <TextEditor lessonId={lessonId} text={data.text.data} /> : null}
@@ -136,7 +138,7 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
             {active === "FILE" ? <FileEditor lessonId={lessonId} files={data.files} /> : null}
             {active === "LIVE" ? <LiveEditor lessonId={lessonId} sessions={data.live} /> : null}
           </section>
-        ) : failed ? (
+        ) : ready && !opened.ok ? (
           <div role="alert" className="border-l-4 border-rose-600 bg-white p-5">
             <p className="text-[16px]">{t("builder.drawer.failed")}</p>
             <button type="button" onClick={() => setRound(round + 1)} className="btn-gloss mt-4">{t("builder.retry")}</button>
@@ -168,25 +170,12 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
 
 /** How long a lesson takes. A video fills it in by itself; the trainer may say something else. */
 function Minutes({ lessonId, durationSec, fromVideo }: { lessonId: string; durationSec: number | null; fromVideo: number | null }) {
-  const env = useEnv();
-  const { store, t } = env;
-  const [wanted, setWanted] = useState<{ minutes: number | null } | null>(null);
-  const round = (sec: number | null) => (sec === null ? null : Math.max(1, Math.round(sec / 60)));
-
-  useEffect(() => {
-    if (!wanted) return;
-    const timer = setTimeout(async () => {
-      const r = await store.alone(() => setLessonMinutesAction(lessonId, wanted.minutes)).catch(() => null);
-      if (r?.ok) store.setInfo(lessonId, { durationSec: r.durationSec });
-      else env.toast({ text: t("builder.failed") });
-      setWanted(null);
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [wanted, lessonId, store, env, t]);
-
+  const { store, t } = useEnv();
+  const typed = useBuilder((s) => s.minutes[lessonId]);
+  const stored = durationSec === null ? null : Math.max(1, Math.round(durationSec / 60));
   return (
     <div>
-      <NumberField label={t("builder.minutes.label")} unit={t("builder.minutes.unit")} min={1} max={1440} value={wanted ? wanted.minutes : round(durationSec)} onChange={(minutes) => setWanted({ minutes })} />
+      <NumberField label={t("builder.minutes.label")} unit={t("builder.minutes.unit")} min={1} max={LIMITS.minutes} value={typed === undefined ? stored : typed} onChange={(minutes) => store.setMinutes(lessonId, minutes)} />
       <p className="mt-1.5 max-w-[15rem] text-[15px] leading-snug text-slate-600">{t(fromVideo ? "builder.minutes.video" : "builder.minutes.hint")}</p>
     </div>
   );

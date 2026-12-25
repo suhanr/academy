@@ -1,4 +1,4 @@
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
@@ -116,9 +116,12 @@ describe("saveCourse: structure", () => {
 describe("lessons from before the builder, with their text in `description`", () => {
   const row = (id: string) => db.lesson.findUniqueOrThrow({ where: { id }, select: { body: true, description: true, blocks: true } });
 
-  it("shows the description as text, and the first save of the list moves it to the text", async () => {
+  it("the migration copies the description to the text; it is not shown as an introduction too", async () => {
     const [old] = await db.lesson.findMany({ orderBy: { position: "asc" } });
     await db.lesson.update({ where: { id: old!.id }, data: { description: "Long reading text " } });
+    await db.$executeRawUnsafe(await readFile("prisma/migrations/20261225180000_lesson_text/migration.sql", "utf8"));
+    // The original stays for the version before.
+    expect(await row(old!.id)).toEqual({ body: "Long reading text ", description: "Long reading text ", blocks: [] });
     const { doc, revision, info } = await load(courseId);
     expect(info[old!.id]!.text).toBe(true);
     expect(doc.modules[0]!.lessons[0]).toMatchObject({ intro: "", blocks: ["TEXT"] });
@@ -127,13 +130,14 @@ describe("lessons from before the builder, with their text in `description`", ()
     expect((await load(courseId)).info[old!.id]!.text).toBe(true);
   });
 
-  it("a short intro next to placed blocks is not text, is kept, and can be edited", async () => {
+  it.each([[["VIDEO", "TEXT"] as const], [[] as const]])("a short intro next to the blocks %j is not text, is kept, and can be edited", async (blocks) => {
     const [l] = await db.lesson.findMany({ orderBy: { position: "asc" } });
-    await db.lesson.update({ where: { id: l!.id }, data: { description: "Intro", blocks: ["VIDEO", "TEXT"] } });
+    await db.lesson.update({ where: { id: l!.id }, data: { description: "Intro", blocks: [...blocks] } });
     const { doc, revision, info } = await load(courseId);
     expect(info[l!.id]!.text).toBe(false);
+    expect(doc.modules[0]!.lessons[0]).toMatchObject({ intro: "Intro", blocks });
     const saved = await saveCourse(courseId, { revision, modules: patchLesson(doc, l!.id, { title: "New name" }).modules }, actorId);
-    expect(await row(l!.id)).toEqual({ body: "", description: "Intro", blocks: ["VIDEO", "TEXT"] });
+    expect(await row(l!.id)).toEqual({ body: "", description: "Intro", blocks });
     await saveCourse(courseId, { revision: saved.revision, modules: patchLesson((await load(courseId)).doc, l!.id, { intro: "" }).modules }, actorId);
     expect((await row(l!.id)).description).toBeNull();
   });
@@ -180,6 +184,24 @@ describe("saveCourse: two tabs and lost answers", () => {
     expect(first.revision).toBeGreaterThan(revision);
     expect(await saveCourse(courseId, input, actorId)).toEqual(first);
     expect(await db.auditLog.count()).toBe(2);
+  });
+  it("an old copy of the course is refused although the only edit in it changes nothing", async () => {
+    const tab = await load(courseId);
+    await saveCourse(courseId, { revision: tab.revision, facts: { description: "From the other tab" } }, actorId);
+    const typed = { ...tab.doc, facts: { ...tab.doc.facts, title: `${tab.doc.facts.title} ` } };
+    await expect(saveCourse(courseId, { revision: tab.revision, ...typed }, actorId)).rejects.toMatchObject(code("CONFLICT"));
+  });
+  it("typing that saves itself again and again is one entry in the change log", async () => {
+    const save = async (title: string) => {
+      const { revision, doc } = await load(courseId);
+      await saveCourse(courseId, { revision, ...doc, facts: { ...doc.facts, title }, modules: patchLesson(doc, doc.modules[0]!.lessons[0]!.id, { title }).modules }, actorId);
+    };
+    for (const title of ["N", "Ne", "New"]) await save(title);
+    const log = () => db.auditLog.findMany({ select: { action: true }, orderBy: { createdAt: "asc" } });
+    expect((await log()).map((e) => e.action).sort()).toEqual(["course.update", "lesson.update"]);
+    await db.auditLog.updateMany({ data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    await save("Later");
+    expect(await log()).toHaveLength(4);
   });
   it("lets only one of two simultaneous saves through", async () => {
     const { revision, doc } = await load(courseId);

@@ -1,9 +1,11 @@
 import { db } from "@/lib/db";
+import { introOf } from "@/server/builder/model";
 
 export type PreviewLesson = {
   id: string;
   title: string;
-  description: string | null;
+  /** One or two lines about the lesson; "" when there are none. */
+  intro: string;
   /** The reading text (markup: src/lib/lesson-text.ts); "" when there is none. */
   body: string;
   durationSec: number | null;
@@ -45,7 +47,7 @@ export async function getPreviewLesson(courseSlug: string, lessonId: string): Pr
   return {
     id: lesson.id,
     title: lesson.title,
-    description: lesson.description,
+    intro: introOf(lesson),
     body: lesson.body,
     durationSec: lesson.durationSec,
     video: lesson.video?.status === "READY" ? { id: lesson.video.id } : null,

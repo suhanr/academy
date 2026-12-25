@@ -1,4 +1,5 @@
 import type { ContentInput, QuizData } from "@/server/builder/content";
+import { newId } from "@/server/builder/model";
 import { parseQuizText, QUIZ_LIMITS, type QuizQuestionInput } from "@/server/learning/quiz-text";
 
 // The quiz as the trainer is typing it: questions may still be half done.
@@ -7,10 +8,9 @@ export type QuizRow = { id: string; text: string; options: string[]; /** -1 unti
 export type QuizForm = { pass: number | null; limit: number | null; negative: number | null; rows: QuizRow[] };
 export type QuizProblem = "text" | "options" | "correct";
 
-let seq = 0;
-const rowId = () => `q${(seq += 1)}`;
-export const blankRow = (): QuizRow => ({ id: rowId(), text: "", options: ["", "", ""], correct: -1, explanation: "" });
-export const rowOf = (q: QuizQuestionInput): QuizRow => ({ id: rowId(), text: q.text, options: q.options, correct: q.correctIndex, explanation: q.explanation ?? "" });
+// Not a counter: rows also come back from an earlier visit (see keep-drafts.ts).
+export const blankRow = (): QuizRow => ({ id: newId(), text: "", options: ["", "", ""], correct: -1, explanation: "" });
+export const rowOf = (q: QuizQuestionInput): QuizRow => ({ id: newId(), text: q.text, options: q.options, correct: q.correctIndex, explanation: q.explanation ?? "" });
 
 export function quizForm(quiz: QuizData | null): QuizForm {
   if (!quiz) return { pass: 60, limit: null, negative: null, rows: [blankRow()] };

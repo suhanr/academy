@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { lessonBlocks, type LessonBlockKind } from "@/lib/lesson-blocks";
 import { lessonStates, type LessonState } from "@/lib/lesson-state";
+import { introOf } from "@/server/builder/model";
 import type { Viewer } from "./access";
 import { lessonCompletion, type LessonCompletion } from "./completion";
 import { listLessonLive, type StudentLiveRow } from "./live";
@@ -94,7 +95,8 @@ export async function getLearnCourse(viewer: Viewer, slug: string): Promise<Lear
 export type LessonView = {
   id: string;
   title: string;
-  description: string | null;
+  /** One or two lines about the lesson; "" when there are none. */
+  intro: string;
   body: string;
   /** The kinds of content that are really there, in the trainer's order. */
   blocks: LessonBlockKind[];
@@ -128,11 +130,11 @@ export async function getLessonView(userId: string, lessonId: string): Promise<L
     listLessonLive(userId, lessonId),
   ]);
   if (!lesson || !completion) return null;
-  const { progress, blocks, ...rest } = lesson;
+  const { progress, blocks, description, ...rest } = lesson;
   const usableQuiz = quiz && quiz.questions.length > 0 ? quiz : null;
   const content = {
     VIDEO: lesson.video?.status === "READY",
-    TEXT: lesson.body.trim() !== "" || !!lesson.description?.trim(),
+    TEXT: lesson.body.trim() !== "",
     QUIZ: usableQuiz !== null,
     PRACTICE: practice !== null,
     FILE: lesson.files.length > 0,
@@ -141,6 +143,7 @@ export async function getLessonView(userId: string, lessonId: string): Promise<L
   return {
     ...rest,
     ...completion,
+    intro: introOf({ body: lesson.body, description }),
     blocks: lessonBlocks(blocks, content).flatMap((b) => (b.filled ? [b.kind] : [])),
     quiz: usableQuiz,
     practice,

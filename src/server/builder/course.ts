@@ -2,10 +2,10 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { lessonBlocks, LESSON_BLOCKS } from "@/lib/lesson-blocks";
-import { recordAudit } from "@/server/audit";
+import { recordAudit, recordTyping } from "@/server/audit";
 import { CourseError, factsSchema, lockCourse, parse, removeStoredFiles } from "@/server/courses/service";
 import { courseInfo } from "./info";
-import { EMPTY_INFO, hasContent, hasOldText, isPrecious, LIMITS, type BuilderCourse, type BuilderModule, type Facts } from "./model";
+import { EMPTY_INFO, hasContent, introOf, isPrecious, LIMITS, type BuilderCourse, type BuilderModule, type Facts } from "./model";
 
 // Loading and saving the course builder's document. These functions do NOT check roles: the
 // guarded actions do.
@@ -50,7 +50,7 @@ export async function getBuilderCourse(courseId: string): Promise<BuilderCourse 
         lessons: m.lessons.map((l) => ({
           id: l.id,
           title: l.title,
-          intro: hasOldText(l) ? "" : (l.description ?? ""),
+          intro: introOf(l),
           isFreePreview: l.isFreePreview,
           // Older lessons have content that nobody ever "placed": the builder shows it all the same.
           blocks: lessonBlocks(l.blocks, hasContent(info[l.id] ?? EMPTY_INFO)).map((b) => b.kind),
@@ -110,11 +110,11 @@ function diffStructure(old: OldModule[], next: BuilderModule[]) {
   const oldLessons = new Map(old.flatMap((m) => m.lessons.map((l) => [l.id, { ...l, moduleId: m.id }] as const)));
   const modules = next.map((m, position) => ({ id: m.id, was: oldModules.get(m.id), data: { title: m.title, subtitle: m.subtitle, position } }));
   const lessons = next.flatMap((m) =>
-    m.lessons.map((l, position) => {
-      const was = oldLessons.get(l.id);
-      const oldText = was && hasOldText(was) ? { body: was.description! } : {};
-      return { id: l.id, was, data: { moduleId: m.id, title: l.title, description: l.intro || null, ...oldText, blocks: [...new Set(l.blocks)], isFreePreview: l.isFreePreview, position } };
-    }),
+    m.lessons.map((l, position) => ({
+      id: l.id,
+      was: oldLessons.get(l.id),
+      data: { moduleId: m.id, title: l.title, description: l.intro || null, blocks: [...new Set(l.blocks)], isFreePreview: l.isFreePreview, position },
+    })),
   );
   const same = (was: object, data: object) => Object.entries(data).every(([k, v]) => JSON.stringify((was as Record<string, unknown>)[k]) === JSON.stringify(v));
   const kept = new Set([...modules, ...lessons].map((x) => x.id));
@@ -194,13 +194,14 @@ async function deletableFiles(tx: Prisma.TransactionClient, courseId: string, le
   return { videos: videos.map((v) => v.id), lessonFiles: lessonFiles.map((f) => f.id) };
 }
 
-/** One entry per kind of change, so the log reads like what the trainer did. */
+/** One entry per kind of change, so the log reads like what the trainer did. Names and texts save while they are typed. */
 async function auditSave(tx: Prisma.TransactionClient, courseId: string, actorId: string, fields: string[], diff: ReturnType<typeof diffStructure>): Promise<void> {
   const log = (action: string, entityType: string, entityId: string, meta?: Record<string, unknown>) => recordAudit({ actorId, action, entityType, entityId, meta }, tx);
-  if (fields.length > 0) await log("course.update", "Course", courseId, { fields });
+  const typed = (action: string, entityType: string, entityId: string, meta: Record<string, unknown>) => recordTyping({ actorId, action, entityType, entityId, meta }, tx);
+  if (fields.length > 0) await typed("course.update", "Course", courseId, { fields });
   for (const m of diff.modules) {
     if (!m.was) await log("module.add", "Module", m.id, { courseId });
-    else if (m.was.title !== m.data.title || m.was.subtitle !== m.data.subtitle) await log("module.rename", "Module", m.id, { courseId });
+    else if (m.was.title !== m.data.title || m.was.subtitle !== m.data.subtitle) await typed("module.rename", "Module", m.id, { courseId });
   }
   for (const l of diff.lessons) {
     if (!l.was) {
@@ -208,7 +209,7 @@ async function auditSave(tx: Prisma.TransactionClient, courseId: string, actorId
       continue;
     }
     const changed = (["title", "description", "blocks"] as const).filter((k) => JSON.stringify(l.was![k]) !== JSON.stringify(l.data[k]));
-    if (changed.length > 0) await log("lesson.update", "Lesson", l.id, { fields: changed, courseId });
+    if (changed.length > 0) await typed("lesson.update", "Lesson", l.id, { fields: changed, courseId });
     if (l.was.isFreePreview !== l.data.isFreePreview) await log(l.data.isFreePreview ? "lesson.previewOn" : "lesson.previewOff", "Lesson", l.id);
   }
   for (const id of diff.goneLessons) await log("lesson.delete", "Lesson", id, { courseId });
