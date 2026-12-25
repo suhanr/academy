@@ -26,11 +26,11 @@ function titleFromName(name: string): string {
 
 /** Removes uploads nobody finished (a closed tab, a lost connection). */
 async function sweepStaleParts(): Promise<void> {
-  const dir = path.join(videoRoot(), "media");
+  const dir = path.join(/*turbopackIgnore: true*/ videoRoot(), "media");
   const names = await readdir(dir).catch(() => [] as string[]);
   for (const name of names) {
     if (!name.endsWith(".part")) continue;
-    const file = path.join(dir, name);
+    const file = path.join(/*turbopackIgnore: true*/ dir, name);
     const info = await stat(file).catch(() => null);
     if (info && Date.now() - info.mtimeMs > STALE_PART_MS) await rm(file, { force: true });
   }

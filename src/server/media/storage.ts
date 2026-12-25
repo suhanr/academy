@@ -18,7 +18,7 @@ export function isMediaId(id: string): boolean {
 
 export function mediaFilePath(id: string): string {
   if (!isMediaId(id)) throw new Error("invalid media id");
-  return path.join(videoRoot(), "media", id);
+  return path.join(/*turbopackIgnore: true*/ videoRoot(), "media", id);
 }
 const sidecar = (id: string, ext: string) => `${mediaFilePath(id)}.${ext}`;
 export const spritePath = (id: string) => sidecar(id, "sprite");
@@ -27,7 +27,7 @@ export const partPath = (id: string) => sidecar(id, "part");
 export const tempPath = (id: string) => sidecar(id, "tmp");
 
 export async function ensureMediaDir(): Promise<void> {
-  await mkdir(path.join(videoRoot(), "media"), { recursive: true });
+  await mkdir(path.join(/*turbopackIgnore: true*/ videoRoot(), "media"), { recursive: true });
 }
 
 export async function writeMediaFile(id: string, data: Buffer): Promise<void> {

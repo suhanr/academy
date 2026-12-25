@@ -23,7 +23,7 @@ export const MAX_LESSON_FILE_BYTES = 4 * 1024 * 1024;
 
 export function lessonFilePath(id: string): string {
   if (!ID.test(id)) throw new Error("invalid lesson file id");
-  return path.join(videoRoot(), "files", id);
+  return path.join(/*turbopackIgnore: true*/ videoRoot(), "files", id);
 }
 
 export async function writeLessonFile(id: string, data: Uint8Array): Promise<void> {
