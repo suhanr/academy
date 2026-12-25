@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { PageHead } from "@/components/home/Section";
 import { Icon } from "@/components/ui/Icon";
-import type { PageKey } from "@/content/pages";
-import { PAGES } from "@/content/pages";
+import { PAGES, type PageKey } from "@/content/pages";
 import { getLang, getT } from "@/lib/i18n";
-import { pageMeta } from "@/lib/page-meta";
+import { pageMeta, SITE_NAME } from "@/lib/page-meta";
 
 export async function infoPageMeta(key: PageKey) {
   const lang = await getLang();
   const { title, intro } = PAGES[key][lang];
-  return pageMeta({ title, description: intro, path: `/${key}`, lang });
+  return pageMeta({ title, description: intro, path: `/${key}`, lang, absoluteTitle: title.includes(SITE_NAME) });
 }
 
 /** The information pages: a list of the parts, then plain text under numbered headings. */

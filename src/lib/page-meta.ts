@@ -3,8 +3,8 @@ import type { Lang } from "@/lib/i18n";
 import { env } from "@/lib/env";
 
 export const SITE_NAME = "Shikhi.AI";
-/** src/app/opengraph-image.png, drawn by hand because the generated kind cannot shape Bangla. */
-const SHARE_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: SITE_NAME };
+/** src/app/opengraph-image.jpg, a drawn picture: the kind Next can generate does not shape Bangla. */
+const SHARE_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "Shikhi.AI: আগে কমন সেন্স, তারপর এআই" };
 
 /** Title, description, canonical address and share card of one public page. */
 export function pageMeta({

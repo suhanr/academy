@@ -9,14 +9,14 @@ describe("pageMeta", () => {
     const m = pageMeta(base);
     expect(String(m.metadataBase)).toBe(new URL(env.APP_URL).href);
     expect(m.alternates?.canonical).toBe("/courses/x");
-    expect(m.openGraph).toMatchObject({ title: "কোর্স · Shikhi.AI", locale: "bn_BD", url: "/courses/x", images: [{ url: "/opengraph-image.png" }] });
+    expect(m.openGraph).toMatchObject({ title: "কোর্স · Shikhi.AI", locale: "bn_BD", url: "/courses/x", images: [{ url: "/opengraph-image.jpg" }] });
     expect(m.twitter).toMatchObject({ card: "summary_large_image", description: "বর্ণনা" });
   });
 
   it("uses a course's own picture only when it is served by this site", () => {
     expect(pageMeta({ ...base, image: "/media/abc?v=1" }).openGraph?.images).toEqual([{ url: "/media/abc?v=1", alt: "কোর্স" }]);
-    expect(pageMeta({ ...base, image: "https://evil.example/x.png" }).openGraph?.images).toMatchObject([{ url: "/opengraph-image.png" }]);
-    expect(pageMeta({ ...base, image: null }).openGraph?.images).toMatchObject([{ url: "/opengraph-image.png" }]);
+    expect(pageMeta({ ...base, image: "https://evil.example/x.png" }).openGraph?.images).toMatchObject([{ url: "/opengraph-image.jpg" }]);
+    expect(pageMeta({ ...base, image: null }).openGraph?.images).toMatchObject([{ url: "/opengraph-image.jpg" }]);
   });
 
   it("does not repeat the site name in a title that already has it", () => {
