@@ -11,7 +11,8 @@ const COURSE_KEYS: Record<CourseErrorCode, MessageKey> = {
   NO_LESSONS: "admin.error.noLessons",
   HAS_ENROLLMENTS: "admin.error.hasEnrollments",
   INVALID_INPUT: "admin.error.invalidInput",
-  INVALID_ORDER: "admin.error.invalidOrder",
+  NOT_READY: "builder.error.notReady",
+  CONFLICT: "builder.error.conflict",
 };
 
 const ORDER_KEYS: Record<OrderErrorCode, MessageKey> = {

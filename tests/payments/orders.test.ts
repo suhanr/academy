@@ -3,7 +3,6 @@ import { db } from "@/lib/db";
 import { OrderError } from "@/server/payments/errors";
 import { ManualGateway, getGateway } from "@/server/payments/gateway";
 import { cancelOrder, createOrder, getPendingOrder, markOrderPaid } from "@/server/payments/orders";
-import { updateCourse } from "@/server/courses/service";
 import { enrollManually } from "@/server/enrollment/service";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
@@ -75,7 +74,7 @@ describe("createOrder", () => {
   it("cancels a stale PENDING order when the course became free before checkout", async () => {
     const course = await makeCourse({ status: "PUBLISHED", priceBdt: 800 });
     const stale = await createOrder(student.id, course.id);
-    await updateCourse(course.id, { priceBdt: 0 }, admin.id);
+    await db.course.update({ where: { id: course.id }, data: { priceBdt: 0 } });
     const free = await createOrder(student.id, course.id);
     expect(free.id).not.toBe(stale.id);
     expect(free.status).toBe("PAID");
@@ -115,7 +114,7 @@ describe("createOrder", () => {
   it("keeps the price snapshot after the course price changes", async () => {
     const course = await makeCourse({ status: "PUBLISHED", priceBdt: 1000 });
     const order = await createOrder(student.id, course.id);
-    await updateCourse(course.id, { priceBdt: 4000 }, admin.id);
+    await db.course.update({ where: { id: course.id }, data: { priceBdt: 4000 } });
     const again = await createOrder(student.id, course.id);
     expect(again.id).toBe(order.id);
     expect(again.amountBdt).toBe(1000);

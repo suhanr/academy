@@ -8,27 +8,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/server/auth/guards";
-import {
-  addLesson,
-  addModule,
-  createCourse,
-  deleteCourse,
-  deleteLesson,
-  deleteModule,
-  publishCourse,
-  reorderLessons,
-  reorderModules,
-  renameModule,
-  unpublishCourse,
-  updateCourse,
-  updateLesson,
-} from "@/server/courses/service";
-import { CATEGORIES, COVER_THEMES, LEVELS } from "@/lib/catalog-meta";
+import { createCourse, deleteCourse } from "@/server/courses/service";
 import { enrollManually } from "@/server/enrollment/service";
 import { cancelLiveSession, createLiveSession } from "@/server/learning/live";
-import { deleteQuiz, saveQuiz } from "@/server/learning/quiz";
-import { parseQuizText } from "@/server/learning/quiz-text";
-import { deleteVideo, retryVideo } from "@/server/video/upload";
 import { setSetting } from "@/server/settings/service";
 import { deleteMedia, updateMedia } from "@/server/media/service";
 import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
@@ -36,7 +18,6 @@ import { createCoupon, deleteCoupon, setCouponActive } from "@/server/payments/c
 import { createNotice, deleteNotice, NOTICE_KINDS } from "@/server/portal/notices";
 import { createAssignment, deleteAssignment, gradeSubmission } from "@/server/portal/assignments";
 import { parseCardText, saveDeck } from "@/server/study/flashcards";
-import { setLessonPreview } from "@/server/study/preview";
 import { deleteReport, resolveReport } from "@/server/study/reports";
 import { deleteRequest, REQUEST_STATUSES, setRequestStatus } from "@/server/study/requests";
 import type { AdminCreateResult, AdminResult } from "./result";
@@ -45,7 +26,6 @@ import { runAdminAction } from "./run";
 const INVALID = { ok: false, error: "admin.error.invalidInput" } as const;
 
 const idField = z.string().min(1).max(100);
-const idList = z.array(idField).max(500);
 const shortText = z.string().max(1000);
 const longText = z.string().max(30_000);
 
@@ -63,43 +43,9 @@ const wholeNumber = z
   .pipe(z.string().regex(/^\d{1,8}$/))
   .transform(Number);
 
-// Only the title is needed to start a course; the rest is filled in on the edit page.
-const createForm = z.object({
-  title: shortText,
-  summary: shortText.default(""),
-  description: longText.default(""),
-  priceBdt: wholeNumber.default(0),
-});
+// Only the name is needed to start a course; the rest is filled in in the builder.
+const createForm = z.object({ title: shortText });
 
-const updateForm = z.object({
-  title: shortText.optional(),
-  summary: shortText.optional(),
-  description: longText.optional(),
-  priceBdt: wholeNumber.optional(),
-  thumbnailUrl: z.string().max(2048).optional(),
-  category: z.enum(["", ...CATEGORIES]).optional(),
-  level: z.enum(LEVELS).optional(),
-  instructorName: z.string().max(100).optional(),
-  instructorTitle: z.string().max(150).optional(),
-  instructorBio: z.string().max(1500).optional(),
-  instructorImage: z.string().max(300).optional(),
-  outcomes: z.string().max(3000).optional(),
-  requirements: z.string().max(2000).optional(),
-  coverTheme: wholeNumber.pipe(z.number().int().min(0).max(COVER_THEMES - 1)).optional(),
-});
-
-const moduleForm = z.object({ title: shortText });
-const lessonForm = z.object({
-  title: shortText,
-  description: longText.optional(),
-  durationMinutes: wholeNumber.optional(),
-});
-const quizForm = z.object({
-  passPercent: wholeNumber.pipe(z.number().int().min(1).max(100)),
-  timeLimitMin: wholeNumber.pipe(z.number().int().min(1).max(600)).optional(),
-  negativePercent: wholeNumber.pipe(z.number().int().min(0).max(100)).optional(),
-  questions: z.string().max(60_000),
-});
 const liveForm = z.object({
   title: shortText.pipe(z.string().trim().min(1)),
   description: z.string().max(2000).optional(),
@@ -135,69 +81,12 @@ function refreshAdmin(): void {
 
 export async function createCourseAction(form: FormData): Promise<AdminCreateResult> {
   const admin = await requireAdmin();
-  const fields = pick(form, ["title", "summary", "description", "priceBdt"]);
-  if (!fields) return INVALID;
-  const parsed = createForm.safeParse(dropEmpty(fields, ["summary", "description", "priceBdt"]));
+  const parsed = createForm.safeParse(pick(form, ["title"]));
   if (!parsed.success) return INVALID;
   return runAdminAction("createCourseAction", async () => {
-    const course = await createCourse(parsed.data, admin.id);
+    const course = await createCourse({ title: parsed.data.title, summary: "", description: "", priceBdt: 0 }, admin.id);
     refreshAdmin();
     return { ok: true as const, id: course.id };
-  });
-}
-
-export async function updateCourseAction(courseId: string, form: FormData): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(courseId);
-  const fields = pick(form, [
-    "title",
-    "summary",
-    "description",
-    "priceBdt",
-    "thumbnailUrl",
-    "category",
-    "level",
-    "instructorName",
-    "instructorTitle",
-    "instructorBio",
-    "instructorImage",
-    "outcomes",
-    "requirements",
-    "coverTheme",
-  ]);
-  if (!id.success || !fields) return INVALID;
-  const parsed = updateForm.safeParse(dropEmpty(fields, ["priceBdt", "coverTheme"]));
-  if (!parsed.success) return INVALID;
-  // Known fields only: anything else in the form (status, slug, ...) is ignored.
-  const { thumbnailUrl, ...rest } = parsed.data;
-  const patch: Parameters<typeof updateCourse>[1] = { ...rest };
-  if (thumbnailUrl !== undefined) patch.thumbnailUrl = thumbnailUrl.trim() === "" ? null : thumbnailUrl.trim();
-  return runAdminAction("updateCourseAction", async () => {
-    await updateCourse(id.data, patch, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function publishCourseAction(courseId: string): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(courseId);
-  if (!id.success) return INVALID;
-  return runAdminAction("publishCourseAction", async () => {
-    await publishCourse(id.data, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function unpublishCourseAction(courseId: string): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(courseId);
-  if (!id.success) return INVALID;
-  return runAdminAction("unpublishCourseAction", async () => {
-    await unpublishCourse(id.data, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
   });
 }
 
@@ -212,65 +101,6 @@ export async function deleteCourseAction(courseId: string): Promise<AdminResult>
     revalidatePath("/admin");
     revalidatePath("/admin/courses");
     revalidatePath("/courses", "layout");
-    return { ok: true as const };
-  });
-}
-
-export async function addModuleAction(courseId: string, form: FormData): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(courseId);
-  const parsed = moduleForm.safeParse(pick(form, ["title"]));
-  if (!id.success || !parsed.success) return INVALID;
-  return runAdminAction("addModuleAction", async () => {
-    await addModule(id.data, parsed.data.title, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function addLessonAction(moduleId: string, form: FormData): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(moduleId);
-  const fields = pick(form, ["title", "description", "durationMinutes"]);
-  if (!id.success || !fields) return INVALID;
-  const parsed = lessonForm.safeParse(dropEmpty(fields, ["description", "durationMinutes"]));
-  if (!parsed.success) return INVALID;
-  const { title, description, durationMinutes } = parsed.data;
-  return runAdminAction("addLessonAction", async () => {
-    await addLesson(
-      id.data,
-      {
-        title,
-        ...(description !== undefined ? { description } : {}),
-        ...(durationMinutes !== undefined ? { durationSec: durationMinutes * 60 } : {}),
-      },
-      admin.id,
-    );
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function reorderModulesAction(courseId: string, orderedIds: string[]): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(courseId);
-  const ids = idList.safeParse(orderedIds);
-  if (!id.success || !ids.success) return INVALID;
-  return runAdminAction("reorderModulesAction", async () => {
-    await reorderModules(id.data, ids.data, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function reorderLessonsAction(moduleId: string, orderedIds: string[]): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(moduleId);
-  const ids = idList.safeParse(orderedIds);
-  if (!id.success || !ids.success) return INVALID;
-  return runAdminAction("reorderLessonsAction", async () => {
-    await reorderLessons(id.data, ids.data, admin.id);
-    refreshAdmin();
     return { ok: true as const };
   });
 }
@@ -303,59 +133,6 @@ export async function enrollManuallyAction(form: FormData): Promise<AdminResult>
   if (!parsed.success) return INVALID;
   return runAdminAction("enrollManuallyAction", async () => {
     await enrollManually(parsed.data.email, parsed.data.courseId, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function saveQuizAction(lessonId: string, form: FormData): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(lessonId);
-  const fields = pick(form, ["passPercent", "timeLimitMin", "negativePercent", "questions"]);
-  if (!fields) return INVALID;
-  const parsed = quizForm.safeParse(dropEmpty(fields, ["timeLimitMin", "negativePercent"]));
-  if (!id.success || !parsed.success) return INVALID;
-  const questions = parseQuizText(parsed.data.questions);
-  if (!questions) return { ok: false, error: "admin.error.quizFormat" };
-  return runAdminAction("saveQuizAction", async () => {
-    await saveQuiz(
-      id.data,
-      { passPercent: parsed.data.passPercent, timeLimitMin: parsed.data.timeLimitMin ?? null, negativePercent: parsed.data.negativePercent ?? 0, questions },
-      admin.id,
-    );
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function deleteQuizAction(lessonId: string): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(lessonId);
-  if (!id.success) return INVALID;
-  return runAdminAction("deleteQuizAction", async () => {
-    await deleteQuiz(id.data, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function deleteVideoAction(lessonId: string): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(lessonId);
-  if (!id.success) return INVALID;
-  return runAdminAction("deleteVideoAction", async () => {
-    await deleteVideo(id.data, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function retryVideoAction(lessonId: string): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(lessonId);
-  if (!id.success) return INVALID;
-  return runAdminAction("retryVideoAction", async () => {
-    await retryVideo(id.data, admin.id);
     refreshAdmin();
     return { ok: true as const };
   });
@@ -397,69 +174,6 @@ export async function cancelLiveSessionAction(sessionId: string): Promise<AdminR
     await cancelLiveSession(id.data, admin.id);
     refreshAdmin();
     revalidatePath("/live");
-    return { ok: true as const };
-  });
-}
-
-const lessonEditForm = z.object({
-  title: shortText.pipe(z.string().trim().min(1)),
-  description: longText.optional(),
-  durationMinutes: wholeNumber.optional(),
-});
-
-export async function updateLessonAction(lessonId: string, form: FormData): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(lessonId);
-  const fields = pick(form, ["title", "description", "durationMinutes"]);
-  if (!id.success || !fields) return INVALID;
-  const parsed = lessonEditForm.safeParse(dropEmpty(fields, ["durationMinutes"]));
-  if (!parsed.success) return INVALID;
-  const { title, description, durationMinutes } = parsed.data;
-  return runAdminAction("updateLessonAction", async () => {
-    await updateLesson(
-      id.data,
-      {
-        title,
-        description: description?.trim() ? description : null,
-        durationSec: durationMinutes !== undefined ? durationMinutes * 60 : null,
-      },
-      admin.id,
-    );
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function deleteLessonAction(lessonId: string): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(lessonId);
-  if (!id.success) return INVALID;
-  return runAdminAction("deleteLessonAction", async () => {
-    await deleteLesson(id.data, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function renameModuleAction(moduleId: string, form: FormData): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(moduleId);
-  const parsed = moduleForm.safeParse(pick(form, ["title"]));
-  if (!id.success || !parsed.success) return INVALID;
-  return runAdminAction("renameModuleAction", async () => {
-    await renameModule(id.data, parsed.data.title, admin.id);
-    refreshAdmin();
-    return { ok: true as const };
-  });
-}
-
-export async function deleteModuleAction(moduleId: string): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(moduleId);
-  if (!id.success) return INVALID;
-  return runAdminAction("deleteModuleAction", async () => {
-    await deleteModule(id.data, admin.id);
-    refreshAdmin();
     return { ok: true as const };
   });
 }
@@ -663,18 +377,6 @@ export async function saveHomeSettingsAction(form: FormData): Promise<AdminResul
   return runAdminAction("saveHomeSettingsAction", async () => {
     await setSetting("home.featuredCourse", featured.data);
     revalidatePath("/", "layout");
-    return { ok: true as const };
-  });
-}
-
-export async function setLessonPreviewAction(lessonId: string, value: boolean): Promise<AdminResult> {
-  const admin = await requireAdmin();
-  const id = idField.safeParse(lessonId);
-  if (!id.success || typeof value !== "boolean") return INVALID;
-  return runAdminAction("setLessonPreviewAction", async () => {
-    await setLessonPreview(id.data, value, admin.id);
-    refreshAdmin();
-    revalidatePath("/learn", "layout");
     return { ok: true as const };
   });
 }

@@ -2,17 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/server/audit";
 import { CourseError } from "@/server/courses/errors";
-import {
-  addLesson,
-  addModule,
-  createCourse,
-  deleteCourse,
-  publishCourse,
-  reorderLessons,
-  reorderModules,
-  unpublishCourse,
-  updateCourse,
-} from "@/server/courses/service";
+import { createCourse, deleteCourse, publishCourse, unpublishCourse } from "@/server/courses/service";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
 let actorId: string;
@@ -122,79 +112,29 @@ describe("createCourse", () => {
   });
 });
 
-describe("updateCourse", () => {
-  it("updates only the given fields, never the slug, and audits field names only", async () => {
-    const c = await createCourse(valid, actorId);
-    const u = await updateCourse(c.id, { title: "Totally New", priceBdt: 0 }, actorId);
-    expect(u).toMatchObject({ title: "Totally New", priceBdt: 0, slug: "ai-basics", summary: "Short" });
-    const rows = await audits({ action: "course.update" });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ actorId, entityType: "Course", entityId: c.id });
-    expect(rows[0].meta).toEqual({ fields: ["title", "priceBdt"] });
-  });
-
-  it("sets and clears the thumbnail", async () => {
-    const c = await createCourse(valid, actorId);
-    expect((await updateCourse(c.id, { thumbnailUrl: "https://x.test/a.png" }, actorId)).thumbnailUrl).toBe(
-      "https://x.test/a.png",
-    );
-    expect((await updateCourse(c.id, { thumbnailUrl: "/img/a.png" }, actorId)).thumbnailUrl).toBe("/img/a.png");
-    expect((await updateCourse(c.id, { thumbnailUrl: null }, actorId)).thumbnailUrl).toBeNull();
-  });
-
-  it.each([
-    ["javascript url", { thumbnailUrl: "javascript:alert(1)" }],
-    ["data url", { thumbnailUrl: "data:text/html,x" }],
-    ["protocol-relative", { thumbnailUrl: "//evil.test/a.png" }],
-    ["backslash trick", { thumbnailUrl: "/\\evil.test" }],
-    ["relative without slash", { thumbnailUrl: "img/a.png" }],
-    ["empty string", { thumbnailUrl: "" }],
-    ["negative price", { priceBdt: -5 }],
-    ["fractional price", { priceBdt: 1.5 }],
-    ["empty title", { title: " " }],
-    ["unknown key (slug)", { slug: "hacked" }],
-    ["unknown key (status)", { status: "PUBLISHED" }],
-    ["empty patch", {}],
-  ])("rejects %s with INVALID_INPUT and writes nothing", async (_n, patch) => {
-    const c = await createCourse(valid, actorId);
-    await expectCourseError(updateCourse(c.id, patch as never, actorId), "INVALID_INPUT");
-    expect(await db.auditLog.count({ where: { action: "course.update" } })).toBe(0);
-    const after = await db.course.findUniqueOrThrow({ where: { id: c.id } });
-    expect(after.slug).toBe("ai-basics");
-    expect(after.status).toBe("DRAFT");
-  });
-
-  it("ignores keys explicitly set to undefined", async () => {
-    const c = await createCourse(valid, actorId);
-    const u = await updateCourse(c.id, { title: "New", summary: undefined }, actorId);
-    expect(u.summary).toBe("Short");
-    expect((await audits({ action: "course.update" }))[0].meta).toEqual({ fields: ["title"] });
-  });
-
-  it("throws NOT_FOUND for an unknown id", async () => {
-    await expectCourseError(updateCourse("nope", { title: "x" }, actorId), "NOT_FOUND");
-    expect(await db.auditLog.count()).toBe(0);
-  });
-});
-
 describe("publishCourse / unpublishCourse", () => {
-  it("refuses a course without lessons (even with an empty module)", async () => {
+  /** A course with one module per list; every name becomes a lesson with some text. */
+  async function courseWith(...modules: string[][]) {
     const c = await createCourse(valid, actorId);
-    await expectCourseError(publishCourse(c.id, actorId), "NO_LESSONS");
-    await addModule(c.id, "M1", actorId);
+    for (const [position, names] of modules.entries()) {
+      await db.module.create({
+        data: { courseId: c.id, title: `M${position}`, position, lessons: { create: names.map((title, i) => ({ title, position: i, body: "Text" })) } },
+      });
+    }
+    return c;
+  }
+
+  it("refuses a course without lessons (even with an empty module)", async () => {
+    const c = await courseWith([]);
     await expectCourseError(publishCourse(c.id, actorId), "NO_LESSONS");
     expect(await db.auditLog.count({ where: { action: "course.publish" } })).toBe(0);
     expect((await db.course.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("DRAFT");
   });
 
-  it("publishes after addModule + addLesson, then unpublishes, one audit each", async () => {
-    const c = await createCourse(valid, actorId);
-    const m = await addModule(c.id, "M1", actorId);
-    await addLesson(m.id, { title: "L1" }, actorId);
-    const p = await publishCourse(c.id, actorId);
-    expect(p.status).toBe("PUBLISHED");
-    const u = await unpublishCourse(c.id, actorId);
-    expect(u.status).toBe("DRAFT");
+  it("publishes, then unpublishes, one audit each", async () => {
+    const c = await courseWith([], ["L1"]);
+    expect((await publishCourse(c.id, actorId)).status).toBe("PUBLISHED");
+    expect((await unpublishCourse(c.id, actorId)).status).toBe("DRAFT");
     for (const action of ["course.publish", "course.unpublish"]) {
       const rows = await audits({ action });
       expect(rows).toHaveLength(1);
@@ -202,11 +142,15 @@ describe("publishCourse / unpublishCourse", () => {
     }
   });
 
-  it("counts lessons across all modules", async () => {
-    const c = await createCourse(valid, actorId);
-    await addModule(c.id, "empty", actorId);
-    const m2 = await addModule(c.id, "has lesson", actorId);
-    await addLesson(m2.id, { title: "L" }, actorId);
+  it("refuses while a lesson has no name or nothing in it", async () => {
+    await expectCourseError(publishCourse((await courseWith(["L1", " "])).id, actorId), "NOT_READY");
+    const c = await courseWith(["L1", "L2"]);
+    const l2 = await db.lesson.findFirstOrThrow({ where: { title: "L2" }, orderBy: { createdAt: "desc" } });
+    await db.lesson.update({ where: { id: l2.id }, data: { body: " \n ", blocks: ["TEXT"] } });
+    await expectCourseError(publishCourse(c.id, actorId), "NOT_READY");
+    const video = await db.video.create({ data: { lessonId: l2.id, originalName: "v", sizeBytes: 1, keyHex: "00", status: "PROCESSING" } });
+    await expectCourseError(publishCourse(c.id, actorId), "NOT_READY");
+    await db.video.update({ where: { id: video.id }, data: { status: "READY" } });
     expect((await publishCourse(c.id, actorId)).status).toBe("PUBLISHED");
   });
 
@@ -214,142 +158,6 @@ describe("publishCourse / unpublishCourse", () => {
     await expectCourseError(publishCourse("nope", actorId), "NOT_FOUND");
     await expectCourseError(unpublishCourse("nope", actorId), "NOT_FOUND");
     expect(await db.auditLog.count()).toBe(0);
-  });
-});
-
-describe("addModule / addLesson", () => {
-  it("appends modules and lessons at the end with audit entries", async () => {
-    const c = await createCourse(valid, actorId);
-    const m1 = await addModule(c.id, "  First ", actorId);
-    const m2 = await addModule(c.id, "Second", actorId);
-    expect(m1.title).toBe("First");
-    expect(m2.position).toBeGreaterThan(m1.position);
-    const l1 = await addLesson(m1.id, { title: "A", description: "d", durationSec: 90 }, actorId);
-    const l2 = await addLesson(m1.id, { title: "B" }, actorId);
-    expect(l1).toMatchObject({ description: "d", durationSec: 90, moduleId: m1.id });
-    expect(l2.position).toBeGreaterThan(l1.position);
-    const mods = await audits({ action: "module.add" });
-    const lessons = await audits({ action: "lesson.add" });
-    expect(mods).toHaveLength(2);
-    expect(lessons).toHaveLength(2);
-    expect(mods[0]).toMatchObject({ actorId, entityType: "Module", entityId: m1.id });
-    expect(mods[0].meta).toEqual({ courseId: c.id });
-    expect(lessons[0]).toMatchObject({ actorId, entityType: "Lesson", entityId: l1.id });
-    expect(lessons[0].meta).toEqual({ moduleId: m1.id, courseId: c.id });
-  });
-
-  it("appends after existing seeded content (makeCourse positions start at 1)", async () => {
-    const seeded = await makeCourse({ lessons: 2 });
-    const mod = await db.module.findFirstOrThrow({ where: { courseId: seeded.id } });
-    const m = await addModule(seeded.id, "New", actorId);
-    expect(m.position).toBe(mod.position + 1);
-    const l = await addLesson(mod.id, { title: "New" }, actorId);
-    expect(l.position).toBe(3);
-  });
-
-  it("gives concurrent adds distinct, consecutive positions", async () => {
-    const c = await createCourse(valid, actorId);
-    const mods = await Promise.all(
-      Array.from({ length: 5 }, (_, i) => addModule(c.id, `M${i}`, actorId)),
-    );
-    expect(mods.map((m) => m.position).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
-    const lessons = await Promise.all(
-      Array.from({ length: 5 }, (_, i) => addLesson(mods[0].id, { title: `L${i}` }, actorId)),
-    );
-    expect(lessons.map((l) => l.position).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
-  });
-
-  it.each([
-    ["empty module title", ""],
-    ["long module title", "x".repeat(201)],
-  ])("rejects %s", async (_n, moduleTitle) => {
-    const c = await createCourse(valid, actorId);
-    await expectCourseError(addModule(c.id, moduleTitle, actorId), "INVALID_INPUT");
-    expect(await db.auditLog.count({ where: { action: "module.add" } })).toBe(0);
-  });
-
-  it.each([
-    ["empty title", { title: "" }],
-    ["negative duration", { title: "x", durationSec: -1 }],
-    ["fractional duration", { title: "x", durationSec: 1.5 }],
-    ["long description", { title: "x", description: "x".repeat(20_001) }],
-  ])("rejects lesson with %s", async (_n, input) => {
-    const c = await createCourse(valid, actorId);
-    const m = await addModule(c.id, "M", actorId);
-    await expectCourseError(addLesson(m.id, input, actorId), "INVALID_INPUT");
-    expect(await db.lesson.count()).toBe(0);
-    expect(await db.auditLog.count({ where: { action: "lesson.add" } })).toBe(0);
-  });
-
-  it("throws NOT_FOUND for unknown parents", async () => {
-    await expectCourseError(addModule("nope", "M", actorId), "NOT_FOUND");
-    await expectCourseError(addLesson("nope", { title: "L" }, actorId), "NOT_FOUND");
-    expect(await db.auditLog.count()).toBe(0);
-  });
-});
-
-describe("reorderModules / reorderLessons", () => {
-  async function setup() {
-    const c = await createCourse(valid, actorId);
-    const m = await Promise.all([addModule(c.id, "A", actorId), addModule(c.id, "B", actorId)]);
-    const mods = await db.module.findMany({ where: { courseId: c.id }, orderBy: { position: "asc" } });
-    const lessons = [];
-    for (const t of ["L1", "L2", "L3"]) lessons.push(await addLesson(mods[0].id, { title: t }, actorId));
-    return { c, mods, m, lessons };
-  }
-
-  it("persists the new lesson order as positions 0..n-1 with one audit entry", async () => {
-    const { mods, lessons } = await setup();
-    const ids = [lessons[2].id, lessons[0].id, lessons[1].id];
-    await reorderLessons(mods[0].id, ids, actorId);
-    const rows = await db.lesson.findMany({ where: { moduleId: mods[0].id }, orderBy: { position: "asc" } });
-    expect(rows.map((r) => r.id)).toEqual(ids);
-    expect(rows.map((r) => r.position)).toEqual([0, 1, 2]);
-    const a = await audits({ action: "lesson.reorder" });
-    expect(a).toHaveLength(1);
-    expect(a[0]).toMatchObject({ actorId, entityType: "Module", entityId: mods[0].id });
-    expect(a[0].meta).toEqual({ orderedIds: ids });
-  });
-
-  it("persists the new module order", async () => {
-    const { c, mods } = await setup();
-    const ids = [mods[1].id, mods[0].id];
-    await reorderModules(c.id, ids, actorId);
-    const rows = await db.module.findMany({ where: { courseId: c.id }, orderBy: { position: "asc" } });
-    expect(rows.map((r) => r.id)).toEqual(ids);
-    expect(rows.map((r) => r.position)).toEqual([0, 1]);
-    const a = await audits({ action: "module.reorder" });
-    expect(a).toHaveLength(1);
-    expect(a[0]).toMatchObject({ actorId, entityType: "Course", entityId: c.id });
-  });
-
-  it.each([
-    ["missing id", (ids: string[]) => ids.slice(1)],
-    ["extra id", (ids: string[]) => [...ids, "ghost"]],
-    ["duplicate id", (ids: string[]) => [ids[0], ids[0], ids[1]]],
-    ["wrong id", (ids: string[]) => [ids[0], ids[1], "ghost"]],
-    ["empty list", () => []],
-  ])("rejects lesson order with %s and changes nothing", async (_n, mutate) => {
-    const { mods, lessons } = await setup();
-    const before = lessons.map((l) => l.id);
-    await expectCourseError(reorderLessons(mods[0].id, mutate(before), actorId), "INVALID_ORDER");
-    const rows = await db.lesson.findMany({ where: { moduleId: mods[0].id }, orderBy: { position: "asc" } });
-    expect(rows.map((r) => r.id)).toEqual(before);
-    expect(await db.auditLog.count({ where: { action: "lesson.reorder" } })).toBe(0);
-  });
-
-  it("rejects module order with ids from another course", async () => {
-    const { c, mods } = await setup();
-    const other = await makeCourse();
-    const foreign = await db.module.findFirstOrThrow({ where: { courseId: other.id } });
-    await expectCourseError(reorderModules(c.id, [mods[0].id, foreign.id], actorId), "INVALID_ORDER");
-    await expectCourseError(reorderModules(c.id, "nope" as unknown as string[], actorId), "INVALID_ORDER");
-    expect(await db.auditLog.count({ where: { action: "module.reorder" } })).toBe(0);
-  });
-
-  it("throws NOT_FOUND for unknown parents", async () => {
-    await expectCourseError(reorderModules("nope", [], actorId), "NOT_FOUND");
-    await expectCourseError(reorderLessons("nope", [], actorId), "NOT_FOUND");
   });
 });
 

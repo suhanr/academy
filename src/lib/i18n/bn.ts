@@ -173,7 +173,6 @@ export const bn: Record<MessageKey, string> = {
   "admin.error.notFound": "এই বিষয়টি আর নেই। অনুগ্রহ করে পেজটি রিফ্রেশ করুন।",
   "admin.error.noLessons": "কোর্স প্রকাশের আগে অন্তত একটি পাঠ যোগ করুন।",
   "admin.error.hasEnrollments": "এই কোর্সে অর্ডার বা ভর্তি আছে, তাই মোছা যাবে না। বরং প্রকাশ বন্ধ করুন।",
-  "admin.error.invalidOrder": "এর মধ্যে তালিকাটি বদলে গেছে। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।",
   "admin.error.alreadyPaid": "অর্ডারটি আগেই পরিশোধিত, তাই বাতিল করা যাবে না।",
   "admin.error.orderCancelled": "অর্ডারটি বাতিল হয়ে গেছে, তাই পরিশোধিত করা যাবে না।",
   "admin.error.alreadyEnrolled": "শিক্ষার্থী ইতিমধ্যে এই কোর্সে ভর্তি আছেন।",

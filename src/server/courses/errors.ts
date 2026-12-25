@@ -1,9 +1,11 @@
 export type CourseErrorCode =
   | "NOT_FOUND"
   | "NO_LESSONS"
+  | "NOT_READY"
   | "HAS_ENROLLMENTS"
   | "INVALID_INPUT"
-  | "INVALID_ORDER";
+  /** Someone (another tab) changed it since this copy was loaded. */
+  | "CONFLICT";
 
 export class CourseError extends Error {
   readonly code: CourseErrorCode;

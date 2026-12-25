@@ -173,7 +173,6 @@ export const en = {
   "admin.error.notFound": "That item no longer exists. Please refresh the page.",
   "admin.error.noLessons": "Add at least one lesson before publishing this course.",
   "admin.error.hasEnrollments": "This course has orders or enrollments, so it cannot be deleted. Unpublish it instead.",
-  "admin.error.invalidOrder": "The list changed in the meantime. Please refresh the page and try again.",
   "admin.error.alreadyPaid": "This order is already paid and cannot be cancelled.",
   "admin.error.orderCancelled": "This order was cancelled and cannot be marked paid.",
   "admin.error.alreadyEnrolled": "The student is already enrolled in this course.",

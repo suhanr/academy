@@ -25,13 +25,17 @@ vi.mock("next/navigation", () => ({
 import { db } from "@/lib/db";
 import { ForbiddenError } from "@/server/auth/guards";
 import { createSession } from "@/server/auth/session";
-import * as actions from "@/server/admin/actions";
+import * as adminActions from "@/server/admin/actions";
+import * as builderActions from "@/server/builder/actions";
+import { getLessonData } from "@/server/builder/content";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
 type Fixtures = {
   draftCourseId: string;
   spareCourseId: string;
-  moduleId: string;
+  draftRevision: number;
+  textVersion: string;
+  fileId: string;
   lessonIds: string[];
   orderId: string;
   targetEmail: string;
@@ -55,19 +59,28 @@ function fd(fields: Record<string, string>): FormData {
 function argsFor(fx: Fixtures): Record<string, unknown[]> {
   return {
     createCourseAction: [
-      fd({ title: "Sneaky", summary: "s", description: "d", priceBdt: "500" }),
+      fd({ title: "Sneaky" }),
     ],
-    updateCourseAction: [
-      fx.draftCourseId,
-      fd({ title: "Hijacked", summary: "s", description: "d", priceBdt: "1" }),
-    ],
-    publishCourseAction: [fx.draftCourseId],
-    unpublishCourseAction: [fx.publishedCourseId],
     deleteCourseAction: [fx.spareCourseId],
-    addModuleAction: [fx.draftCourseId, fd({ title: "Extra module" })],
-    addLessonAction: [fx.moduleId, fd({ title: "Extra lesson" })],
-    reorderModulesAction: [fx.draftCourseId, [fx.moduleId]],
-    reorderLessonsAction: [fx.moduleId, [...fx.lessonIds].reverse()],
+    loadCourseAction: [fx.draftCourseId],
+    saveCourseAction: [
+      fx.draftCourseId,
+      { revision: fx.draftRevision, facts: { title: "Hijacked" }, modules: [], confirmed: fx.lessonIds },
+    ],
+    setPublishedAction: [fx.publishedCourseId, false],
+    duplicateCourseAction: [fx.draftCourseId, "Sneaky"],
+    loadLessonAction: [fx.draftCourseId, fx.lessonIds[0]],
+    saveContentAction: [fx.lessonIds[0], fx.textVersion, { kind: "TEXT", data: "Hijacked" }],
+    clearBlockAction: [fx.lessonIds[0], "TEXT"],
+    setLessonMinutesAction: [fx.lessonIds[0], 5],
+    renameLessonFileAction: [fx.fileId, "Hijacked"],
+    deleteLessonFileAction: [fx.fileId],
+    saveLessonLiveAction: [
+      fx.draftCourseId,
+      fx.lessonIds[0],
+      null,
+      { title: "Sneaky", startsAt: "2099-01-01T10:00", durationMin: 60, capacity: 10, meetingUrl: "https://meet.example.com/x" },
+    ],
     markOrderPaidAction: [fx.orderId],
     cancelOrderAction: [fx.orderId],
     updateMediaAction: [
@@ -79,12 +92,6 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
     enrollManuallyAction: [
       fd({ email: fx.targetEmail, courseId: fx.draftCourseId }),
     ],
-    saveQuizAction: [
-      fx.lessonIds[0],
-      fd({ passPercent: "60", questions: "Q?\n* a\n- b" }),
-    ],
-    deleteQuizAction: [fx.lessonIds[0]],
-    deleteVideoAction: [fx.lessonIds[0]],
     retryVideoAction: [fx.lessonIds[0]],
     createLiveSessionAction: [
       fx.draftCourseId,
@@ -97,10 +104,6 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
       }),
     ],
     cancelLiveSessionAction: [fx.lessonIds[0]],
-    updateLessonAction: [fx.lessonIds[0], fd({ title: "Hijacked lesson" })],
-    deleteLessonAction: [fx.lessonIds[0]],
-    renameModuleAction: [fx.moduleId, fd({ title: "Hijacked module" })],
-    deleteModuleAction: [fx.moduleId],
     createNoticeAction: [
       fd({ title: "Sneaky", body: "b", kind: "GENERAL", courseId: "" }),
     ],
@@ -124,7 +127,6 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
     saveHomeSettingsAction: [
       fd({ featuredCourse: fx.publishedCourseId, heroImage: "" }),
     ],
-    setLessonPreviewAction: [fx.lessonIds[0], true],
     saveDeckAction: [fx.draftCourseId, fd({ cards: "Sneaky | card" })],
     resolveReportAction: [fx.reportId],
     deleteReportAction: [fx.reportId],
@@ -152,6 +154,7 @@ async function snapshot() {
     flashcards,
     reports,
     requests,
+    lessonFiles,
   ] = await Promise.all([
     db.course.findMany({ orderBy: { id: "asc" } }),
     db.module.findMany({ orderBy: { id: "asc" } }),
@@ -170,6 +173,7 @@ async function snapshot() {
     db.flashcard.findMany({ orderBy: { id: "asc" } }),
     db.lessonReport.findMany({ orderBy: { id: "asc" } }),
     db.courseRequest.findMany({ orderBy: { id: "asc" } }),
+    db.lessonFile.findMany({ orderBy: { id: "asc" } }),
   ]);
   return {
     courses,
@@ -189,6 +193,7 @@ async function snapshot() {
     flashcards,
     reports,
     requests,
+    lessonFiles,
   };
 }
 
@@ -244,7 +249,14 @@ beforeEach(async () => {
   const request = await db.courseRequest.create({
     data: { userId: student.id, title: "Rust" },
   });
+  await db.lesson.update({ where: { id: lessons[0].id }, data: { body: "Text" } });
+  const file = await db.lessonFile.create({
+    data: { lessonId: lessons[0].id, title: "f", fileName: "f.pdf", mimeType: "application/pdf", sizeBytes: 1 },
+  });
   fx = {
+    fileId: file.id,
+    draftRevision: draft.updatedAt.getTime(),
+    textVersion: (await getLessonData(draft.id, lessons[0].id)).text.version,
     reportId: report.id,
     requestId: request.id,
     noticeId: notice.id,
@@ -253,7 +265,6 @@ beforeEach(async () => {
     couponId: coupon.id,
     draftCourseId: draft.id,
     spareCourseId: spare.id,
-    moduleId: mod.id,
     lessonIds: lessons.map((l) => l.id),
     orderId: order.id,
     targetEmail: target.email,
@@ -261,6 +272,7 @@ beforeEach(async () => {
   };
 });
 
+const actions = { ...adminActions, ...builderActions };
 const exported = Object.entries(actions);
 
 describe("admin action exports", () => {
@@ -316,102 +328,48 @@ describe.each([
 describe("an ADMIN", () => {
   beforeEach(() => readSessionToken.mockImplementation(async () => adminToken));
 
-  it("createCourseAction creates a draft course, returns its id and audits the admin", async () => {
-    const res = await actions.createCourseAction(
-      fd({
-        title: "Intro to AI",
-        summary: "Short",
-        description: "Long text",
-        priceBdt: "1200",
-      }),
-    );
+  it("createCourseAction creates a draft course from just a name, returns its id and audits the admin", async () => {
+    const res = await actions.createCourseAction(fd({ title: "Intro to AI" }));
     expect(res).toMatchObject({ ok: true });
     const id = (res as { id: string }).id;
-    const course = await db.course.findUniqueOrThrow({ where: { id } });
-    expect(course).toMatchObject({
-      title: "Intro to AI",
-      priceBdt: 1200,
-      status: "DRAFT",
-    });
-    const audit = await db.auditLog.findFirstOrThrow({
-      where: { action: "course.create", entityId: id },
-    });
+    expect(await db.course.findUniqueOrThrow({ where: { id } })).toMatchObject({ title: "Intro to AI", priceBdt: 0, status: "DRAFT" });
+    const audit = await db.auditLog.findFirstOrThrow({ where: { action: "course.create", entityId: id } });
     expect(audit.actorId).toBe(admin.id);
+    const before = await db.course.count();
+    expect(await actions.createCourseAction(fd({ title: "  " }))).toEqual({ ok: false, error: "admin.error.invalidInput" });
+    expect(await db.course.count()).toBe(before);
   });
 
-  it("createCourseAction rejects a non-numeric price without touching the DB", async () => {
-    const res = await actions.createCourseAction(
-      fd({ title: "X", summary: "s", description: "d", priceBdt: "12abc" }),
-    );
-    expect(res).toEqual({ ok: false, error: "admin.error.invalidInput" });
-    expect(await db.course.count({ where: { title: "X" } })).toBe(0);
+  it("saveCourseAction saves, and names a change made in another tab", async () => {
+    const save = (title: string) => actions.saveCourseAction(fx.draftCourseId, { revision: fx.draftRevision, facts: { title } });
+    expect(await save("One")).toMatchObject({ ok: true, revision: expect.any(Number) });
+    expect(await save("Two")).toEqual({ ok: false, error: "builder.error.conflict" });
+    expect(await actions.saveCourseAction(fx.draftCourseId, "oops" as never)).toEqual({ ok: false, error: "admin.error.invalidInput" });
+    expect(await actions.saveCourseAction("nope", { revision: 1 })).toEqual({ ok: false, error: "admin.error.notFound" });
   });
 
-  it("updateCourseAction changes only the known fields", async () => {
-    const res = await actions.updateCourseAction(
-      fx.draftCourseId,
-      fd({
-        title: "New title",
-        summary: "S",
-        description: "D",
-        priceBdt: "250",
-        thumbnailUrl: "",
-        status: "PUBLISHED",
-        slug: "hacked",
-      }),
-    );
-    expect(res).toEqual({ ok: true });
-    const course = await db.course.findUniqueOrThrow({
-      where: { id: fx.draftCourseId },
-    });
-    expect(course).toMatchObject({
-      title: "New title",
-      priceBdt: 250,
-      thumbnailUrl: null,
-      status: "DRAFT",
-    });
-    expect(course.slug).not.toBe("hacked");
+  it("setPublishedAction publishes only a finished course, and takes it offline again", async () => {
+    expect(await actions.setPublishedAction(fx.draftCourseId, true)).toEqual({ ok: false, error: "builder.error.notReady" });
+    await db.lesson.updateMany({ where: { id: { in: fx.lessonIds } }, data: { body: "Text" } });
+    expect(await actions.setPublishedAction(fx.draftCourseId, true)).toMatchObject({ ok: true });
+    expect((await db.course.findUniqueOrThrow({ where: { id: fx.draftCourseId } })).status).toBe("PUBLISHED");
+    expect(await db.auditLog.findFirst({ where: { action: "course.publish" } })).toMatchObject({ actorId: admin.id, entityId: fx.draftCourseId });
+    expect(await actions.setPublishedAction(fx.draftCourseId, false)).toMatchObject({ ok: true });
+    await db.lesson.deleteMany({ where: { id: { in: fx.lessonIds } } });
+    expect(await actions.setPublishedAction(fx.draftCourseId, true)).toEqual({ ok: false, error: "admin.error.noLessons" });
+    expect(await actions.setPublishedAction("nope", true)).toEqual({ ok: false, error: "admin.error.notFound" });
   });
 
-  it("publishCourseAction publishes and audits with the admin as actor", async () => {
-    expect(await actions.publishCourseAction(fx.draftCourseId)).toEqual({
-      ok: true,
-    });
-    expect(
-      (await db.course.findUniqueOrThrow({ where: { id: fx.draftCourseId } }))
-        .status,
-    ).toBe("PUBLISHED");
-    const audit = await db.auditLog.findFirstOrThrow({
-      where: { action: "course.publish" },
-    });
-    expect(audit.actorId).toBe(admin.id);
-    expect(await actions.unpublishCourseAction(fx.draftCourseId)).toEqual({
-      ok: true,
-    });
-    expect(
-      (await db.course.findUniqueOrThrow({ where: { id: fx.draftCourseId } }))
-        .status,
-    ).toBe("DRAFT");
-  });
-
-  it("publishCourseAction maps NO_LESSONS and NOT_FOUND to message keys", async () => {
-    const empty = await db.course.create({
-      data: {
-        slug: "empty",
-        title: "Empty",
-        summary: "",
-        description: "",
-        priceBdt: 0,
-      },
-    });
-    expect(await actions.publishCourseAction(empty.id)).toEqual({
-      ok: false,
-      error: "admin.error.noLessons",
-    });
-    expect(await actions.publishCourseAction("does-not-exist")).toEqual({
-      ok: false,
-      error: "admin.error.notFound",
-    });
+  it("the lesson actions check their arguments", async () => {
+    const bad = { ok: false, error: "admin.error.invalidInput" };
+    expect(await actions.clearBlockAction(fx.lessonIds[0]!, "EVERYTHING")).toEqual(bad);
+    expect(await actions.saveContentAction(fx.lessonIds[0]!, fx.textVersion, { kind: "HTML", data: "<b>" } as never)).toEqual(bad);
+    expect(await actions.setLessonMinutesAction(fx.lessonIds[0]!, "5" as never)).toEqual(bad);
+    const live = { title: "Q&A", startsAt: "2099-01-01T19:30", durationMin: 60, capacity: 10, meetingUrl: "https://meet.example.com/x" };
+    expect(await actions.saveLessonLiveAction(fx.draftCourseId, fx.lessonIds[0]!, null, { ...live, startsAt: "tomorrow" })).toEqual(bad);
+    expect(await actions.saveLessonLiveAction(fx.draftCourseId, fx.lessonIds[0]!, null, live)).toEqual({ ok: true });
+    // Typed on the Bangladesh clock.
+    expect(await db.liveSession.findFirstOrThrow()).toMatchObject({ lessonId: fx.lessonIds[0], startsAt: new Date("2099-01-01T13:30:00Z") });
   });
 
   it("markOrderPaidAction pays, enrolls, audits - and clicking twice stays at one enrollment", async () => {
@@ -496,65 +454,6 @@ describe("an ADMIN", () => {
     expect(await db.enrollment.count()).toBe(0);
   });
 
-  it("module and lesson actions append, reorder and validate the id lists", async () => {
-    expect(
-      await actions.addModuleAction(fx.draftCourseId, fd({ title: "Second" })),
-    ).toEqual({ ok: true });
-    expect(
-      await actions.addLessonAction(
-        fx.moduleId,
-        fd({ title: "L3", durationMinutes: "5" }),
-      ),
-    ).toEqual({
-      ok: true,
-    });
-    const lesson = await db.lesson.findFirstOrThrow({ where: { title: "L3" } });
-    expect(lesson.durationSec).toBe(300);
-    expect(await actions.addLessonAction("nope", fd({ title: "L" }))).toEqual({
-      ok: false,
-      error: "admin.error.notFound",
-    });
-
-    const reversed = [...fx.lessonIds, lesson.id].reverse();
-    expect(await actions.reorderLessonsAction(fx.moduleId, reversed)).toEqual({
-      ok: true,
-    });
-    const after = await db.lesson.findMany({
-      where: { moduleId: fx.moduleId },
-      orderBy: { position: "asc" },
-    });
-    expect(after.map((l) => l.id)).toEqual(reversed);
-    expect(
-      await actions.reorderLessonsAction(fx.moduleId, [fx.lessonIds[0]]),
-    ).toEqual({
-      ok: false,
-      error: "admin.error.invalidOrder",
-    });
-    expect(
-      await actions.reorderLessonsAction(
-        fx.moduleId,
-        "oops" as unknown as string[],
-      ),
-    ).toEqual({
-      ok: false,
-      error: "admin.error.invalidInput",
-    });
-
-    const modules = await db.module.findMany({
-      where: { courseId: fx.draftCourseId },
-      orderBy: { position: "asc" },
-    });
-    expect(modules).toHaveLength(2);
-    expect(
-      await actions.reorderModulesAction(
-        fx.draftCourseId,
-        modules.map((m) => m.id).reverse(),
-      ),
-    ).toEqual({
-      ok: true,
-    });
-  });
-
   it("deleteCourseAction deletes an unused course but refuses one with orders/enrollments", async () => {
     expect(await actions.deleteCourseAction(fx.spareCourseId)).toEqual({
       ok: true,
@@ -578,7 +477,7 @@ describe("an ADMIN", () => {
     const boom = vi
       .spyOn(db, "$transaction")
       .mockRejectedValueOnce(new Error("secret internals\nsecond line"));
-    const res = await actions.publishCourseAction(fx.draftCourseId);
+    const res = await actions.setPublishedAction(fx.draftCourseId, true);
     boom.mockRestore();
     expect(res).toEqual({ ok: false, error: "error.generic" });
     const logged = spy.mock.calls.flat().join(" ");

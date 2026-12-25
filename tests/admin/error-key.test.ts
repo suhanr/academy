@@ -8,7 +8,8 @@ describe("adminErrorKey", () => {
   it("maps every CourseError and OrderError code to a specific admin key", () => {
     expect(adminErrorKey(new CourseError("NO_LESSONS"))).toBe("admin.error.noLessons");
     expect(adminErrorKey(new CourseError("HAS_ENROLLMENTS"))).toBe("admin.error.hasEnrollments");
-    expect(adminErrorKey(new CourseError("INVALID_ORDER"))).toBe("admin.error.invalidOrder");
+    expect(adminErrorKey(new CourseError("NOT_READY"))).toBe("builder.error.notReady");
+    expect(adminErrorKey(new CourseError("CONFLICT"))).toBe("builder.error.conflict");
     expect(adminErrorKey(new CourseError("NOT_FOUND"))).toBe("admin.error.notFound");
     expect(adminErrorKey(new CourseError("INVALID_INPUT"))).toBe("admin.error.invalidInput");
     expect(adminErrorKey(new OrderError("ALREADY_PAID"))).toBe("admin.error.alreadyPaid");

@@ -29,6 +29,8 @@ const createSchema = z.object({
   durationMin: z.number().int().min(5).max(480),
   capacity: z.number().int().min(1).max(1000),
   meetingUrl,
+  /** The lesson the class belongs to (its LIVE block), when there is one. */
+  lessonId: z.string().min(1).max(64).optional(),
 });
 
 export type LiveSessionInput = z.input<typeof createSchema>;
@@ -40,9 +42,13 @@ export async function createLiveSession(courseId: string, input: LiveSessionInpu
   return db.$transaction(async (tx) => {
     const course = await tx.course.findUnique({ where: { id: courseId }, select: { id: true } });
     if (!course) throw new LearnError("NOT_FOUND", "course not found");
+    if (data.lessonId && !(await tx.lesson.findFirst({ where: { id: data.lessonId, module: { courseId } }, select: { id: true } }))) {
+      throw new LearnError("NOT_FOUND", "lesson not found");
+    }
     const created = await tx.liveSession.create({
       data: {
         courseId,
+        lessonId: data.lessonId ?? null,
         title: data.title,
         description: data.description || null,
         startsAt: data.startsAt,
@@ -57,6 +63,17 @@ export async function createLiveSession(courseId: string, input: LiveSessionInpu
       tx,
     );
     return created.id;
+  });
+}
+
+/** Changes the time, link or size of a planned class; students keep their seats. */
+export async function updateLiveSession(sessionId: string, input: Omit<LiveSessionInput, "lessonId" | "description">, actorId: string): Promise<void> {
+  const parsed = createSchema.omit({ lessonId: true, description: true }).safeParse(input);
+  if (!parsed.success || Number.isNaN(parsed.data.startsAt.getTime())) throw new LearnError("INVALID_INPUT", "live session");
+  await db.$transaction(async (tx) => {
+    const { count } = await tx.liveSession.updateMany({ where: { id: sessionId, status: "SCHEDULED" }, data: parsed.data });
+    if (count === 0) throw new LearnError("NOT_FOUND", "live session not found");
+    await recordAudit({ actorId, action: "live.update", entityType: "LiveSession", entityId: sessionId }, tx);
   });
 }
 
