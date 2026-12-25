@@ -56,7 +56,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
 
   return (
     <main className="bg-paper text-slate-950">
-      <PageHead crumb={t("courses.title")} title={t("courses.heroTitle")} lead={t("courses.intro")}>
+      <PageHead crumb={t("courses.title")} title={t("courses.heroTitle")} lead={courses.length > 0 || changed ? t("courses.intro") : undefined}>
         {searchable ? (
           <form method="get" action="/courses" className="mt-10 max-w-4xl">
             <div className="flex bg-white">

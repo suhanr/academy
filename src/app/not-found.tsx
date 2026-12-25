@@ -15,7 +15,7 @@ export default async function NotFound() {
       </div>
       <div className="relative">
         <Head index={formatNumber(404, lang)} title={t("public.notFound.label")} />
-        <h1 className="jost mt-16 max-w-5xl text-[44px] font-medium! leading-[1.14]! tb:mt-24 tb:text-[80px] dt:text-[104px]">{t("notFound.title")}</h1>
+        <h1 className="jost mt-16 max-w-5xl text-[min(44px,12vw)] font-medium! leading-[1.14]! tb:mt-24 tb:text-[80px] dt:text-[104px]">{t("notFound.title")}</h1>
         <p className="mt-6 max-w-xl text-[18px] leading-[1.6] text-white/85 tb:text-[19px]">{t("notFound.body")}</p>
         <div className="mt-10 flex flex-wrap gap-3">
           <Link href="/" className="btn-light h-[54px]">

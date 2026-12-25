@@ -264,7 +264,7 @@ export default async function HomePage() {
         <Head index={next()} title={t("nav.register")} tone="blue" />
         <div className="mt-12 flex flex-col gap-10 dt:flex-row dt:items-end dt:justify-between">
           <h2 id="apply-title" className="jost t-faq">
-            {t("home.cta.title")}
+            {t(freeHref ? "home.cta.title" : "public.course.buyPlain")}
           </h2>
           <Link href={freeHref ?? "/register"} className="flex h-[60px] w-full items-center justify-between gap-6 bg-white px-6 text-lg font-medium text-brand-600 transition-colors hover:bg-slate-50 dt:w-[420px]">
             {t(freeHref ? "public.home.startFree" : "home.cta.submit")}
