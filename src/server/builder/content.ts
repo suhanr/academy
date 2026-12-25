@@ -204,17 +204,24 @@ export async function addLessonFile(lessonId: string, originalName: string, byte
   return row;
 }
 
+/** The lesson a file belongs to: the change log names it, also after the file is gone. */
+async function lessonOf(fileId: string): Promise<string> {
+  const file = await db.lessonFile.findUnique({ where: { id: fileId }, select: { lessonId: true } });
+  if (!file) throw new CourseError("NOT_FOUND", "file not found");
+  return file.lessonId;
+}
+
 export async function renameLessonFile(fileId: string, title: string, actorId: string): Promise<void> {
   const name = title.trim();
   if (name === "" || name.length > 150) throw new CourseError("INVALID_INPUT", "title");
-  const { count } = await db.lessonFile.updateMany({ where: { id: fileId }, data: { title: name } });
-  if (count === 0) throw new CourseError("NOT_FOUND", "file not found");
-  await recordAudit({ actorId, action: "file.rename", entityType: "LessonFile", entityId: fileId });
+  const lessonId = await lessonOf(fileId);
+  await db.lessonFile.updateMany({ where: { id: fileId }, data: { title: name } });
+  await recordAudit({ actorId, action: "file.rename", entityType: "Lesson", entityId: lessonId, meta: { fileId } });
 }
 
 export async function deleteLessonFile(fileId: string, actorId: string): Promise<void> {
-  const { count } = await db.lessonFile.deleteMany({ where: { id: fileId } });
-  if (count === 0) throw new CourseError("NOT_FOUND", "file not found");
-  await recordAudit({ actorId, action: "file.delete", entityType: "LessonFile", entityId: fileId });
+  const lessonId = await lessonOf(fileId);
+  await db.lessonFile.deleteMany({ where: { id: fileId } });
+  await recordAudit({ actorId, action: "file.delete", entityType: "Lesson", entityId: lessonId, meta: { fileId } });
   await removeStoredFiles({ videos: [], lessonFiles: [fileId] });
 }

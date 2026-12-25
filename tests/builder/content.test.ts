@@ -104,6 +104,9 @@ describe("files", () => {
     expect((await read()).files).toEqual([]);
     expect(await lessonFileSize(f.id)).toBeNull();
     await expect(deleteLessonFile(f.id, actorId)).rejects.toMatchObject(code("NOT_FOUND"));
+    // The log names the lesson, which is still there when the file is not.
+    const log = await db.auditLog.findMany({ where: { action: { startsWith: "file." } }, orderBy: { createdAt: "asc" }, select: { action: true, entityType: true, entityId: true } });
+    expect(log).toEqual(["file.add", "file.rename", "file.delete"].map((action) => ({ action, entityType: "Lesson", entityId: lessonId })));
   });
   it("refuses a file that is not what its name says, and one that is too big", async () => {
     await expect(addLessonFile(lessonId, "a.pdf", Buffer.from("MZ"), actorId)).rejects.toMatchObject(code("INVALID_INPUT"));

@@ -134,7 +134,7 @@ export const builderEn = {
   "builder.video.percent": "{n}% sent",
   "builder.video.keepOpen": "Keep this tab open until it is done. You can go on working here.",
   "builder.video.stop": "Stop",
-  "builder.video.halfway": "A video was only sent halfway. Choose the same file again and it goes on from there.",
+  "builder.video.halfway": "A video stopped halfway. Please send the file again; it starts from the beginning.",
   "builder.video.processing": "The video has arrived and is being prepared.",
   "builder.video.processingHint": "You can close this page. It will be ready on its own.",
   "builder.video.ready": "Ready to watch {length}",

@@ -51,7 +51,7 @@ export function MediaPicker({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const preview = shape === "round" ? "h-20 w-20 rounded-full" : "aspect-video w-48 rounded-xl";
+  const preview = shape === "round" ? "h-20 w-20 rounded-full" : "aspect-video w-48";
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium">{label}</p>
@@ -69,11 +69,11 @@ export function MediaPicker({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setOpen(true)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
+          <button type="button" onClick={() => setOpen(true)} className="border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
             {kind === "video" ? (value ? labels["admin.media.changeVideo"] : labels["admin.media.chooseVideo"]) : value ? labels["admin.media.change"] : labels["admin.media.choose"]}
           </button>
           {value ? (
-            <button type="button" onClick={() => setValue("")} className="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+            <button type="button" onClick={() => setValue("")} className="px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
               {labels["admin.media.remove"]}
             </button>
           ) : null}
@@ -87,7 +87,7 @@ export function MediaPicker({
           <div role="dialog" aria-modal="true" aria-label={kind === "video" ? labels["admin.media.pickVideoTitle"] : labels["admin.media.pickTitle"]} onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl bg-slate-50 p-5 sm:rounded-3xl sm:p-7">
             <div className="mb-4 flex items-start justify-between gap-4">
               <h2 className="text-2xl">{kind === "video" ? labels["admin.media.pickVideoTitle"] : labels["admin.media.pickTitle"]}</h2>
-              <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-slate-200">
+              <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm font-medium hover:bg-slate-200">
                 {labels["admin.media.close"]}
               </button>
             </div>

@@ -136,7 +136,7 @@ export const builderBn: Record<keyof typeof builderEn, string> = {
   "builder.video.percent": "{n}% গেছে",
   "builder.video.keepOpen": "শেষ না হওয়া পর্যন্ত এই ট্যাবটা খোলা রাখুন। এর মধ্যে অন্য কাজ করতে পারেন।",
   "builder.video.stop": "থামান",
-  "builder.video.halfway": "একটা ভিডিও অর্ধেক গিয়ে থেমে আছে। একই ফাইল আবার দিন, বাকিটুকু যাবে।",
+  "builder.video.halfway": "একটা ভিডিও অর্ধেক গিয়ে থেমে গেছে। ফাইলটা আবার দিন, শুরু থেকে যাবে।",
   "builder.video.processing": "ভিডিও পৌঁছে গেছে। এখন তৈরি হচ্ছে।",
   "builder.video.processingHint": "পেজটা বন্ধ করলেও চলবে। নিজে থেকেই তৈরি হয়ে যাবে।",
   "builder.video.ready": "দেখার জন্য তৈরি {length}",
