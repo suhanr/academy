@@ -5,6 +5,7 @@ import { LearnError } from "@/server/learning/errors";
 import { completeLesson, courseProgress, progressByCourse, savePosition } from "@/server/learning/progress";
 import { deleteQuiz, getQuizForEdit, getQuizForStudent, saveQuiz, scoreQuiz, startQuiz, submitQuiz, TIME_GRACE_SEC } from "@/server/learning/quiz";
 import { getLearnCourse } from "@/server/learning/queries";
+import { lastSevenDays } from "@/server/portal/time";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
 let admin: { id: string; role: "ADMIN" };
@@ -54,6 +55,14 @@ describe("progress", () => {
     expect(p.completedLessonIds.has(lessons[0]!.id)).toBe(true);
     const map = await progressByCourse(student.id, [courseId]);
     expect(map.get(courseId)).toEqual({ total: 3, completed: 1, percent: 33 });
+  });
+
+  it("finishing a lesson makes today a study day, once", async () => {
+    await completeLesson(student.id, lessons[0]!.id);
+    await completeLesson(student.id, lessons[0]!.id);
+    const week = await lastSevenDays(student.id);
+    expect(week.map((d) => d.seconds > 0)).toEqual([false, false, false, false, false, false, true]);
+    expect(week[6]!.seconds).toBe(60);
   });
 
   it("remembers the position and clamps silly values", async () => {

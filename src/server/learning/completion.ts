@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { parsePractice } from "@/lib/practice";
+import { recordStudyTime } from "@/server/portal/time";
 
 // When is a lesson done? The one place that knows. A lesson asks for its video (really watched), its
 // quiz and its practice, as far as they exist; anything the trainer placed but has not filled in never
@@ -55,6 +56,8 @@ export async function markDone(userId: string, lessonId: string): Promise<boolea
   const now = new Date();
   await db.lessonProgress.createMany({ data: [{ userId, lessonId }], skipDuplicates: true });
   const { count } = await db.lessonProgress.updateMany({ where: { userId, lessonId, completedAt: null }, data: { completedAt: now } });
+  // A finished lesson makes today a study day, even when the page was open for less than a minute.
+  if (count > 0) await recordStudyTime(userId, now);
   return count > 0;
 }
 
