@@ -29,5 +29,6 @@ export const videoEn = {
   "video2.prompt": "Write to the AI",
   "video2.ctaTitle": "Did you like this lesson?",
   "video2.ctaBody": "Every lesson, practice and live class of the course opens when you enrol.",
+  "video2.task": "This lesson also has a task to do yourself. It opens when you enrol.",
   "video2.empty": "This lesson is being prepared. Have a look at the course in the meantime.",
 } as const;

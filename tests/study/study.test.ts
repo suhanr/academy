@@ -60,6 +60,16 @@ describe("free preview", () => {
     await rejects(setLessonPreview("missing", true, admin.id), "NOT_FOUND");
   });
 
+  it("hands over the reading text, and says when a task waits for students", async () => {
+    const id = lessons[0]!.id;
+    await setLessonPreview(id, true, admin.id);
+    await db.lesson.update({ where: { id }, data: { body: "## Read me", durationSec: 90 } });
+    expect(await getPreviewLesson(courseSlug, id)).toMatchObject({ body: "## Read me", durationSec: 90, video: null, hasTask: false });
+
+    await db.quiz.create({ data: { lessonId: id } });
+    expect(await getPreviewLesson(courseSlug, id)).toMatchObject({ hasTask: true });
+  });
+
   it("rejects malformed ids without querying wildly", async () => {
     expect(await getPreviewLesson("", "x")).toBeNull();
     expect(await getPreviewLesson(courseSlug, "x".repeat(100))).toBeNull();

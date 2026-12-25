@@ -44,7 +44,8 @@ export default async function PreviewPage({ params }: Params) {
   const lang = await getLang();
   const t = getT(lang);
   const courseHref = `/courses/${encodeURIComponent(course.slug)}`;
-  const text = lesson.body.trim() || lesson.description?.trim() || "";
+  const summary = lesson.description?.trim() ?? "";
+  const text = lesson.body.trim() || summary;
 
   return (
     <main className="bg-ink text-white">
@@ -79,6 +80,8 @@ export default async function PreviewPage({ params }: Params) {
             </Link>
           </div>
 
+          {summary && summary !== text ? <p className="mt-5 max-w-[44rem] break-words text-[18px] leading-relaxed text-white/80">{summary}</p> : null}
+
           {text ? (
             <article className="mt-7 bg-paper px-5 py-7 text-slate-950 tb:px-10 tb:py-10">
               <LessonText source={text} promptLabel={t("video2.prompt")} />
@@ -86,6 +89,13 @@ export default async function PreviewPage({ params }: Params) {
           ) : lesson.video ? null : (
             <p className="mt-7 bg-[#0a1832] px-5 py-7 text-[17px] text-white/85 tb:px-10">{t("video2.empty")}</p>
           )}
+
+          {lesson.hasTask ? (
+            <p className="flex items-start gap-3 bg-steel px-5 py-5 text-[17px] leading-relaxed text-white tb:px-10">
+              <Icon name="lock" className="mt-1.5 h-4 w-4" />
+              {t("video2.task")}
+            </p>
+          ) : null}
         </div>
 
         <aside className="space-y-6 self-start dt:sticky dt:top-24">

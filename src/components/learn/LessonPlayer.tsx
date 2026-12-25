@@ -402,7 +402,8 @@ function Player({ lessonId, title, lang, durationSec, startAt, watermark, savePo
         {status}
       </p>
 
-      <div className={`absolute inset-x-0 bottom-0 z-[3] bg-[linear-gradient(transparent,rgb(1_9_22/0.9))] transition-opacity duration-300 motion-reduce:transition-none ${barShown ? "" : "pointer-events-none opacity-0"}`}>
+      {/* Only the bar itself takes clicks: on a phone the shade above it covers much of the picture. */}
+      <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-[3] bg-[linear-gradient(transparent,rgb(1_9_22/0.9))] pt-10 transition-opacity duration-300 motion-reduce:transition-none ${barShown ? "[&>*]:pointer-events-auto" : "opacity-0"}`}>
         <Controls
           labels={labels}
           lang={lang}

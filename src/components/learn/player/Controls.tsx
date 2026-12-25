@@ -103,7 +103,7 @@ export function Controls({
   const percent = duration ? clamp((shown / duration) * 100, 0, 100) : 0;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-1 px-2 pb-2 pt-10 text-white @2xl:gap-x-2 @2xl:px-4 @2xl:pb-3">
+    <div className="relative flex flex-wrap items-center px-2 pb-2 text-white @2xl:gap-x-2 @2xl:px-4 @2xl:pb-3">
       <button type="button" onClick={onToggle} aria-label={playing ? labels.pause : labels.play} className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center bg-white text-brand-600 hover:bg-slate-50">
         <Glyph name={playing ? "pause" : "play"} />
       </button>
@@ -167,12 +167,12 @@ export function Controls({
             <Glyph name="forward" />
           </Tool>
           <span className="flex-1 @2xl:hidden" />
-          <div ref={speed} className="relative">
+          <div ref={speed} className="@2xl:relative">
             <Tool label={`${labels.speed}: ${rateText(rate)}`} aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="w-auto! min-w-11 px-1 text-[15px] font-medium">
               {rateText(rate)}
             </Tool>
             {menu ? (
-              <div role="group" aria-label={labels.speed} className="absolute -right-[5.5rem] bottom-full mb-1 flex bg-ink @2xl:right-0">
+              <div role="group" aria-label={labels.speed} className="absolute inset-x-2 bottom-14 flex bg-ink @2xl:inset-x-auto @2xl:bottom-full @2xl:right-0 @2xl:mb-1">
                 {RATES.map((r) => (
                   <button
                     key={r}
@@ -182,7 +182,7 @@ export function Controls({
                       onRate(r);
                       setMenu(false);
                     }}
-                    className={`h-11 w-11 cursor-pointer whitespace-nowrap text-[14px] font-medium @2xl:w-14 ${r === rate ? "bg-brand-600" : "hover:bg-white/15"}`}
+                    className={`h-11 min-w-0 flex-1 cursor-pointer whitespace-nowrap text-[14px] font-medium @2xl:w-14 @2xl:flex-none ${r === rate ? "bg-brand-600" : "hover:bg-white/15"}`}
                   >
                     {rateText(r)}
                   </button>

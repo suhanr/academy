@@ -31,5 +31,6 @@ export const videoBn: Record<keyof typeof videoEn, string> = {
   "video2.prompt": "এআইকে লিখুন",
   "video2.ctaTitle": "পাঠটা কেমন লাগল?",
   "video2.ctaBody": "ভর্তি হলে কোর্সের সব পাঠ, অনুশীলন আর লাইভ ক্লাস খুলে যাবে।",
+  "video2.task": "এই পাঠে নিজে করার একটা কাজও আছে। ভর্তি হলে সেটা খুলে যাবে।",
   "video2.empty": "এই পাঠটা তৈরি হচ্ছে। ততক্ষণে কোর্সটা ঘুরে দেখুন।",
 };
