@@ -23,9 +23,9 @@ export async function savePositionAction(lessonId: string, positionSec: number):
   const user = await requireUser();
   if (typeof positionSec !== "number") return INVALID;
   try {
-    const ref = await requireLessonAccess(user, lessonId);
+    await requireLessonAccess(user, lessonId);
     // Refresh only when the lesson is done: a refresh every 15 s would be wasted work.
-    if ((await savePosition(user.id, lessonId, positionSec)).completed) refreshClassroom(ref.courseSlug);
+    if ((await savePosition(user.id, lessonId, positionSec)).completed) refreshClassroom();
     return { ok: true };
   } catch (e) {
     return learnFailure("savePositionAction", e);
@@ -36,9 +36,9 @@ export async function savePositionAction(lessonId: string, positionSec: number):
 export async function completeLessonAction(lessonId: string): Promise<LearnResult> {
   const user = await requireUser();
   try {
-    const ref = await requireLessonAccess(user, lessonId);
+    await requireLessonAccess(user, lessonId);
     await completeLesson(user.id, lessonId);
-    refreshClassroom(ref.courseSlug);
+    refreshClassroom();
     return { ok: true };
   } catch (e) {
     return learnFailure("completeLessonAction", e);
@@ -48,9 +48,9 @@ export async function completeLessonAction(lessonId: string): Promise<LearnResul
 export async function submitQuizAction(lessonId: string, answers: number[]): Promise<LearnResult<{ result: QuizResult }>> {
   const user = await requireUser();
   try {
-    const ref = await requireLessonAccess(user, lessonId);
+    await requireLessonAccess(user, lessonId);
     const result = await submitQuiz(user.id, lessonId, answers);
-    refreshClassroom(ref.courseSlug);
+    refreshClassroom();
     return { ok: true, result };
   } catch (e) {
     return learnFailure("submitQuizAction", e);
@@ -71,9 +71,9 @@ export async function startQuizAction(lessonId: string): Promise<LearnResult<{ t
 export async function submitPracticeAction(lessonId: string, answer: unknown): Promise<LearnResult<{ result: PracticeOutcome }>> {
   const user = await requireUser();
   try {
-    const ref = await requireLessonAccess(user, lessonId);
+    await requireLessonAccess(user, lessonId);
     const result = await submitPractice(user.id, lessonId, answer);
-    if (result.passed) refreshClassroom(ref.courseSlug);
+    if (result.passed) refreshClassroom();
     return { ok: true, result };
   } catch (e) {
     return learnFailure("submitPracticeAction", e);
