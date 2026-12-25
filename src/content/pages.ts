@@ -1,8 +1,9 @@
 import type { Lang } from "@/lib/i18n";
 
 // Long-form text of the information pages. Kept apart from the UI dictionary because it is prose,
-// not labels. The owner should read the legal pages (terms, privacy, refund) and adjust them to the
-// real business before selling courses.
+// not labels. Terms and privacy describe what the site really does (device limit, name over the
+// video, what is logged and for how long): when that changes, change it here too. The owner should
+// read the legal pages (terms, privacy, refund) before selling courses.
 
 export type PageSection = { heading: string; paragraphs: string[] };
 export type InfoPage = { title: string; intro: string; sections: PageSection[] };
@@ -12,51 +13,81 @@ export const PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
   about: {
     en: {
       title: "About Shikhi.AI",
-      intro: "Shikhi.AI teaches practical skills step by step, with a real trainer by your side.",
+      intro: "We do not drill tools. We teach how AI thinks, and how to tell it clearly what you need.",
       sections: [
         {
-          heading: "How we teach",
+          heading: "Why we do not start with tools",
           paragraphs: [
-            "Every course is built from short, structured video lessons. After a lesson you can check your understanding with a quiz, so you know what you have learned before moving on.",
-            "Courses also include live sessions: you book a seat, join the call at the scheduled time and ask your trainer directly.",
+            "New AI tools keep coming, and the button you learn today may look different tomorrow. How you explain a job to an AI does not change: who is asking, what the situation is, what exactly you want, and what the answer should look like.",
+            "That is what we call common sense: connecting your own thinking to the way AI thinks. Once you have it, any tool becomes easier.",
           ],
         },
         {
-          heading: "Learn at your own pace",
+          heading: "Who it is for",
           paragraphs: [
-            "Lessons are available on your phone, tablet or computer. The platform remembers where you stopped, so you can continue any time.",
-            "When you finish every lesson of a course you receive a certificate with a code that anyone can verify.",
+            "Students, office workers, bankers, doctors, government officers, researchers, business owners: whatever work you do. You do not need to know programming.",
+            "The examples come from everyday work: a letter, a report, a sum, an exam, a note for a patient.",
           ],
         },
         {
-          heading: "Your videos stay protected",
+          heading: "How a course runs",
           paragraphs: [
-            "Course videos are protected and can only be watched on this site, by students who are enrolled in the course.",
+            "Lessons are short and come in steps, from easy to harder. A lesson can hold a video, a text, a quiz, a worksheet or an exercise. In the exercises you try things out yourself.",
+            "The site remembers where you stopped, on a phone as well as on a computer. When a course has a live class, you book a seat and ask the trainer directly.",
+            "When you finish every lesson of a course you get a certificate. It carries a code, and anyone can check that code on this site.",
+          ],
+        },
+        {
+          heading: "In Bangla",
+          paragraphs: [
+            "We write and teach in easy Bangla, without heavy words. The site itself can also be read in English: change the language in the menu.",
+          ],
+        },
+        {
+          heading: "Look first, then decide",
+          paragraphs: [
+            "Some courses have free lessons. Anyone can open them, without an account. The other lessons open for the students of the course, and while they watch, their own name and email are shown lightly over the video.",
           ],
         },
       ],
     },
     bn: {
-      title: "একাডেমি সম্পর্কে",
-      intro: "একাডেমি হাতে-কলমে দক্ষতা শেখায় ধাপে ধাপে, পাশে একজন বাস্তব ট্রেইনারসহ।",
+      title: "Shikhi.AI সম্পর্কে",
+      intro: "আমরা টুল মুখস্থ করাই না। আমরা শেখাই এআই কীভাবে ভাবে, আর তাকে কীভাবে পরিষ্কার করে কাজ বুঝিয়ে দিতে হয়।",
       sections: [
         {
-          heading: "আমরা কীভাবে শেখাই",
+          heading: "টুল দিয়ে শুরু করি না কেন",
           paragraphs: [
-            "প্রতিটি কোর্স ছোট ছোট গোছানো ভিডিও পাঠ দিয়ে তৈরি। পাঠ শেষে কুইজ দিয়ে নিজের বোঝা যাচাই করতে পারেন, ফলে পরের পাঠে যাওয়ার আগেই জানতে পারেন কী শিখেছেন।",
-            "কোর্সে লাইভ সেশনও থাকে: সিট বুক করুন, নির্ধারিত সময়ে কলে যোগ দিন এবং ট্রেইনারকে সরাসরি প্রশ্ন করুন।",
+            "নতুন এআই টুল আসতেই থাকে। আজ যে বাটন চিনবেন, কাল সেটা বদলে যেতে পারে। কিন্তু এআইকে কাজ বোঝানোর নিয়মটা বদলায় না: কে বলছেন, অবস্থাটা কী, ঠিক কী চান, আর উত্তরটা কেমন চান।",
+            "এটাকেই আমরা বলি কমনসেন্স: এআইয়ের চিন্তার ধরনের সাথে নিজের চিন্তাকে মেলাতে পারা। এটা এসে গেলে যেকোনো টুল সহজ হয়ে যায়।",
           ],
         },
         {
-          heading: "নিজের গতিতে শিখুন",
+          heading: "কার জন্য",
           paragraphs: [
-            "পাঠগুলো ফোন, ট্যাবলেট বা কম্পিউটার, সবকিছুতেই পাবেন। কোথায় থেমেছিলেন প্ল্যাটফর্ম তা মনে রাখে, তাই যখন খুশি আবার শুরু করতে পারেন।",
-            "কোর্সের সব পাঠ শেষ করলে পাবেন সার্টিফিকেট, সাথে এমন একটি কোড যা যে কেউ যাচাই করতে পারে।",
+            "শিক্ষার্থী, চাকরিজীবী, ব্যাংকার, ডাক্তার, সরকারি কর্মকর্তা, গবেষক, উদ্যোক্তা, আপনি যে কাজই করুন। প্রোগ্রামিং জানতে হয় না।",
+            "উদাহরণগুলো রোজকার কাজের: একটা চিঠি, একটা রিপোর্ট, একটা হিসাব, পরীক্ষার পড়া, রোগীর জন্য লেখা একটা নোট।",
           ],
         },
         {
-          heading: "আপনার ভিডিও সুরক্ষিত",
-          paragraphs: ["কোর্সের ভিডিও সুরক্ষিত; শুধু এই সাইটে এবং কোর্সে ভর্তি থাকা শিক্ষার্থীরাই দেখতে পারেন।"],
+          heading: "কোর্স যেভাবে চলে",
+          paragraphs: [
+            "পাঠগুলো ছোট, আর ধাপে ধাপে সাজানো, সহজ থেকে কঠিন। একটা পাঠে ভিডিও, লেখা, কুইজ, ওয়ার্কশিট বা অনুশীলন থাকতে পারে। অনুশীলনে আপনি নিজে করে দেখেন।",
+            "ফোনে হোক বা কম্পিউটারে, কোথায় থেমেছিলেন সাইট সেটা মনে রাখে। কোর্সে লাইভ ক্লাস থাকলে আসন বুক করে ট্রেইনারকে সরাসরি প্রশ্ন করতে পারবেন।",
+            "কোর্সের সব পাঠ শেষ করলে সার্টিফিকেট পাবেন। তাতে একটা কোড থাকে, এই সাইটেই যে কেউ সেটা মিলিয়ে দেখতে পারে।",
+          ],
+        },
+        {
+          heading: "সহজ বাংলায়",
+          paragraphs: [
+            "আমরা সহজ বাংলায় লিখি আর শেখাই, কঠিন শব্দ ছাড়া। সাইটটা চাইলে ইংরেজিতেও পড়া যায়, মেনু থেকে ভাষা বদলে নিন।",
+          ],
+        },
+        {
+          heading: "আগে দেখুন, তারপর ঠিক করুন",
+          paragraphs: [
+            "কিছু কোর্সে ফ্রি পাঠ থাকে। সেগুলো অ্যাকাউন্ট ছাড়াই যে কেউ দেখতে পারে। বাকি পাঠ খোলে শুধু সেই কোর্সের শিক্ষার্থীদের জন্য। তখন ভিডিওর ওপর হালকা করে শিক্ষার্থীর নিজের নাম আর ইমেইল দেখা যায়।",
+          ],
         },
       ],
     },
@@ -64,30 +95,39 @@ export const PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
   terms: {
     en: {
       title: "Terms of use",
-      intro: "By creating an account or enrolling in a course you agree to these terms.",
+      intro: "By opening an account or enrolling in a course you agree to these terms.",
       sections: [
         {
           heading: "Your account",
           paragraphs: [
-            "You are responsible for keeping your password private. An account is for one person; sharing your login with others is not allowed.",
+            "One account is for one person. Keep your password to yourself and do not share your login.",
+            "You can be logged in on two devices at a time. A login on a third device logs out the oldest one. A video plays in one place at a time.",
+          ],
+        },
+        {
+          heading: "Enrolling and paying",
+          paragraphs: [
+            "A free course opens at once. For a paid course you send a request, we confirm the payment, and then the course opens in your dashboard.",
+            "The refund policy says when money can be returned. Please read it before you pay.",
           ],
         },
         {
           heading: "Course content",
           paragraphs: [
-            "All videos, quizzes and course material are owned by Shikhi.AI and its trainers. You may use them for your own learning only. Recording, copying, downloading, re-uploading or selling the content is not allowed.",
+            "The videos, texts, quizzes and other course material belong to Shikhi.AI and its trainers. You may use them for your own learning. Recording, copying, downloading, uploading elsewhere or selling them is not allowed. Worksheets that have a download button may be downloaded for your own use.",
+            "Your name and email are shown over the video while you watch, so a copy can be traced back to the account it came from.",
           ],
         },
         {
-          heading: "Fair use of the platform",
+          heading: "Fair use",
           paragraphs: [
-            "Do not try to bypass the video protection, overload the service or access other students' data. We may suspend an account that breaks these rules.",
+            "Do not try to get around the video protection, overload the site or reach the data of other students. A player that fetches a video much faster than anyone can watch it is stopped, and we are told. We may close an account that breaks these rules.",
           ],
         },
         {
           heading: "Changes",
           paragraphs: [
-            "We may improve or change courses and the platform from time to time. If these terms change in an important way, we will tell you on this site.",
+            "We may improve or change the courses and the site. If these terms change in an important way, we say so on this site.",
           ],
         },
       ],
@@ -98,23 +138,36 @@ export const PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
       sections: [
         {
           heading: "আপনার অ্যাকাউন্ট",
-          paragraphs: ["পাসওয়ার্ড গোপন রাখার দায়িত্ব আপনার। একটি অ্যাকাউন্ট একজনের জন্য; লগইন অন্যকে শেয়ার করা যাবে না।"],
-        },
-        {
-          heading: "কোর্সের কনটেন্ট",
           paragraphs: [
-            "সব ভিডিও, কুইজ ও কোর্স সামগ্রীর মালিক একাডেমি ও এর ট্রেইনাররা। শুধু নিজের শেখার জন্য এগুলো ব্যবহার করা যাবে। কনটেন্ট রেকর্ড, কপি, ডাউনলোড, আবার আপলোড বা বিক্রি করা নিষেধ।",
+            "একটা অ্যাকাউন্ট একজনের জন্য। পাসওয়ার্ড নিজের কাছে রাখুন, লগইন অন্য কাউকে দেবেন না।",
+            "একসাথে দুটো ডিভাইসে লগইন থাকা যায়। তৃতীয় ডিভাইসে লগইন করলে সবচেয়ে পুরোনোটা নিজে থেকেই লগআউট হয়ে যায়। ভিডিও একসময়ে এক জায়গাতেই চলে।",
           ],
         },
         {
-          heading: "প্ল্যাটফর্মের সঠিক ব্যবহার",
+          heading: "ভর্তি আর টাকা",
           paragraphs: [
-            "ভিডিও সুরক্ষা এড়ানোর চেষ্টা, সার্ভিসে অতিরিক্ত চাপ দেওয়া বা অন্য শিক্ষার্থীর তথ্যে ঢোকার চেষ্টা করা যাবে না। এসব নিয়ম ভাঙলে অ্যাকাউন্ট স্থগিত করা হতে পারে।",
+            "ফ্রি কোর্স সাথে সাথে খুলে যায়। পেইড কোর্সে আপনি অনুরোধ পাঠান, আমরা পেমেন্ট মিলিয়ে নিই, তারপর কোর্সটা আপনার ড্যাশবোর্ডে খোলে।",
+            "কখন টাকা ফেরত পাওয়া যায়, রিফান্ড নীতিতে লেখা আছে। টাকা দেওয়ার আগে একবার পড়ে নিন।",
+          ],
+        },
+        {
+          heading: "কোর্সের ভিডিও আর লেখা",
+          paragraphs: [
+            "ভিডিও, লেখা, কুইজ আর কোর্সের বাকি সবকিছুর মালিক Shikhi.AI আর এর ট্রেইনাররা। নিজের শেখার জন্য ব্যবহার করবেন। রেকর্ড করা, কপি করা, ডাউনলোড করা, অন্য কোথাও আপলোড করা বা বিক্রি করা যাবে না। যে ওয়ার্কশিটে ডাউনলোড বাটন আছে, সেটা নিজের কাজের জন্য নামাতে পারবেন।",
+            "ভিডিও চলার সময় তার ওপর আপনার নাম আর ইমেইল দেখা যায়। তাই কোনো কপি ছড়ালে বোঝা যায় সেটা কোন অ্যাকাউন্টের।",
+          ],
+        },
+        {
+          heading: "সাইটের ঠিক ব্যবহার",
+          paragraphs: [
+            "ভিডিওর সুরক্ষা ভাঙা, সাইটে বাড়তি চাপ দেওয়া বা অন্য শিক্ষার্থীর তথ্যে ঢোকার চেষ্টা করবেন না। মানুষের দেখার গতির চেয়ে অনেক দ্রুত ভিডিও টানলে প্লেয়ার থেমে যায়, আর আমরা খবর পাই। নিয়ম ভাঙলে আমরা অ্যাকাউন্ট বন্ধ করতে পারি।",
           ],
         },
         {
           heading: "পরিবর্তন",
-          paragraphs: ["সময়ে সময়ে আমরা কোর্স ও প্ল্যাটফর্ম উন্নত বা পরিবর্তন করতে পারি। শর্তে গুরুত্বপূর্ণ পরিবর্তন হলে এই সাইটেই জানানো হবে।"],
+          paragraphs: [
+            "কোর্স আর সাইট আমরা সময়ে সময়ে বদলাতে বা আরও ভালো করতে পারি। শর্তে বড় কোনো পরিবর্তন হলে এই সাইটেই জানাব।",
+          ],
         },
       ],
     },
@@ -122,63 +175,109 @@ export const PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
   privacy: {
     en: {
       title: "Privacy policy",
-      intro: "What we collect, why, and how we protect it.",
+      intro: "What we keep about you, why we keep it, and who can see it.",
       sections: [
         {
-          heading: "What we collect",
+          heading: "What we keep",
           paragraphs: [
-            "Your name and email address, a password (stored only as a one-way hash, never in readable form), your enrollments, your lesson progress and quiz results, and your live-session bookings.",
+            "Your name and email, and your password as a one-way hash: nobody can read it, not even we.",
+            "Your enrollments and orders, your progress, and what you send in the lessons: quiz answers, exercises, assignments, notes, questions, bookings and course requests.",
+            "We do not ask for a card or bank number anywhere on this site.",
           ],
         },
         {
-          heading: "How we use it",
+          heading: "Logins and devices",
           paragraphs: [
-            "To run your account, show your progress, confirm payments, issue certificates and, when needed, send you important messages about your account. We do not sell your data.",
+            "For every login we keep the time, the IP address and the kind of browser. That is how two devices at a time works, and how you can see and log out your devices in your profile.",
+            "We also remember up to ten browsers you have used. When the account is opened in a browser it has not used before, we note it, and when the site is able to send email you get a message about it.",
+          ],
+        },
+        {
+          heading: "Watching videos",
+          paragraphs: [
+            "Your name and email are shown lightly over the video while you watch.",
+            "To let a video play in one place at a time we note which account opens which video, when, and from which IP address. These notes are deleted about a day later. Only when a video is fetched much faster than anyone can watch it does a warning stay in our security log.",
+          ],
+        },
+        {
+          heading: "What we use it for",
+          paragraphs: [
+            "To run your account, show your progress, confirm payments, give certificates, protect the courses and send you messages about your account. We do not sell your data, and there is no advertising or outside tracking on this site.",
+            "The owner and the admins of the site can see your data when they need it to run the courses. Other students cannot.",
           ],
         },
         {
           heading: "Cookies",
           paragraphs: [
-            "We use a sign-in cookie and a language cookie. They are needed for the site to work. We do not use advertising cookies.",
+            "One cookie keeps you logged in, one remembers your language, and one recognises a browser you have used before. Admins with two-step login get one more for a few minutes. There are no advertising cookies.",
           ],
         },
         {
-          heading: "Video watermark",
-          paragraphs: ["While you watch a lesson, your email address is shown faintly over the video. This helps protect the course content."],
+          heading: "Backups",
+          paragraphs: [
+            "A backup of the site is always encrypted, and only someone who knows the backup password can open it. We keep at most fourteen; older ones are deleted. So something you had removed can stay in an old backup for a while.",
+          ],
         },
         {
           heading: "Your choices",
-          paragraphs: ["You can ask us to correct or delete your account data. Certificates are public by code only: anyone with the code can see the holder name, course and date."],
+          paragraphs: [
+            "You can change your name and password in your profile. You can ask us to correct or delete the data of your account.",
+            "A certificate can be seen by anyone who has its code: the name, the course and the date.",
+          ],
         },
       ],
     },
     bn: {
       title: "গোপনীয়তা নীতি",
-      intro: "আমরা কী সংগ্রহ করি, কেন করি এবং কীভাবে সুরক্ষিত রাখি।",
+      intro: "আপনার কোন তথ্য আমরা রাখি, কেন রাখি, আর কে দেখতে পায়।",
       sections: [
         {
-          heading: "আমরা কী সংগ্রহ করি",
+          heading: "যা যা রাখি",
           paragraphs: [
-            "আপনার নাম ও ইমেইল, পাসওয়ার্ড (শুধু একমুখী হ্যাশ হিসেবে, পড়ার মতো আকারে কখনোই নয়), ভর্তি হওয়া কোর্স, পাঠের অগ্রগতি, কুইজের ফলাফল এবং লাইভ সেশনের বুকিং।",
+            "আপনার নাম আর ইমেইল। পাসওয়ার্ড রাখি এমনভাবে বদলে, যা থেকে আসলটা কেউ পড়তে পারে না, আমরাও না।",
+            "আপনার ভর্তি আর অর্ডার, কতটা এগিয়েছেন, আর পাঠে যা যা দেন: কুইজের উত্তর, অনুশীলন, অ্যাসাইনমেন্ট, নোট, প্রশ্ন, লাইভ ক্লাসের আসন আর কোর্সের অনুরোধ।",
+            "এই সাইটের কোথাও আমরা কার্ড বা ব্যাংকের নম্বর চাই না।",
           ],
         },
         {
-          heading: "কীভাবে ব্যবহার করি",
+          heading: "লগইন আর ডিভাইস",
           paragraphs: [
-            "আপনার অ্যাকাউন্ট চালাতে, অগ্রগতি দেখাতে, পেমেন্ট নিশ্চিত করতে, সার্টিফিকেট দিতে এবং দরকার হলে অ্যাকাউন্ট সংক্রান্ত গুরুত্বপূর্ণ বার্তা পাঠাতে। আপনার তথ্য আমরা বিক্রি করি না।",
+            "প্রতিবার লগইনের সময়, আইপি ঠিকানা আর কোন ধরনের ব্রাউজার, এটুকু রাখি। এটা দিয়েই একসাথে দুই ডিভাইসের নিয়মটা চলে। প্রোফাইল থেকে নিজের ডিভাইসগুলো দেখতে আর লগআউট করতে পারবেন।",
+            "আপনার ব্যবহার করা সর্বোচ্চ দশটা ব্রাউজার আমরা মনে রাখি। একেবারে নতুন কোনো ব্রাউজারে অ্যাকাউন্ট খুললে সেটা লিখে রাখি। সাইটের ইমেইল চালু থাকলে আপনার কাছে তখন একটা ইমেইলও যায়।",
+          ],
+        },
+        {
+          heading: "ভিডিও দেখা",
+          paragraphs: [
+            "ভিডিও চলার সময় তার ওপর হালকা করে আপনার নাম আর ইমেইল দেখা যায়।",
+            "একসময়ে এক জায়গায় ভিডিও চালানোর জন্য আমরা লিখে রাখি কোন অ্যাকাউন্ট কোন ভিডিও কখন আর কোন আইপি থেকে খুলল। প্রায় এক দিন পরে এই লেখাগুলো মুছে যায়। কেউ মানুষের দেখার গতির চেয়ে অনেক দ্রুত ভিডিও টানলে শুধু তখনই একটা সতর্কবার্তা আমাদের নিরাপত্তার খাতায় থেকে যায়।",
+          ],
+        },
+        {
+          heading: "কী কাজে লাগে",
+          paragraphs: [
+            "অ্যাকাউন্ট চালাতে, আপনার অগ্রগতি দেখাতে, পেমেন্ট মিলিয়ে নিতে, সার্টিফিকেট দিতে, কোর্স সুরক্ষিত রাখতে আর অ্যাকাউন্টের দরকারি খবর জানাতে। আপনার তথ্য আমরা বিক্রি করি না। এই সাইটে বিজ্ঞাপন বা বাইরের কোনো ট্র্যাকার নেই।",
+            "কোর্স চালানোর দরকারে সাইটের মালিক আর অ্যাডমিনরা আপনার তথ্য দেখতে পারেন। অন্য শিক্ষার্থীরা পারে না।",
           ],
         },
         {
           heading: "কুকি",
-          paragraphs: ["আমরা একটি সাইন-ইন কুকি ও একটি ভাষার কুকি ব্যবহার করি। সাইট চালাতে এগুলো দরকার। বিজ্ঞাপনের কুকি আমরা ব্যবহার করি না।"],
+          paragraphs: [
+            "একটা কুকি আপনাকে লগইন রাখে, একটা ভাষা মনে রাখে, আর একটা আপনার আগের ব্যবহার করা ব্রাউজারটা চিনে নেয়। দুই ধাপের লগইন চালু থাকলে অ্যাডমিনদের জন্য কয়েক মিনিটের আরেকটা থাকে। বিজ্ঞাপনের কোনো কুকি নেই।",
+          ],
         },
         {
-          heading: "ভিডিওতে ওয়াটারমার্ক",
-          paragraphs: ["পাঠ দেখার সময় ভিডিওর ওপর হালকাভাবে আপনার ইমেইল ঠিকানা দেখা যায়। এতে কোর্সের কনটেন্ট সুরক্ষিত থাকে।"],
+          heading: "ব্যাকআপ",
+          paragraphs: [
+            "সাইটের ব্যাকআপ সবসময় এনক্রিপ্ট করা থাকে। ব্যাকআপের পাসওয়ার্ড যিনি জানেন, শুধু তিনিই সেটা খুলতে পারেন। সর্বোচ্চ চৌদ্দটা ব্যাকআপ থাকে, তার চেয়ে পুরোনোগুলো মুছে যায়। তাই মুছে ফেলা কোনো তথ্য পুরোনো ব্যাকআপে কিছুদিন থেকে যেতে পারে।",
+          ],
         },
         {
-          heading: "আপনার সিদ্ধান্ত",
-          paragraphs: ["অ্যাকাউন্টের তথ্য সংশোধন বা মুছে ফেলতে আমাদের অনুরোধ করতে পারেন। সার্টিফিকেট শুধু কোড দিয়ে দেখা যায়: কোড থাকলে যে কেউ প্রাপকের নাম, কোর্স ও তারিখ দেখতে পারবে।"],
+          heading: "আপনার হাতে যা আছে",
+          paragraphs: [
+            "নাম আর পাসওয়ার্ড প্রোফাইল থেকেই বদলাতে পারবেন। অ্যাকাউন্টের তথ্য ঠিক করতে বা মুছে ফেলতে আমাদের বলতে পারেন।",
+            "সার্টিফিকেটের কোড যার কাছে আছে, সে নাম, কোর্স আর তারিখ দেখতে পারে।",
+          ],
         },
       ],
     },
@@ -190,39 +289,47 @@ export const PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
       sections: [
         {
           heading: "Free courses",
-          paragraphs: ["Free courses cost nothing, so there is nothing to refund."],
+          paragraphs: [
+            "Free courses cost nothing, so there is nothing to refund.",
+          ],
         },
         {
           heading: "Paid courses",
           paragraphs: [
-            "If a paid course is not what you expected or you have a problem accessing it, contact us within 7 days of your enrollment and we will review your request. Requests are judged case by case, for example on how much of the course was used.",
+            "If a paid course is not what you expected or you have a problem opening it, contact us within 7 days of your enrollment and we will review your request. Requests are judged case by case, for example on how much of the course was used.",
             "Approved refunds are returned through the same payment method you used.",
           ],
         },
         {
-          heading: "Access problems",
-          paragraphs: ["If you paid but the course did not open in your dashboard, tell us and we will fix it or refund you."],
+          heading: "When a course does not open",
+          paragraphs: [
+            "If you paid but the course did not open in your dashboard, tell us and we will fix it or refund you.",
+          ],
         },
       ],
     },
     bn: {
       title: "রিফান্ড নীতি",
-      intro: "পেইড কোর্সের ক্ষেত্রে রিফান্ড কীভাবে কাজ করে।",
+      intro: "পেইড কোর্সে টাকা ফেরতের নিয়ম।",
       sections: [
         {
           heading: "ফ্রি কোর্স",
-          paragraphs: ["ফ্রি কোর্সে কোনো টাকা লাগে না, তাই রিফান্ডের প্রশ্ন নেই।"],
+          paragraphs: [
+            "ফ্রি কোর্সে কোনো টাকা লাগে না, তাই ফেরতের প্রশ্নও নেই।",
+          ],
         },
         {
           heading: "পেইড কোর্স",
           paragraphs: [
-            "পেইড কোর্স আপনার প্রত্যাশার মতো না হলে বা খুলতে সমস্যা হলে ভর্তির ৭ দিনের মধ্যে আমাদের জানান, আমরা আপনার অনুরোধ পর্যালোচনা করব। প্রতিটি অনুরোধ আলাদাভাবে বিচার করা হয়, যেমন কোর্সের কতটা অংশ ব্যবহার করা হয়েছে।",
-            "অনুমোদিত রিফান্ড আপনার ব্যবহৃত পেমেন্ট মাধ্যমেই ফেরত দেওয়া হয়।",
+            "কোর্সটা যেমন ভেবেছিলেন তেমন না হলে, বা খুলতে সমস্যা হলে, ভর্তির ৭ দিনের মধ্যে আমাদের জানান। আমরা আপনার অনুরোধ দেখব। প্রতিটা অনুরোধ আলাদা করে দেখা হয়, যেমন কোর্সের কতটা ব্যবহার করা হয়েছে।",
+            "ফেরত মঞ্জুর হলে যে মাধ্যমে টাকা দিয়েছিলেন, সেই মাধ্যমেই ফেরত যাবে।",
           ],
         },
         {
-          heading: "অ্যাক্সেসে সমস্যা",
-          paragraphs: ["টাকা দেওয়ার পরও কোর্স ড্যাশবোর্ডে না খুললে আমাদের জানান; আমরা ঠিক করে দেব অথবা রিফান্ড করব।"],
+          heading: "কোর্স না খুললে",
+          paragraphs: [
+            "টাকা দেওয়ার পরও কোর্সটা ড্যাশবোর্ডে না খুললে আমাদের জানান। আমরা ঠিক করে দেব, নয়তো টাকা ফেরত দেব।",
+          ],
         },
       ],
     },

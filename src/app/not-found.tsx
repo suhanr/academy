@@ -1,23 +1,31 @@
 import Link from "next/link";
+import { HeroMotion } from "@/components/art/HeroMotion";
+import { Head } from "@/components/home/Section";
 import { Icon } from "@/components/ui/Icon";
+import { formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
 
 export default async function NotFound() {
-  const t = getT(await getLang());
+  const lang = await getLang();
+  const t = getT(lang);
   return (
-    <main className="mx-auto flex max-w-xl flex-col items-center px-4 py-24 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
-        <Icon name="search" className="h-8 w-8" />
-      </span>
-      <h1 className="mt-6 text-3xl font-extrabold tracking-tight">{t("notFound.title")}</h1>
-      <p className="mt-3 text-slate-700">{t("notFound.body")}</p>
-      <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link href="/" className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">
-          {t("notFound.home")}
-        </Link>
-        <Link href="/courses" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-5 font-semibold hover:bg-slate-50">
-          {t("nav.courses")}
-        </Link>
+    <main className="relative overflow-hidden bg-ink px-page pb-24 pt-8 text-white">
+      <div aria-hidden="true" className="absolute inset-0 opacity-70 [mask-image:linear-gradient(#000_40%,transparent)]">
+        <HeroMotion />
+      </div>
+      <div className="relative">
+        <Head index={formatNumber(404, lang)} title={t("public.notFound.label")} />
+        <h1 className="jost mt-16 max-w-5xl text-[min(44px,12vw)] font-medium! leading-[1.14]! tb:mt-24 tb:text-[80px] dt:text-[104px]">{t("notFound.title")}</h1>
+        <p className="mt-6 max-w-xl text-[18px] leading-[1.6] text-white/85 tb:text-[19px]">{t("notFound.body")}</p>
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Link href="/" className="btn-light h-[54px]">
+            {t("notFound.home")}
+            <Icon name="arrowRight" className="h-4 w-4" />
+          </Link>
+          <Link href="/courses" className="btn-ghost h-[54px]">
+            {t("nav.courses")}
+          </Link>
+        </div>
       </div>
     </main>
   );
