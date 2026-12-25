@@ -119,7 +119,8 @@ export const LessonRow = memo(function LessonRow({
             aria-pressed={lesson.isFreePreview}
             title={t("builder.free.hint")}
             onClick={() => store.change(patchLesson(store.doc, lesson.id, { isFreePreview: !lesson.isFreePreview }))}
-            className={`h-8 cursor-pointer px-2.5 text-[15px] font-medium ${HIT} ${lesson.isFreePreview ? "bg-ink text-white" : "text-slate-600 hover:text-slate-950"}`}
+            // On phones the switch is inside the lesson; the row only tells that it is on.
+            className={`h-8 cursor-pointer px-2.5 text-[15px] font-medium ${HIT} ${lesson.isFreePreview ? "bg-ink text-white" : "text-slate-600 hover:text-slate-950 max-tb:hidden"}`}
           >
             {t(lesson.isFreePreview ? "builder.free.on" : "builder.free.off")}
           </button>

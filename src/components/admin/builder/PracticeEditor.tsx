@@ -5,7 +5,7 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { Grip, move, useDnd } from "@/components/ui/dnd";
 import { PRACTICE_KINDS, type PracticeKindKey } from "@/lib/practice";
 import type { PracticeData } from "@/server/builder/content";
-import { FIELD, NumberField, QUIET, Trash } from "./bits";
+import { BARE, FIELD, Line, NumberField, QUIET, Trash } from "./bits";
 import { useBuilder, useEnv, type BuilderKey } from "./context";
 import { contentOf, practiceForm, practiceInput, practiceProblem, type PracticeForm, type PracticeProblem } from "./practice-form";
 import { TryPractice } from "./TryPractice";
@@ -56,7 +56,7 @@ export function PracticeEditor({ lessonId, practice }: { lessonId: string; pract
         <div className="space-y-6 bg-white p-5">
           <label className="block">
             <span className="mb-1.5 block text-[15px] font-medium">{t("builder.practice.title")}</span>
-            <input value={form.title} maxLength={500} placeholder={t("builder.practice.titleHint")} onChange={(e) => change({ title: e.target.value })} className={FIELD} />
+            <Line value={form.title} maxLength={500} placeholder={t("builder.practice.titleHint")} onChange={(title) => change({ title })} className={FIELD} />
           </label>
           {form.kind === "ORDER" ? (
             <div>
@@ -87,7 +87,7 @@ export function PracticeEditor({ lessonId, practice }: { lessonId: string; pract
           {form.kind !== "WRITE" ? (
             <label className="block">
               <span className="mb-1.5 block text-[15px] font-medium">{t("builder.practice.hint")}</span>
-              <input value={form.hint} maxLength={500} placeholder={t("builder.practice.hintHint")} onChange={(e) => change({ hint: e.target.value })} className={FIELD} />
+              <Line value={form.hint} maxLength={500} placeholder={t("builder.practice.hintHint")} onChange={(hint) => change({ hint })} className={FIELD} />
             </label>
           ) : null}
         </div>
@@ -134,20 +134,18 @@ function Lines({ values, min, max, numbered = false, label, add, onChange }: { v
               }}
             />
             {numbered ? <span aria-hidden="true" className="w-6 text-[16px] font-semibold text-brand-600">{num(i + 1)}</span> : null}
-            <input
+            <Line
               id={`${scope}-text-${i}`}
               value={v}
               maxLength={300}
               aria-label={label(i + 1)}
               placeholder={label(i + 1)}
-              onChange={(e) => onChange(values.map((x, k) => (k === i ? e.target.value : x)))}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-                e.preventDefault();
+              onChange={(text) => onChange(values.map((x, k) => (k === i ? text : x)))}
+              onKeyDown={() => {
                 if (i === values.length - 1 && values.length < max && v.trim()) onChange([...values, ""]);
                 focus(i + 1);
               }}
-              className="h-12 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-slate-400 focus:underline focus:decoration-brand-600 focus:decoration-2 focus:underline-offset-8"
+              className={BARE}
             />
             {values.length > min ? <Trash label={t("builder.practice.removeLine", { n: i + 1 })} onClick={() => onChange(values.filter((_, k) => k !== i))} /> : null}
           </li>
@@ -172,7 +170,7 @@ function SortFields({ form, change }: { form: PracticeForm; change: (patch: Part
         <ul className="grid gap-1.5 tb:grid-cols-2">
           {groups.map((g, i) => (
             <li key={i} className="flex items-center">
-              <input value={g} maxLength={300} aria-label={t("builder.practice.group", { n: i + 1 })} placeholder={t("builder.practice.group", { n: i + 1 })} onChange={(e) => change({ groups: groups.map((x, k) => (k === i ? e.target.value : x)) })} className={FIELD} />
+              <Line value={g} maxLength={300} aria-label={t("builder.practice.group", { n: i + 1 })} placeholder={t("builder.practice.group", { n: i + 1 })} onChange={(text) => change({ groups: groups.map((x, k) => (k === i ? text : x)) })} className={FIELD} />
               {groups.length > 2 ? (
                 // Its items go to the first group instead of vanishing with it.
                 <Trash label={t("builder.practice.groupRemove", { n: i + 1 })} onClick={() => change({ groups: groups.filter((_, k) => k !== i), items: items.map((x) => ({ ...x, group: x.group === i ? 0 : x.group > i ? x.group - 1 : x.group })) })} />
@@ -188,7 +186,7 @@ function SortFields({ form, change }: { form: PracticeForm; change: (patch: Part
           {items.map((x, i) => (
             <li key={i} className="bg-paper p-2">
               <div className="flex items-center gap-1">
-                <input value={x.text} maxLength={300} aria-label={t("builder.practice.item", { n: i + 1 })} placeholder={t("builder.practice.item", { n: i + 1 })} onChange={(e) => setItem(i, { text: e.target.value })} className={FIELD} />
+                <Line value={x.text} maxLength={300} aria-label={t("builder.practice.item", { n: i + 1 })} placeholder={t("builder.practice.item", { n: i + 1 })} onChange={(text) => setItem(i, { text })} className={FIELD} />
                 {items.length > 2 ? <Trash label={t("builder.practice.itemRemove", { n: i + 1 })} onClick={() => change({ items: items.filter((_, k) => k !== i) })} /> : null}
               </div>
               <div role="group" aria-label={t("builder.practice.itemGroup", { n: i + 1 })} className="mt-1.5 flex flex-wrap gap-1.5">
@@ -196,7 +194,7 @@ function SortFields({ form, change }: { form: PracticeForm; change: (patch: Part
                   <button key={g} type="button" aria-pressed={x.group === g} onClick={() => setItem(i, { group: g })} className={`min-h-11 max-w-full cursor-pointer truncate px-3 text-[15px] font-medium ${x.group === g ? "bg-brand-600 text-white" : "bg-white text-slate-700 hover:text-brand-600"}`}>{groupName(g)}</button>
                 ))}
               </div>
-              <input value={x.why} maxLength={400} aria-label={t("builder.practice.why", { n: i + 1 })} placeholder={t("builder.practice.whyHint")} onChange={(e) => setItem(i, { why: e.target.value })} className="mt-1 h-11 w-full bg-transparent px-1 text-[15px] outline-none placeholder:text-slate-400 focus:underline focus:decoration-brand-600 focus:decoration-2 focus:underline-offset-8" />
+              <Line value={x.why} maxLength={400} aria-label={t("builder.practice.why", { n: i + 1 })} placeholder={t("builder.practice.whyHint")} onChange={(why) => setItem(i, { why })} className={`${BARE} px-1 text-[15px]!`} />
             </li>
           ))}
         </ul>

@@ -52,7 +52,7 @@ export function TextEditor({ lessonId, text }: { lessonId: string; text: string 
           <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`h-11 cursor-pointer px-5 text-[16px] font-medium ${view === v ? "bg-ink text-white" : "bg-white text-slate-700"}`}>{t(v === "write" ? "builder.text.write" : "builder.text.look")}</button>
         ))}
       </div>
-      <div className="grid items-start gap-5 dt:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-5 dt:grid-cols-2">
         <div className={view === "write" ? "" : "hidden dt:block"}>
           <div role="toolbar" aria-label={t("builder.text.tools")} className="sticky top-0 z-10 flex gap-px border border-b-0 border-slate-300 bg-white p-1 max-tb:overflow-x-auto max-tb:pr-12 tb:top-(--head) tb:flex-wrap">
             {TOOLS.map((x) => (

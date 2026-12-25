@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Grip, move, useDnd } from "@/components/ui/dnd";
 import type { QuizData } from "@/server/builder/content";
 import { QUIZ_LIMITS } from "@/server/learning/quiz-text";
-import { FIELD, NumberField, QUIET, Trash } from "./bits";
+import { BARE, FIELD, Line, NumberField, QUIET, Trash } from "./bits";
 import { useBuilder, useEnv, type BuilderKey } from "./context";
 import { blankRow, isBlank, problemOf, quizForm, quizInput, readPasted, type QuizForm, type QuizProblem, type QuizRow } from "./quiz-form";
 
@@ -125,15 +125,11 @@ function Question({ row, n, onChange, onDelete }: { row: QuizRow; n: number; onC
   const [explain, setExplain] = useState(row.explanation !== "");
   const setOption = (i: number, text: string) => onChange({ options: row.options.map((o, k) => (k === i ? text : o)) });
   /** Enter goes on to the next answer, so a question can be typed without the mouse. */
-  const toOption = (e: KeyboardEvent, i: number) => {
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    document.getElementById(`option-${row.id}-${i}`)?.focus();
-  };
+  const toOption = (i: number) => document.getElementById(`option-${row.id}-${i}`)?.focus();
   return (
     <div className="min-w-0 flex-1 pb-4 pr-2 pt-2">
       <div className="flex items-start gap-1">
-        <textarea id={`text-${row.id}`} rows={1} value={row.text} maxLength={QUIZ_LIMITS.maxText} aria-label={t("builder.quiz.n", { n })} placeholder={t("builder.quiz.text", { n })} onChange={(e) => onChange({ text: e.target.value.replace(/\n/g, " ") })} onKeyDown={(e) => toOption(e, 0)} className={`${FIELD} min-h-12 resize-none text-[17px]! font-medium [field-sizing:content]`} />
+        <Line id={`text-${row.id}`} value={row.text} maxLength={QUIZ_LIMITS.maxText} aria-label={t("builder.quiz.n", { n })} placeholder={t("builder.quiz.text", { n })} onChange={(text) => onChange({ text })} onKeyDown={() => toOption(0)} className={`${FIELD} min-h-12 text-[17px]! font-medium`} />
         <Trash label={t("builder.quiz.delete", { n })} onClick={onDelete} />
       </div>
       <p className="mt-3 text-[15px] text-slate-600">{t("builder.quiz.pick")}</p>
@@ -145,7 +141,7 @@ function Question({ row, n, onChange, onDelete }: { row: QuizRow; n: number; onC
               <label className="grid h-12 w-11 shrink-0 cursor-pointer place-items-center">
                 <input type="radio" name={`right-${row.id}`} checked={right} onChange={() => onChange({ correct: i })} aria-label={t("builder.quiz.right", { n: i + 1 })} className="h-5 w-5 accent-emerald-600" />
               </label>
-              <input value={o} maxLength={QUIZ_LIMITS.maxText} aria-label={t("builder.quiz.option", { n: i + 1 })} placeholder={t("builder.quiz.option", { n: i + 1 })} id={`option-${row.id}-${i}`} onChange={(e) => setOption(i, e.target.value)} onKeyDown={(e) => toOption(e, i + 1)} className="h-12 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-slate-400 focus:underline focus:decoration-brand-600 focus:decoration-2 focus:underline-offset-8" />
+              <Line value={o} maxLength={QUIZ_LIMITS.maxText} aria-label={t("builder.quiz.option", { n: i + 1 })} placeholder={t("builder.quiz.option", { n: i + 1 })} id={`option-${row.id}-${i}`} onChange={(text) => setOption(i, text)} onKeyDown={() => toOption(i + 1)} className={BARE} />
               {right ? <span className="hidden shrink-0 px-1 text-[14px] font-medium text-emerald-700 tb:inline">{t("builder.quiz.rightTag")}</span> : null}
               {row.options.length > QUIZ_LIMITS.minOptions ? (
                 <button type="button" aria-label={t("builder.quiz.optionDelete", { n: i + 1 })} onClick={() => onChange({ options: row.options.filter((_, k) => k !== i), correct: right ? -1 : row.correct > i ? row.correct - 1 : row.correct })} className="grid h-11 w-9 shrink-0 cursor-pointer place-items-center text-slate-400 hover:text-rose-600"><Icon name="close" className="h-4 w-4" /></button>
@@ -161,7 +157,7 @@ function Question({ row, n, onChange, onDelete }: { row: QuizRow; n: number; onC
       {explain ? (
         <label className="mt-2 block">
           <span className="mb-1 block text-[15px] font-medium">{t("builder.quiz.explainLabel")}</span>
-          <textarea rows={2} value={row.explanation} maxLength={1000} onChange={(e) => onChange({ explanation: e.target.value })} className={`${FIELD} resize-none [field-sizing:content]`} />
+          <textarea rows={2} value={row.explanation} maxLength={1000} onChange={(e) => onChange({ explanation: e.target.value })} className={`${FIELD} resize-y [field-sizing:content]`} />
         </label>
       ) : null}
       {problem ? <p className="mt-2 flex items-center gap-2 text-[15px] text-slate-700"><Icon name="help" className="h-4 w-4 text-brand-600" />{t(PROBLEM[problem])}</p> : null}

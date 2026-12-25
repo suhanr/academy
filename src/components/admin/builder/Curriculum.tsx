@@ -218,9 +218,9 @@ export function Curriculum({ closed, setClosed, onOpen }: { closed: ReadonlySet<
       {ghost}
       <p className="sr-only" role="status">{news}</p>
       {/* While something is dragged, the bar swallows a drop: letting go here means "never mind". */}
-      <div className="sticky top-16 z-20 grid grid-cols-6 gap-1 bg-ink p-1.5 tb:gap-2 tb:p-2.5" role="group" aria-label={t("builder.palette")}>
+      <div className="sticky top-16 z-20 flex gap-1 bg-ink p-1.5 tb:gap-2 tb:p-2.5" role="group" aria-label={t("builder.palette")}>
         {LESSON_BLOCKS.map((b) => (
-          <button key={b} type="button" onPointerDown={grab({ kind: "block", id: b, label: t(BLOCK[b].label) })} onClick={() => env.toast({ text: t("builder.palette.how", { what: t(BLOCK[b].label) }) })} className="flex h-14 min-w-0 cursor-grab touch-none select-none flex-col items-center justify-center gap-1 whitespace-nowrap bg-white/12 px-1 text-[13px] font-medium text-white hover:bg-brand-600 active:cursor-grabbing tb:h-11 tb:flex-row tb:gap-2 tb:text-[15px]">
+          <button key={b} type="button" onPointerDown={grab({ kind: "block", id: b, label: t(BLOCK[b].label) })} onClick={() => env.toast({ text: t("builder.palette.how", { what: t(BLOCK[b].label) }) })} className="flex h-14 flex-auto cursor-grab touch-none select-none flex-col items-center justify-center gap-1 whitespace-nowrap bg-white/12 px-1 text-[13px] font-medium text-white hover:bg-brand-600 active:cursor-grabbing tb:h-11 tb:flex-row tb:gap-2 tb:text-[15px]">
             <Icon name={BLOCK[b].icon} className="h-4 w-4" />
             {t(BLOCK[b].label)}
           </button>

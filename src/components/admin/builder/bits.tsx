@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import type { LessonBlockKind } from "@/lib/lesson-blocks";
 import { digitsOf, useEnv, type BuilderKey, type Question, type Say } from "./context";
@@ -15,14 +15,37 @@ export const BLOCK: Record<LessonBlockKind, { label: BuilderKey; icon: IconName 
 };
 
 export const FIELD = "block w-full border border-slate-300 bg-white px-3 py-2.5 text-[16px] outline-none transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-600 focus:outline-2 focus:outline-offset-0 focus:outline-brand-600/25";
+/** A field without a box of its own, for rows that are one already. */
+export const BARE = "min-h-12 w-full bg-transparent py-3 text-[16px] leading-normal outline-none placeholder:text-slate-400 focus:underline focus:decoration-brand-600 focus:decoration-2 focus:underline-offset-8";
 export const QUIET = "inline-flex min-h-11 cursor-pointer items-center gap-2 px-3 text-[15px] font-medium text-brand-600 hover:bg-brand-50 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-transparent";
 /** Makes a small button easy to hit with a finger without making it look bigger. */
 export const HIT = "relative before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']";
 
-/** A one-line name that is written in place. It grows with long names instead of hiding their end. */
-export function Name({
-  id, value, label, placeholder, max, className = "", onChange, onEnter,
-}: {
+/** A field for one line of text that grows with it instead of hiding its end. */
+export function Line({ value, onChange, onKeyDown, className = "", ...rest }: Omit<ComponentProps<"textarea">, "value" | "onChange"> & { value: string; onChange: (value: string) => void }) {
+  return (
+    <span className="grid min-w-0 flex-1">
+      <textarea
+        {...rest}
+        rows={1}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, " "))}
+        onKeyDown={(e) => {
+          // Enter also confirms a word in some Bangla keyboards; that one is not ours.
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          onKeyDown?.(e);
+        }}
+        className={`col-start-1 row-start-1 resize-none overflow-hidden ${className}`}
+      />
+      {/* The same text gives the field its height. */}
+      <span aria-hidden="true" className={`invisible col-start-1 row-start-1 whitespace-pre-wrap break-words ${className}`}>{value || rest.placeholder}{" "}</span>
+    </span>
+  );
+}
+
+/** A name that is written in place. */
+export function Name({ id, value, label, placeholder, max, className = "", onChange, onEnter }: {
   id: string;
   value: string;
   label: string;
@@ -32,29 +55,19 @@ export function Name({
   onChange: (value: string) => void;
   onEnter?: () => void;
 }) {
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    // Enter also confirms a word in some Bangla keyboards; that one is not ours.
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    if (onEnter) onEnter();
-    else e.currentTarget.blur();
-  };
   return (
-    <span className={`grid min-w-0 flex-1 ${className}`}>
-      <textarea
+    <span className={`flex min-w-0 flex-1 ${className}`}>
+      <Line
         id={id}
-        rows={1}
         value={value}
         aria-label={label}
         placeholder={placeholder}
         maxLength={max}
         spellCheck={false}
-        onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, " "))}
-        onKeyDown={onKeyDown}
-        className="col-start-1 row-start-1 w-full resize-none overflow-hidden border-b border-transparent bg-transparent py-1 text-inherit outline-none [font:inherit] placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-600"
+        onChange={onChange}
+        onKeyDown={(e) => (onEnter ? onEnter() : e.currentTarget.blur())}
+        className="w-full border-b border-transparent bg-transparent py-1 text-inherit outline-none [font:inherit] placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-600"
       />
-      {/* The same text gives the field its height. */}
-      <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words border-b py-1">{value || placeholder}{" "}</span>
     </span>
   );
 }
@@ -159,10 +172,12 @@ export function FileDrop({ accept, multiple = false, title, hint, onFiles, child
 
 export const hasFiles = (e: DragEvent): boolean => e.dataTransfer.types.includes("Files");
 
+const MENU_WIDTH = 184;
+
 /** The "+" of a lesson: a button that opens the list of blocks the lesson does not have yet. */
 export function AddMenu({ kinds, label, className, children, onPick }: { kinds: readonly LessonBlockKind[]; label: string; className: string; children: ReactNode; onPick: (kind: LessonBlockKind) => void }) {
   const { t } = useEnv();
-  const [open, setOpen] = useState<"up" | "down" | null>(null);
+  const [open, setOpen] = useState<{ up: boolean; shift: number } | null>(null);
   const box = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -198,15 +213,16 @@ export function AddMenu({ kinds, label, className, children, onPick }: { kinds: 
         aria-haspopup="menu"
         aria-expanded={open !== null}
         onClick={(e) => {
-          const room = window.innerHeight - e.currentTarget.getBoundingClientRect().bottom;
-          setOpen(open ? null : room < kinds.length * 44 + 24 ? "up" : "down");
+          const at = e.currentTarget.getBoundingClientRect();
+          // Upwards when there is no room below, and never past the left edge of a small screen.
+          setOpen(open ? null : { up: window.innerHeight - at.bottom < kinds.length * 48 + 24, shift: Math.max(0, MENU_WIDTH + 8 - at.right) });
         }}
         className={className}
       >
         {children}
       </button>
       {open ? (
-        <span role="menu" aria-label={label} className={`absolute right-0 z-30 flex w-44 flex-col bg-ink p-1 shadow-lift max-tb:left-0 max-tb:right-auto ${open === "up" ? "bottom-full mb-1.5" : "top-full mt-1.5"}`}>
+        <span role="menu" aria-label={label} style={{ width: MENU_WIDTH, right: -open.shift }} className={`absolute z-30 flex flex-col bg-ink p-1 shadow-lift ${open.up ? "bottom-full mb-1.5" : "top-full mt-1.5"}`}>
           {kinds.map((k) => (
             <button
               key={k}
