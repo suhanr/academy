@@ -6,6 +6,7 @@ import { AdminForm } from "@/components/admin/AdminForm";
 import { Icon } from "@/components/ui/Icon";
 import { LearnActionButton } from "@/components/learn/CompleteButton";
 import { LessonPlayer } from "@/components/learn/LessonPlayer";
+import { playerLabels } from "@/components/learn/player/labels";
 import { StudyTimer } from "@/components/learn/StudyTimer";
 import { QuizRunner } from "@/components/learn/QuizRunner";
 import { formatDateTime, formatNumber } from "@/lib/format";
@@ -70,12 +71,16 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
 
       {lesson.video?.status === "READY" ? (
         <LessonPlayer
-          src={`/api/stream/${encodeURIComponent(lesson.video.id)}/index.m3u8`}
+          videoId={lesson.video.id}
+          lessonId={lessonId}
+          title={lesson.title}
+          lang={lang}
+          durationSec={flat[index]!.durationSec}
           startAt={lesson.completed ? 0 : lesson.positionSec}
-          watermark={user.email}
+          watermark={`${user.name}, ${user.email}`}
           savePosition={savePositionAction.bind(null, lessonId)}
           onEnded={lesson.quiz === null ? completeLessonAction.bind(null, lessonId) : savePositionAction.bind(null, lessonId, 0)}
-          labels={{ fullscreen: t("learn.fullscreen"), error: t("learn.videoError") }}
+          labels={playerLabels(t)}
         />
       ) : (
         lesson.video || !lesson.description ? (

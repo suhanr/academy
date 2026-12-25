@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { LessonPlayer } from "@/components/learn/LessonPlayer";
+import { LessonText } from "@/components/learn/LessonText";
+import { playerLabels } from "@/components/learn/player/labels";
 import { Icon } from "@/components/ui/Icon";
 import { formatBdt } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
@@ -9,89 +13,110 @@ import { getCurrentUser } from "@/server/auth/guards";
 import { isEnrolled } from "@/server/enrollment/service";
 import { getPreviewLesson } from "@/server/study/preview";
 
-// A free lesson anyone may watch: it must be flagged as a preview in the admin panel.
+// A free lesson anyone may open: it must be flagged as a preview in the admin panel.
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Free preview", robots: { index: false, follow: true } };
 
-export default async function PreviewPage({ params }: { params: Promise<{ slug: string; lessonId: string }> }) {
-  const { slug: rawSlug, lessonId } = await params;
+type Params = { params: Promise<{ slug: string; lessonId: string }> };
+
+const findLesson = cache(async (rawSlug: string, lessonId: string) => {
   const slug = safeDecodeSlug(rawSlug);
-  if (slug === null) notFound();
-  const lesson = await getPreviewLesson(slug, lessonId);
+  return slug === null ? null : getPreviewLesson(slug, lessonId);
+});
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { slug, lessonId } = await params;
+  const lesson = await findLesson(slug, lessonId);
+  return { title: lesson?.title, robots: { index: false, follow: true } };
+}
+
+export default async function PreviewPage({ params }: Params) {
+  const { slug, lessonId } = await params;
+  const lesson = await findLesson(slug, lessonId);
   if (!lesson) notFound();
 
   const user = await getCurrentUser();
-  // Students who already own the course watch it in the classroom, with progress saved.
-  if (user && (user.role === "ADMIN" || (await isEnrolled(user.id, lesson.course.id)))) {
-    redirect(`/learn/${encodeURIComponent(lesson.course.slug)}/${encodeURIComponent(lesson.id)}`);
+  const { course } = lesson;
+  // Students who already have the course watch it in the classroom, with progress saved.
+  if (user && (user.role === "ADMIN" || (await isEnrolled(user.id, course.id)))) {
+    redirect(`/learn/${encodeURIComponent(course.slug)}/${encodeURIComponent(lesson.id)}`);
   }
 
   const lang = await getLang();
   const t = getT(lang);
-  const courseHref = `/courses/${encodeURIComponent(lesson.course.slug)}`;
+  const courseHref = `/courses/${encodeURIComponent(course.slug)}`;
+  const text = lesson.body.trim() || lesson.description?.trim() || "";
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-3.5 py-8 sm:px-6">
-      <header className="space-y-2">
-        <p className="flex items-center gap-1.5 text-sm text-slate-600">
-          <Link href={courseHref} className="hover:text-brand-700 hover:underline">
-            {lesson.course.title}
-          </Link>
-          <Icon name="chevronRight" className="h-3.5 w-3.5" />
-          <span>{t("preview.badge")}</span>
-        </p>
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{lesson.title}</h1>
-      </header>
+    <main className="bg-ink text-white">
+      <div className="px-page flex items-center justify-between gap-4 border-t border-white/10 py-3">
+        <Link href={courseHref} className="flex min-h-11 min-w-0 items-center gap-2 text-[15px] leading-snug text-white/80 hover:text-white">
+          <Icon name="arrowLeft" className="h-4 w-4" />
+          <span className="line-clamp-2">{course.title}</span>
+        </Link>
+        <span className="shrink-0 bg-[#f5b301] px-3 py-1 text-[14px] font-medium text-slate-950">{t("video2.free")}</span>
+      </div>
 
-      {lesson.video ? (
-        <LessonPlayer
-          src={`/api/stream/${encodeURIComponent(lesson.video.id)}/index.m3u8`}
-          startAt={0}
-          watermark={t("preview.badge")}
-          labels={{ fullscreen: t("learn.fullscreen"), error: t("learn.videoError") }}
-        />
-      ) : lesson.description ? null : (
-        <div className="flex aspect-video items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-slate-600">
-          {t("learn.noVideo")}
-        </div>
-      )}
+      <div className="px-page grid gap-6 pb-16 dt:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="min-w-0">
+          {lesson.video ? (
+            <LessonPlayer
+              videoId={lesson.video.id}
+              lessonId={lesson.id}
+              title={lesson.title}
+              lang={lang}
+              durationSec={lesson.durationSec}
+              startAt={0}
+              watermark={`${t("brand.name")}, ${t("video2.free")}`}
+              labels={playerLabels(t)}
+            />
+          ) : null}
 
-      {lesson.description ? (
-        <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-          <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">{lesson.description}</p>
-        </article>
-      ) : null}
-
-      <section className="space-y-3 rounded-2xl border border-brand-200 bg-brand-50 p-6">
-        <h2 className="text-lg font-bold text-brand-900">{t("preview.ctaTitle")}</h2>
-        <p className="text-brand-900">{t("preview.ctaBody")}</p>
-        <div className="flex flex-wrap gap-3">
-          <Link href={courseHref} className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">
-            {t("preview.viewCourse")} · {lesson.course.priceBdt === 0 ? t("course.free") : formatBdt(lesson.course.priceBdt, lang)}
-          </Link>
-          {user ? null : (
-            <Link href="/register" className="inline-flex min-h-11 items-center rounded-xl border border-brand-300 bg-white px-5 font-semibold text-brand-800 hover:bg-brand-100">
-              {t("nav.register")}
+          <div className={`${lesson.video ? "mt-7" : "mt-3 tb:mt-6"} flex flex-col gap-5 tb:flex-row tb:items-center tb:justify-between tb:gap-8`}>
+            <h1 className="jost min-w-0 break-words text-[34px] font-medium! leading-[1.2]! tb:text-[44px]">{lesson.title}</h1>
+            <Link href={courseHref} className="btn-gloss h-[52px] shrink-0">
+              {t("video2.enrol")}
+              <Icon name="arrowRight" className="h-4 w-4" />
             </Link>
+          </div>
+
+          {text ? (
+            <article className="mt-7 bg-paper px-5 py-7 text-slate-950 tb:px-10 tb:py-10">
+              <LessonText source={text} promptLabel={t("video2.prompt")} />
+            </article>
+          ) : lesson.video ? null : (
+            <p className="mt-7 bg-[#0a1832] px-5 py-7 text-[17px] text-white/85 tb:px-10">{t("video2.empty")}</p>
           )}
         </div>
-      </section>
 
-      {lesson.siblings.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="text-lg font-bold">{t("preview.more")}</h2>
-          <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            {lesson.siblings.map((l) => (
-              <li key={l.id}>
-                <Link href={`/preview/${encodeURIComponent(lesson.course.slug)}/${encodeURIComponent(l.id)}`} className="flex min-h-12 items-center gap-3 px-5 py-3 text-sm hover:bg-slate-50">
-                  <Icon name="play" className="h-3.5 w-3.5 text-brand-600" />
-                  {l.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+        <aside className="space-y-6 self-start dt:sticky dt:top-24">
+          <section className="bg-[#0a1832] p-5">
+            <h2 className="text-[20px] font-medium">{t("video2.ctaTitle")}</h2>
+            <p className="mt-2 text-[16px] leading-relaxed text-white/80">{t("video2.ctaBody")}</p>
+            <p className="jost mt-4 text-[30px] font-medium! leading-none!">{course.priceBdt === 0 ? t("course.free") : formatBdt(course.priceBdt, lang)}</p>
+            <Link href={courseHref} className="btn-light mt-4 w-full">
+              {t("video2.enrol")}
+            </Link>
+          </section>
+
+          {lesson.siblings.length > 0 ? (
+            <nav aria-labelledby="free-lessons" className="bg-[#0a1832] pb-2">
+              <h2 id="free-lessons" className="border-b border-white/10 px-5 py-4 text-[16px] font-medium">
+                {t("video2.others")}
+              </h2>
+              <ul className="pt-1">
+                {lesson.siblings.map((l) => (
+                  <li key={l.id}>
+                    <Link href={`/preview/${encodeURIComponent(course.slug)}/${encodeURIComponent(l.id)}`} className="flex min-h-12 items-center gap-3 px-5 py-2 text-[15px] leading-snug text-white/80 hover:bg-white/5 hover:text-white">
+                      <Icon name={l.hasVideo ? "play" : "book"} className="h-4 w-4" />
+                      {l.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+        </aside>
+      </div>
     </main>
   );
 }
