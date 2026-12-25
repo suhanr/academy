@@ -27,9 +27,9 @@ function strings(value: unknown): string[] {
   if (value && typeof value === "object") return Object.values(value).flatMap(strings);
   return [];
 }
-const { slug: _slug, category: _category, level: _level, ...visible } = FLAGSHIP;
 const texts = strings({
-  ...visible,
+  ...FLAGSHIP,
+  slug: "", category: "", level: "", // codes, not text
   modules: FLAGSHIP.modules.map((m) => ({
     ...m,
     lessons: m.lessons.map((l) => ({ ...l, blocks: [], practice: l.practice && { ...l.practice, kind: "" }, file: l.file && { title: l.file.title, fileName: l.file.fileName.replace(/\.pdf$/, "") } })),
