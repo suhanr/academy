@@ -95,7 +95,7 @@ async function AlertsPart({ t, lang }: Texts) {
   const item = (e: SecurityEventRow) => (
     <li key={e.id} className="border-t border-slate-200 py-3 text-[16px]">
       <p className="break-words">{eventText(e, t, lang)}</p>
-      <p className="mt-1 text-[14px] text-slate-600">
+      <p className="mt-1 text-[14px] text-slate-600 [overflow-wrap:anywhere]">
         {formatDateTime(e.at, lang)}
         {e.ip ? ` · ${t("security.alerts.ip").replace("{ip}", e.ip)}` : null}
       </p>
@@ -219,11 +219,11 @@ async function BackupsPart({ t, lang, email }: Texts & { email: string }) {
 async function ChangesPart({ t, lang, page: wanted }: Texts & { page: number }) {
   const { changes, page, pages } = await listChanges(wanted);
   const n = (value: number) => formatNumber(value, lang);
-  const turn = (to: number, label: string) =>
+  const turn = (to: number, label: string, side: string) =>
     to < 1 || to > pages ? (
       <span aria-hidden="true" />
     ) : (
-      <Link href={`/admin/security?page=${to}#changes`} className="btn-ink">
+      <Link href={`/admin/security?page=${to}#changes`} className={`btn-ink whitespace-nowrap ${side}`}>
         {label}
       </Link>
     );
@@ -248,9 +248,9 @@ async function ChangesPart({ t, lang, page: wanted }: Texts & { page: number }) 
         </ul>
         {pages > 1 ? (
           <nav aria-label={t("security.audit.title")} className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-slate-200 pt-4">
-            {turn(page - 1, t("security.audit.newer"))}
+            {turn(page - 1, t("security.audit.newer"), "justify-self-start")}
             <span className="text-center text-[15px]">{t("security.audit.page").replace("{page}", n(page)).replace("{pages}", n(pages))}</span>
-            {turn(page + 1, t("security.audit.older"))}
+            {turn(page + 1, t("security.audit.older"), "justify-self-end")}
           </nav>
         ) : null}
       </Panel>

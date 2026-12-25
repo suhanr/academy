@@ -23,6 +23,18 @@ export function VerifyForm({
   const l = labels[way];
   const error = state && !state.ok ? state.error : null;
 
+  // Closed: there is nothing left to type here, only a new login helps.
+  if (error === "security.error.expired") {
+    return (
+      <div role="alert" className="space-y-5">
+        <p className="text-[16px]">{errors[error]}</p>
+        <Link href={again.href} className="btn-gloss w-full">
+          {again.label}
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <form action={submit} className="space-y-4">
       <p id="code-help" className="text-[16px] leading-relaxed">
@@ -53,15 +65,9 @@ export function VerifyForm({
       <div aria-live="assertive">
         {error ? <p className="border-l-4 border-red-700 bg-red-50 px-4 py-3 text-[16px] text-red-800">{errors[error] ?? errors["error.generic"]}</p> : null}
       </div>
-      {error === "security.error.expired" ? (
-        <Link href={again.href} className="btn-gloss w-full">
-          {again.label}
-        </Link>
-      ) : (
-        <button type="submit" disabled={pending} className="btn-gloss w-full cursor-pointer disabled:opacity-60">
-          {pending ? labels.pending : labels.submit}
-        </button>
-      )}
+      <button type="submit" disabled={pending} className="btn-gloss w-full cursor-pointer disabled:opacity-60">
+        {pending ? labels.pending : labels.submit}
+      </button>
       <button type="button" onClick={() => setWay(way === "app" ? "recovery" : "app")} className="min-h-11 w-full cursor-pointer text-[16px] font-medium text-brand-700 underline underline-offset-4">
         {l.other}
       </button>

@@ -123,7 +123,7 @@ function RecoveryCodes({ codes, labels: l, onDone }: { codes: string[]; labels: 
     <div role="status" className="border-2 border-ink p-5 tb:p-6">
       <p className="jost text-[24px] tb:text-[28px]">{l.codesTitle}</p>
       <p className="mt-2 max-w-[60ch] text-[16px] text-slate-700">{l.codesText}</p>
-      <ul className="my-5 grid max-w-md grid-cols-2 gap-x-6 gap-y-2 font-mono text-[17px]" translate="no">
+      <ul className="my-5 grid max-w-md gap-x-6 gap-y-2 font-mono text-[17px] min-[480px]:grid-cols-2" translate="no">
         {codes.map((code) => (
           <li key={code} className="border-b border-slate-200 py-1.5">
             {code}
