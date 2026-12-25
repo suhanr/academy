@@ -129,19 +129,6 @@ export async function countByCategory(): Promise<Map<string, number>> {
   return new Map(rows.map((r) => [r.category, r._count._all]));
 }
 
-/** Other published courses in the same category first, then the newest ones. */
-export async function listRelatedCourses(course: { id: string; category: string }, limit = 3): Promise<CourseCard[]> {
-  const rows = await db.course.findMany({
-    where: { status: "PUBLISHED", id: { not: course.id } },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: listSelect,
-  });
-  const cards = rows.map(toCard);
-  const same = cards.filter((c) => course.category !== "" && c.category === course.category);
-  const rest = cards.filter((c) => !same.includes(c));
-  return [...same, ...rest].slice(0, limit);
-}
-
 /** `slug` must already be URL-decoded (the page decodes `params.slug`). */
 export async function getPublishedCourseBySlug(slug: string): Promise<CourseDetail | null> {
   if (typeof slug !== "string" || slug === "") return null;

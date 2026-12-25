@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { requireLessonAccess } from "@/server/learning/access";
-import { getLearnCourse, resumeLessonId } from "@/server/learning/queries";
+import { getLearnCourse } from "@/server/learning/queries";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
 let student: { id: string; role: "STUDENT" };
@@ -98,6 +98,6 @@ describe("the trainer changes the course while students are on it", () => {
     await locked(ids[1]!);
     const course = (await getLearnCourse(student, slug))!;
     expect(course.modules.map((m) => m.lessons.map((l) => l.state))).toEqual([["open"], ["done", "locked", "locked"]]);
-    expect(resumeLessonId(course)).toBe(ids[2]!);
+    expect(course.currentId).toBe(ids[2]!);
   });
 });

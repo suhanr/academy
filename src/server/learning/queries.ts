@@ -91,11 +91,6 @@ export async function getLearnCourse(viewer: Viewer, slug: string): Promise<Lear
   };
 }
 
-/** Where "Continue" should go: the first unfinished lesson, else the first lesson. */
-export function resumeLessonId(course: LearnCourse): string | null {
-  return course.currentId ?? course.modules.flatMap((m) => m.lessons)[0]?.id ?? null;
-}
-
 export type LessonView = {
   id: string;
   title: string;
@@ -154,27 +149,3 @@ export async function getLessonView(userId: string, lessonId: string): Promise<L
   };
 }
 
-export type AdminLessonEdit = {
-  id: string;
-  title: string;
-  description: string | null;
-  durationSec: number | null;
-  courseId: string;
-  isFreePreview: boolean;
-  video: { status: "UPLOADING" | "PROCESSING" | "READY" | "FAILED"; originalName: string; durationSec: number | null; error: string | null } | null;
-};
-
-export async function getLessonForAdmin(courseId: string, lessonId: string): Promise<AdminLessonEdit | null> {
-  const lesson = await db.lesson.findFirst({
-    where: { id: lessonId, module: { courseId } },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      durationSec: true,
-      isFreePreview: true,
-      video: { select: { status: true, originalName: true, durationSec: true, error: true } },
-    },
-  });
-  return lesson ? { ...lesson, courseId } : null;
-}

@@ -1,6 +1,4 @@
 import { db } from "@/lib/db";
-import { recordAudit } from "@/server/audit";
-import { LearnError } from "@/server/learning/errors";
 
 export type PreviewLesson = {
   id: string;
@@ -66,8 +64,3 @@ export async function isPublicPreviewLesson(lessonId: string): Promise<boolean> 
   return lesson !== null;
 }
 
-export async function setLessonPreview(lessonId: string, value: boolean, actorId: string): Promise<void> {
-  const { count } = await db.lesson.updateMany({ where: { id: lessonId }, data: { isFreePreview: value } });
-  if (count === 0) throw new LearnError("NOT_FOUND", "lesson not found");
-  await recordAudit({ actorId, action: value ? "lesson.previewOn" : "lesson.previewOff", entityType: "Lesson", entityId: lessonId });
-}

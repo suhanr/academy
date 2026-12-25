@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatQuizText, parseQuizText } from "@/server/learning/quiz-text";
+import { parseQuizText } from "@/server/learning/quiz-text";
 
 const SAMPLE = `What is 2 + 2?
 - 3
@@ -18,10 +18,6 @@ describe("parseQuizText", () => {
       { text: "What is 2 + 2?", options: ["3", "4", "5"], correctIndex: 1, explanation: "Two plus two is four." },
       { text: "Pick the fruit", options: ["Mango", "Chair"], correctIndex: 0 },
     ]);
-  });
-
-  it("round-trips through formatQuizText", () => {
-    expect(parseQuizText(formatQuizText(parseQuizText(SAMPLE)!))).toEqual(parseQuizText(SAMPLE));
   });
 
   it("accepts Windows line endings and Bangla text", () => {

@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// The course builder checks exercises in the browser, where the site's content security policy
+// forbids building code from text. Without this zod tries it once and the browser reports a violation.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
 // The three kinds of practice. The stored data holds the answers, so only `publicPractice` may
 // reach the browser. Checking happens on the server, against the same shuffle the student saw.
 

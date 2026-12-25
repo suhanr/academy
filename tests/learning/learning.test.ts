@@ -4,7 +4,7 @@ import { requireLessonAccess } from "@/server/learning/access";
 import { LearnError } from "@/server/learning/errors";
 import { completeLesson, courseProgress, progressByCourse, savePosition } from "@/server/learning/progress";
 import { deleteQuiz, getQuizForEdit, getQuizForStudent, saveQuiz, scoreQuiz, startQuiz, submitQuiz, TIME_GRACE_SEC } from "@/server/learning/quiz";
-import { getLearnCourse, resumeLessonId } from "@/server/learning/queries";
+import { getLearnCourse } from "@/server/learning/queries";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
 let admin: { id: string; role: "ADMIN" };
@@ -74,7 +74,7 @@ describe("progress", () => {
   it("resume goes to the first unfinished lesson", async () => {
     await completeLesson(student.id, lessons[0]!.id);
     const course = await getLearnCourse(student, (await db.course.findUniqueOrThrow({ where: { id: courseId } })).slug);
-    expect(resumeLessonId(course!)).toBe(lessons[1]!.id);
+    expect(course!.currentId).toBe(lessons[1]!.id);
   });
 
   it("getLearnCourse refuses a student who is not enrolled", async () => {

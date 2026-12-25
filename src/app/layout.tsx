@@ -3,13 +3,19 @@ import { FooterSwitch } from "@/components/FooterSwitch";
 import { SiteFooter, SlimFooter } from "@/components/SiteFooter";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { SiteHeader } from "@/components/SiteHeader";
+import { env } from "@/lib/env";
 import { getLang, getT } from "@/lib/i18n";
+import { SITE_NAME } from "@/lib/page-meta";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: "Shikhi.AI", template: "%s · Shikhi.AI" },
-  description: "Online courses with live trainer sessions",
-};
+/** What a page without a description or share picture of its own falls back to. */
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    metadataBase: new URL(env.APP_URL),
+    title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+    description: getT(await getLang())("footer.tagline"),
+  };
+}
 
 export const viewport: Viewport = { themeColor: "#010916" };
 

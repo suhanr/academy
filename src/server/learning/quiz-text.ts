@@ -62,14 +62,3 @@ export function parseQuizText(source: string): QuizQuestionInput[] | null {
   return questions;
 }
 
-export function formatQuizText(questions: QuizQuestionInput[]): string {
-  return questions
-    .map((q) =>
-      [
-        q.text,
-        ...q.options.map((o, i) => `${i === q.correctIndex ? "*" : "-"} ${o}`),
-        ...(q.explanation ? [`# ${q.explanation}`] : []),
-      ].join("\n"),
-    )
-    .join("\n\n");
-}

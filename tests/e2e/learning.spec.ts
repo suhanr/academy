@@ -90,28 +90,35 @@ test("trainer uploads a video, adds a quiz and schedules a live session", async 
   await logIn(page, ADMIN.email);
   await page.goto(`/admin/courses/${courseId}/lessons/${lessonIds[0]}`);
   await ready(page);
-  await page.locator('input[type="file"]').setInputFiles(clip);
-  await page.getByRole("button", { name: "Upload video" }).click();
-  await expect(page.getByText("The video is ready and protected.")).toBeVisible({ timeout: 120_000 });
+  // The address of one lesson opens its drawer in the course builder.
+  const lesson = page.getByRole("dialog").first();
+  const add = async (block: string) => {
+    await lesson.locator("[aria-haspopup=menu]").click();
+    await page.getByRole("menuitem", { name: block }).click();
+  };
+  await add("Video");
+  await lesson.locator('input[type="file"]').setInputFiles(clip);
+  await expect(lesson.getByText(/Ready to watch/)).toBeVisible({ timeout: 120_000 });
   await shot(page, "admin-lesson-ready");
 
-  await page.getByLabel("Questions").fill("What is 2 + 2?\n- 3\n* 4\n- 5\n# Two plus two is four.\n\nPick the fruit\n* Mango\n- Chair");
-  await page.getByRole("button", { name: "Save quiz" }).click();
-  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await add("Quiz");
+  await lesson.getByText("Paste many questions at once").click();
+  await lesson.getByLabel("Paste many questions at once").fill("What is 2 + 2?\n- 3\n* 4\n- 5\n# Two plus two is four.\n\nPick the fruit\n* Mango\n- Chair");
+  await lesson.getByRole("button", { name: "Add these questions" }).click();
+  await expect.poll(() => db.quizQuestion.count({ where: { quiz: { lessonId: lessonIds[0] } } })).toBe(2);
+
+  await add("Live");
+  const local = new Date(Date.now() + 3 * 24 * 3600 * 1000 + 6 * 3600 * 1000).toISOString(); // Bangladesh clock
+  await lesson.getByLabel("Name of the class").fill("Weekly Q&A");
+  await lesson.getByLabel("Day").fill(local.slice(0, 10));
+  await lesson.getByLabel("Time in Bangladesh").fill(local.slice(11, 16));
+  await lesson.getByLabel("Meeting link").fill("https://meet.example.com/weekly");
+  await lesson.getByRole("button", { name: "Plan the class" }).click();
+  await expect(page.getByText("The live class is saved.").first()).toBeVisible();
 
   await page.goto(`/admin/courses/${courseId}/live`);
-  await ready(page);
-  const start = new Date(Date.now() + 3 * 24 * 3600 * 1000);
-  const local = new Date(start.getTime() + 6 * 3600 * 1000).toISOString().slice(0, 16); // Bangladesh clock
-  await page.getByLabel("Title").fill("Weekly Q&A");
-  await page.getByLabel("Start time (Bangladesh time)").fill(local);
-  await page.getByLabel("Meeting link (https)").fill("https://meet.example.com/weekly");
-  await page.getByRole("button", { name: "Schedule session" }).click();
   await expect(page.getByRole("heading", { level: 3, name: "Weekly Q&A" })).toBeVisible();
   await shot(page, "admin-live");
-
-  await page.goto(`/admin/courses/${courseId}`);
-  await expect(page.getByRole("link", { name: /Video and quiz · has video · has quiz/ })).toBeVisible();
 });
 
 test("an enrolled student streams the encrypted video, passes the quiz and sees progress", async ({ page }) => {
@@ -121,20 +128,22 @@ test("an enrolled student streams the encrypted video, passes the quiz and sees 
   await page.goto(`/learn/${slug}`);
   await expect(page).toHaveURL(new RegExp(`/learn/${slug}/${lessonIds[0]}`));
   await ready(page);
+  // Nothing is fetched before the student presses play.
   await page.locator("video").evaluate((v: HTMLVideoElement) => {
     v.muted = true;
-    void v.play().catch(() => undefined);
   });
+  await page.getByRole("button", { name: "Play", exact: true }).first().click();
   await keyResponse;
   await segmentResponse;
   await shot(page, "student-lesson");
 
-  // The quiz must be passed before the lesson counts as done.
-  await expect(page.getByRole("button", { name: "Mark as complete" })).toHaveCount(0);
+  // Watching the video is one half of the lesson, the quiz is the other.
+  await expect(page.getByRole("button", { name: "I have finished" })).toHaveCount(0);
+  await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.ended), { timeout: 30_000 }).toBe(true);
   await page.getByLabel("4", { exact: true }).check();
   await page.getByLabel("Mango").check();
   await page.getByRole("button", { name: "Submit answers" }).click();
-  await expect(page.getByRole("status")).toContainText("You passed");
+  await expect(page.getByRole("status").filter({ hasText: "You passed" })).toBeVisible();
   await shot(page, "student-quiz-passed");
 
   await page.goto("/dashboard/classroom");
@@ -159,7 +168,7 @@ test("a student who is not enrolled cannot reach the lesson, the stream or the k
   const video = await db.video.findFirstOrThrow({ where: { status: "READY" } });
   expect((await page.goto(`/learn/${slug}/${lessonIds[0]}`))?.status()).toBe(404);
   for (const file of ["index.m3u8", "enc.key", "seg00000.ts"]) {
-    expect((await page.request.get(`/api/stream/${video.id}/${file}`)).status()).toBe(404);
+    expect((await page.request.get(`/api/stream/${video.id}/${file}`)).status()).toBe(403);
   }
   await page.goto("/live");
   await expect(page.getByText("No live sessions are scheduled right now.")).toBeVisible();

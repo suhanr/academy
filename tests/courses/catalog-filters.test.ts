@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { countByCategory, listPublishedCourses, listRelatedCourses, normalizeFilters } from "@/server/courses/catalog";
+import { countByCategory, listPublishedCourses, normalizeFilters } from "@/server/courses/catalog";
 import { makeCourse, resetDb } from "../helpers/db";
 
 beforeEach(resetDb);
@@ -58,16 +58,5 @@ describe("listPublishedCourses filters", () => {
     await makeCourse({ title: "Other", status: "PUBLISHED" });
     expect(await listPublishedCourses({ q: "%" })).toHaveLength(1);
     expect(await listPublishedCourses({ q: "_" })).toHaveLength(0);
-  });
-});
-
-describe("listRelatedCourses", () => {
-  it("puts same-topic courses first and excludes the course itself", async () => {
-    const main = await makeCourse({ status: "PUBLISHED" });
-    const other = await makeCourse({ status: "PUBLISHED" });
-    const same = await makeCourse({ status: "PUBLISHED" });
-    await db.course.updateMany({ where: { id: { in: [main.id, same.id] } }, data: { category: "tech" } });
-    const related = await listRelatedCourses({ id: main.id, category: "tech" });
-    expect(related.map((c) => c.id)).toEqual([same.id, other.id]);
   });
 });

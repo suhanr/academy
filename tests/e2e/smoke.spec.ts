@@ -125,31 +125,40 @@ test("admin creates a course with a module and a lesson, publishes it, and it ap
   await logIn(page, ADMIN.email, /\/(admin)?$/);
   await page.goto("/admin/courses/new");
   await ready(page);
-  await page.getByLabel("Title").fill(CREATED_TITLE);
-  await page.getByLabel("Price (BDT)").fill("0");
-  await page.getByRole("button", { name: "Create course" }).click();
-  await expect(page).toHaveURL(/\/admin\/courses\/[^/]+$/);
-  await expect(page.getByRole("heading", { level: 1, name: CREATED_TITLE })).toBeVisible();
-  await ready(page);
-  // The rest of the details are filled in on the edit page, where one floating button saves them.
-  await page.getByLabel("Short summary").fill("A course made in the admin portal.");
-  await page.getByLabel("Description", { exact: true }).fill("Created end to end by the smoke test.");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.getByLabel("Name of the course").fill(CREATED_TITLE);
+  await page.getByRole("button", { name: "Start building" }).click();
+  await expect(page).toHaveURL(/\/admin\/courses\/c[^/]+$/);
+  const courseId = page.url().split("/").at(-1)!;
 
-  await page.getByLabel("Module title").fill("Module One");
-  await page.getByRole("button", { name: "Add module" }).click();
-  await expect(page.getByRole("heading", { level: 3, name: /Module One/ })).toBeVisible();
+  // Everything is on one page and saves itself.
+  await page.getByRole("button", { name: "Add a module" }).first().click();
+  await page.getByLabel("Name of the module").fill("Module One");
+  await page.getByRole("button", { name: "Add a lesson" }).click();
+  await page.getByLabel("Name of the lesson").fill("Lesson One");
 
-  await page.getByText("Add a lesson: Module One").click();
-  await page.getByLabel("Lesson title").fill("Lesson One");
-  await page.getByRole("button", { name: "Add lesson" }).click();
-  await expect(page.getByText(/1\. Lesson One/)).toBeVisible();
+  // An empty lesson cannot go online.
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Yes, publish" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: 'Add something to "Lesson One"' }).click();
+  await page.getByRole("menuitem", { name: "Quiz" }).click();
+  const lesson = page.getByRole("dialog").first();
+  await lesson.getByText("Paste many questions at once").click();
+  await lesson.getByLabel("Paste many questions at once").fill("What is 2 + 2?\n- 3\n* 4");
+  await lesson.getByRole("button", { name: "Add these questions" }).click();
+  await expect.poll(() => db.quizQuestion.count({ where: { quiz: { lesson: { module: { courseId } } } } })).toBe(1);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("tab", { name: "About the course" }).click();
+  await page.getByLabel("In one or two sentences").fill("A course made in the admin portal.");
+  await expect.poll(async () => (await db.course.findUniqueOrThrow({ where: { id: courseId } })).summary).toBe("A course made in the admin portal.");
+  await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
 
   // Publishing asks for confirmation first.
   await page.getByRole("button", { name: "Publish", exact: true }).click();
-  await page.getByRole("button", { name: "Yes, confirm" }).click();
-  await expect(page.getByRole("button", { name: "Unpublish", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Yes, publish" }).click();
+  await expect(page.getByRole("button", { name: "Hide", exact: true })).toBeVisible();
   await expect(page.getByText("Published", { exact: true })).toBeVisible();
 
   await page.goto("/courses");

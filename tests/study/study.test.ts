@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { LearnError } from "@/server/learning/errors";
 import { deckSummary, dueCards, formatCardText, getDeckForEdit, parseCardText, reviewCard, saveDeck } from "@/server/study/flashcards";
 import { addNote, deleteNote, listAllNotes, listLessonNotes, NOTE_LIMITS } from "@/server/study/notes";
-import { getPreviewLesson, isPublicPreviewLesson, setLessonPreview } from "@/server/study/preview";
+import { getPreviewLesson, isPublicPreviewLesson } from "@/server/study/preview";
 import { countOpenReports, listReports, reportLesson, REPORT_LIMITS, resolveReport } from "@/server/study/reports";
 import { createCourseRequest, listRequestsForAdmin, listRequestsForStudent, REQUEST_LIMITS, setRequestStatus } from "@/server/study/requests";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
@@ -32,13 +32,15 @@ beforeEach(async () => {
 
 const rejects = (p: Promise<unknown>, code: string) => expect(p).rejects.toMatchObject({ code });
 
+const flag = (id: string, isFreePreview: boolean) => db.lesson.update({ where: { id }, data: { isFreePreview } });
+
 describe("free preview", () => {
   it("is visible to anyone only when the lesson is flagged and the course published", async () => {
     const id = lessons[0]!.id;
     expect(await getPreviewLesson(courseSlug, id)).toBeNull();
     expect(await isPublicPreviewLesson(id)).toBe(false);
 
-    await setLessonPreview(id, true, admin.id);
+    await flag(id, true);
     expect(await getPreviewLesson(courseSlug, id)).toMatchObject({ id, course: { id: courseId } });
     expect(await isPublicPreviewLesson(id)).toBe(true);
     expect(await getPreviewLesson(courseSlug, lessons[1]!.id)).toBeNull(); // not flagged
@@ -49,20 +51,18 @@ describe("free preview", () => {
     expect(await isPublicPreviewLesson(id)).toBe(false);
   });
 
-  it("lists the other previews of the course and writes an audit entry", async () => {
-    await setLessonPreview(lessons[0]!.id, true, admin.id);
-    await setLessonPreview(lessons[2]!.id, true, admin.id);
+  it("lists the other previews of the course", async () => {
+    await flag(lessons[0]!.id, true);
+    await flag(lessons[2]!.id, true);
     const view = await getPreviewLesson(courseSlug, lessons[0]!.id);
     expect(view?.siblings.map((l) => l.id)).toEqual([lessons[2]!.id]);
-    expect(await db.auditLog.count({ where: { action: "lesson.previewOn" } })).toBe(2);
-    await setLessonPreview(lessons[0]!.id, false, admin.id);
+    await flag(lessons[0]!.id, false);
     expect(await isPublicPreviewLesson(lessons[0]!.id)).toBe(false);
-    await rejects(setLessonPreview("missing", true, admin.id), "NOT_FOUND");
   });
 
   it("hands over the reading text, and says when a task waits for students", async () => {
     const id = lessons[0]!.id;
-    await setLessonPreview(id, true, admin.id);
+    await flag(id, true);
     await db.lesson.update({ where: { id }, data: { body: "## Read me", durationSec: 90 } });
     expect(await getPreviewLesson(courseSlug, id)).toMatchObject({ body: "## Read me", durationSec: 90, video: null, hasTask: false });
 
