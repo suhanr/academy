@@ -12,13 +12,21 @@ export function formatNumber(n: number, lang: Lang): string {
   return new Intl.NumberFormat(LOCALES[lang]).format(n);
 }
 
+const DAY_PARTS: [number, string][] = [[20, "রাত"], [18, "সন্ধ্যা"], [15, "বিকাল"], [12, "দুপুর"], [6, "সকাল"], [4, "ভোর"], [0, "রাত"]];
+
+/** Clock time in Bangladesh time the way people say it: "রাত ৮টা", "বিকাল ৩:৩০"; "8:00 PM" in English. */
+export function formatClock(date: Date, lang: Lang): string {
+  if (lang === "en") return new Intl.DateTimeFormat(LOCALES.en, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Dhaka" }).format(date);
+  const dhaka = new Date(date.getTime() + 6 * 60 * 60 * 1000);
+  const [hour, minute] = [dhaka.getUTCHours(), dhaka.getUTCMinutes()];
+  const h = formatNumber(hour % 12 || 12, lang);
+  const clock = minute === 0 ? `${h}টা` : `${h}:${new Intl.NumberFormat(LOCALES[lang], { minimumIntegerDigits: 2 }).format(minute)}`;
+  return `${DAY_PARTS.find(([from]) => hour >= from)![1]} ${clock}`;
+}
+
 /** Date and time in Bangladesh time, so the trainer sees the same clock as the students. */
 export function formatDateTime(date: Date, lang: Lang): string {
-  return new Intl.DateTimeFormat(LOCALES[lang], {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Dhaka",
-  }).format(date);
+  return `${formatDate(date, lang)}, ${formatClock(date, lang)}`;
 }
 
 /** Lesson length as m:ss ("5:03" / "৫:০৩"); minutes are not capped, so 75 minutes reads "75:00". */

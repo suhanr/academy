@@ -29,15 +29,20 @@ export function Announcer({ children }: { children: ReactNode }) {
 
 type Result = { ok: true } | { ok: false; error: string };
 
-/** One button, one server action: runs on the first press, says the result, refreshes the page. */
-export function ActButton({ action, label, ariaLabel, pendingLabel, done, errors, className }: { action: () => Promise<Result>; label: string; ariaLabel?: string; pendingLabel: string; done: string; errors: Record<string, string>; className: string }) {
+/**
+ * One button, one server action: runs, says the result, refreshes the page. With `confirm` the
+ * first press only asks, for what cannot be taken back.
+ */
+export function ActButton({ action, label, ariaLabel, pendingLabel, done, errors, className, confirm }: { action: () => Promise<Result>; confirm?: { yes: string; no: string }; label: string; ariaLabel?: string; pendingLabel: string; done: string; errors: Record<string, string>; className: string }) {
   const router = useRouter();
   const say = useSay();
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function run() {
     setError(null);
+    setAsking(false);
     startTransition(async () => {
       const result = await action().catch((): Result => ({ ok: false, error: "error.generic" }));
       if (!result.ok) return setError(errors[result.error] ?? errors["error.generic"] ?? "");
@@ -48,9 +53,17 @@ export function ActButton({ action, label, ariaLabel, pendingLabel, done, errors
 
   return (
     <>
-      <button type="button" onClick={run} disabled={pending} aria-label={ariaLabel} className={`${className} cursor-pointer disabled:cursor-default disabled:opacity-60`}>
-        {pending ? pendingLabel : label}
-      </button>
+      {asking && confirm ? (
+        <span role="group" aria-label={ariaLabel ?? label} className="flex flex-wrap gap-2">
+          {/* "No" stands where the first press was, so a double press changes nothing. */}
+          <button type="button" autoFocus onClick={() => setAsking(false)} className={`${className} cursor-pointer`}>{confirm.no}</button>
+          <button type="button" onClick={run} className="min-h-11 cursor-pointer bg-red-700 px-4 text-[16px] font-medium text-white hover:bg-red-800">{confirm.yes}</button>
+        </span>
+      ) : (
+        <button type="button" onClick={confirm ? () => setAsking(true) : run} disabled={pending} aria-label={ariaLabel} className={`${className} cursor-pointer disabled:cursor-default disabled:opacity-60`}>
+          {pending ? pendingLabel : label}
+        </button>
+      )}
       {error ? (
         <p role="alert" className="basis-full border-l-4 border-red-700 bg-red-50 px-3 py-2 text-[15px] text-red-900">
           {error}

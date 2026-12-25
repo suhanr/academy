@@ -124,6 +124,7 @@ export const portalBn: Record<keyof typeof portalEn, string> = {
   "portal2.orders.nonePending": "কোনো অর্ডার অপেক্ষায় নেই। সব ঠিক আছে।",
   "portal2.orders.coupon": "কুপন {code}, ছাড় {amount}",
   "portal2.orders.paidDone": "হয়ে গেছে। {name} এখন “{course}” কোর্সে ঢুকতে পারবেন।",
+  "portal2.orders.cancelYes": "হ্যাঁ, বাতিল করুন",
   "portal2.orders.cancelDone": "{name}-এর অর্ডার বাতিল হয়েছে।",
   "portal2.students.search": "শিক্ষার্থীর নাম বা ইমেইল",
   "portal2.students.seen": "শেষ এসেছেন",

@@ -129,6 +129,7 @@ export const portalEn = {
   "portal2.orders.nonePending": "No order is waiting. All good.",
   "portal2.orders.coupon": "Coupon {code}, {amount} off",
   "portal2.orders.paidDone": "Done. “{course}” is open for {name}.",
+  "portal2.orders.cancelYes": "Yes, cancel it",
   "portal2.orders.cancelDone": "The order of {name} is cancelled.",
   "portal2.students.search": "Student's name or email",
   "portal2.students.seen": "Last seen",

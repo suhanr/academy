@@ -14,7 +14,7 @@ const STATUS = {
 
 const button = "min-h-11 px-4 text-[16px] font-medium leading-snug transition-colors";
 
-/** The trainer's order list. A waiting order is confirmed or cancelled with one press. */
+/** The trainer's order list. A waiting order is confirmed with one press; cancelling asks once more. */
 export async function OrdersTable({ orders, showStudent = true }: { orders: AdminOrderRow[]; showStudent?: boolean }) {
   const lang = await getLang();
   const t = getT(lang);
@@ -60,7 +60,7 @@ export async function OrdersTable({ orders, showStudent = true }: { orders: Admi
                 {o.status === "PENDING" ? (
                   <div className="flex flex-wrap gap-2 sm:justify-end">
                     <ActButton action={markOrderPaidAction.bind(null, o.id)} label={t("admin.orders.markPaid")} ariaLabel={`${t("admin.orders.markPaid")}: ${who}`} done={fill(t("portal2.orders.paidDone"))} className={`${button} bg-brand-600 text-white hover:bg-brand-700`} {...act} />
-                    <ActButton action={cancelOrderAction.bind(null, o.id)} label={t("admin.orders.cancel")} ariaLabel={`${t("admin.orders.cancel")}: ${who}`} done={fill(t("portal2.orders.cancelDone"))} className={`${button} border border-slate-300 bg-white hover:border-red-700 hover:text-red-800`} {...act} />
+                    <ActButton action={cancelOrderAction.bind(null, o.id)} confirm={{ yes: t("portal2.orders.cancelYes"), no: t("admin.cancel") }} label={t("admin.orders.cancel")} ariaLabel={`${t("admin.orders.cancel")}: ${who}`} done={fill(t("portal2.orders.cancelDone"))} className={`${button} border border-slate-300 bg-white hover:border-red-700 hover:text-red-800`} {...act} />
                   </div>
                 ) : null}
               </td>

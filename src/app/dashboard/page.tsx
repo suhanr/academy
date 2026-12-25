@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: getT(await getLang())("portal.nav.dashboard") };
 }
 
-const cardButton = "mt-auto flex min-h-12 w-full items-center justify-center px-4 py-2 text-center text-[16px] font-medium leading-snug transition-colors";
+const cardButton = "mt-auto flex min-h-12 w-full max-w-md items-center justify-center px-4 py-2 text-center text-[16px] font-medium leading-snug transition-colors";
 const dark = `${cardButton} bg-ink text-white hover:bg-slate-800`;
 
 /** The one big job of the page: a line above, a large name, a line under it and the button. */

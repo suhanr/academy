@@ -4,10 +4,6 @@
 export const GRAPH_NODES = ["base", "lang", "logic", "resp", "mid", "prompt", "verify", "tools"] as const;
 export type NodeId = (typeof GRAPH_NODES)[number];
 
-/**
- * The home page's graph as a course map: finished boxes are ticked, the current one glows, the rest
- * wait. It has exactly eight boxes, so use it for courses with eight modules.
- */
 const H = 13;
 const NODES: { id: NodeId; cx: number; cy: number; w: number }[] = [
   { id: "base", cx: 50, cy: 106, w: 40 },
@@ -22,6 +18,10 @@ const NODES: { id: NodeId; cx: number; cy: number; w: number }[] = [
 const N = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<NodeId, (typeof NODES)[number]>;
 const LINKS: [NodeId, NodeId][] = [["base", "lang"], ["base", "logic"], ["base", "resp"], ["lang", "mid"], ["logic", "mid"], ["resp", "mid"], ["mid", "prompt"], ["mid", "verify"], ["mid", "tools"], ["prompt", "tools"], ["verify", "tools"]];
 
+/**
+ * The home page's graph as a course map: finished boxes are ticked, the current one glows, the rest
+ * wait. It has exactly eight boxes, so use it for courses with eight modules.
+ */
 export function CourseGraph({ mods, done, current, picked, onPick }: { mods: { node: NodeId; t: string }[]; done: NodeId[]; current: NodeId | null; picked: NodeId; onPick: (id: NodeId) => void }) {
   const title = Object.fromEntries(mods.map((m) => [m.node, m.t])) as Record<NodeId, string>;
   const lit = (id: NodeId) => done.includes(id) || id === current;
@@ -59,7 +59,7 @@ export function CourseGraph({ mods, done, current, picked, onPick }: { mods: { n
                 <path d={isDone ? "m5 12.5 4.5 4.5L19 7.5" : now ? "M8 5v14l11-7z" : "M7 12h10"} />
               </svg>
             </span>
-            <span className="min-w-0 truncate font-semibold leading-tight" style={{ fontSize: "clamp(13px,3.7cqw,18px)" }}>{title[n.id]}</span>
+            <span className="min-w-0 truncate font-semibold leading-tight" style={{ fontSize: "clamp(14px,3.7cqw,18px)" }}>{title[n.id]}</span>
           </button>
         );
       })}
