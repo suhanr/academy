@@ -15,7 +15,7 @@ export const AUDIT_ACTIONS = [
   "live.create", "live.update", "live.cancel",
   "media.create", "media.replace", "media.update", "media.delete",
   "coupon.create", "coupon.enable", "coupon.disable", "coupon.delete",
-  "order.paid", "order.cancel", "enrollment.manual",
+  "order.paid", "order.cancel", "enrollment.manual", "student.password",
   "notice.create", "notice.delete",
   "assignment.create", "assignment.delete", "submission.grade",
   "report.resolve", "report.delete", "courseRequest.status", "courseRequest.delete",

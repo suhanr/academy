@@ -4,9 +4,12 @@ import { notFound } from "next/navigation";
 import { EnrollForm } from "@/components/portal/EnrollForm";
 import { OrdersTable } from "@/components/portal/OrdersTable";
 import { Bar, PageHead, Panel } from "@/components/portal/Shell";
+import { TemporaryPassword } from "@/components/portal/TemporaryPassword";
 import { Icon } from "@/components/ui/Icon";
 import { formatDate, formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
+import { setStudentPasswordAction } from "@/server/admin/actions";
+import { adminErrors } from "@/server/admin/form-messages";
 import { requireAdminPage } from "@/server/admin/page-guard";
 import { getStudentForAdmin, listCourseOptions } from "@/server/admin/queries";
 import { friendlyAgo } from "@/server/portal/when";
@@ -62,11 +65,33 @@ export default async function AdminStudentPage({ params }: { params: Promise<{ i
             ))}
           </ul>
         </Panel>
-        {others.length > 0 ? (
-          <Panel title={t("admin.students.enrollTitle")}>
-            <EnrollForm courses={others} email={student.email} />
-          </Panel>
-        ) : null}
+        <div className="space-y-5">
+          {others.length > 0 ? (
+            <Panel title={t("admin.students.enrollTitle")}>
+              <EnrollForm courses={others} email={student.email} />
+            </Panel>
+          ) : null}
+          {student.isStudent ? (
+            <Panel title={t("portal2.password.title")}>
+              <TemporaryPassword
+                action={setStudentPasswordAction.bind(null, student.id)}
+                errors={adminErrors(t)}
+                labels={{
+                  intro: t("portal2.password.intro"),
+                  ask: t("portal2.password.ask"),
+                  sure: t("portal2.password.sure"),
+                  yes: t("portal2.password.yes"),
+                  no: t("admin.cancel"),
+                  working: t("admin.working"),
+                  ready: t("portal2.password.ready"),
+                  tell: t("portal2.password.tell"),
+                  copy: t("portal2.password.copy"),
+                  copied: t("portal2.password.copied"),
+                }}
+              />
+            </Panel>
+          ) : null}
+        </div>
       </div>
       {student.orders.length > 0 ? (
         <Panel title={t("admin.orders.title")}>

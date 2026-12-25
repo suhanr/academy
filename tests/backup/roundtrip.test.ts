@@ -5,7 +5,7 @@ import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { restoreBackup } from "@/server/backup/restore";
+import { OPEN_DOORS, restoreBackup } from "@/server/backup/restore";
 import { openBackup, setBackupPassword, startBackup } from "@/server/backup/service";
 import { listTables } from "@/server/backup/tables";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
@@ -60,6 +60,12 @@ async function fill(): Promise<void> {
   await db.quizAttempt.create({ data: { userId: user.id, quizId: quiz.id, scorePercent: 100, passed: true, answers: [1] } });
   await db.order.create({ data: { userId: user.id, courseId: course.id, amountBdt: 1500, gateway: "manual", status: "PAID" } });
   await db.securityEvent.create({ data: { kind: "NEW_DEVICE", userId: user.id, meta: { device: "Chrome · Windows" } } });
+  const expiresAt = new Date("2099-01-01");
+  const video = await db.video.create({ data: { lessonId: lesson.id, status: "READY", originalName: "a.mp4", sizeBytes: 1, keyHex: "00" } });
+  await db.session.create({ data: { userId: user.id, tokenHash: "s", expiresAt } });
+  await db.loginChallenge.create({ data: { userId: user.id, tokenHash: "c", expiresAt } });
+  await db.emailToken.create({ data: { userId: user.id, type: "RESET", tokenHash: "e", expiresAt } });
+  await db.playbackGrant.create({ data: { userId: user.id, videoId: video.id, tokenHash: "g", expiresAt } });
   // More rows than one record holds.
   await db.auditLog.createMany({ data: Array.from({ length: 503 }, (_, i) => ({ action: "course.update", entityType: "Course", entityId: `c${i}`, meta: i % 2 ? { fields: ["title"] } : undefined })) });
 }
@@ -109,7 +115,13 @@ describe("backup and restore", () => {
 
     await resetDb();
     const result = await restoreBackup({ file, password: PASSWORD, databaseUrl, videoDir: target });
-    expect(await everything()).toEqual(before);
+    const after = await everything();
+    // Everything is back except what lets somebody in without a password.
+    for (const table of OPEN_DOORS) {
+      expect(before[table].length, table).toBeGreaterThan(0);
+      expect(after[table], table).toEqual([]);
+    }
+    expect({ ...after, ...Object.fromEntries(OPEN_DOORS.map((t) => [t, before[t]])) }).toEqual(before);
     expect(result.files).toBe(3);
     expect(result.rows).toBe(Object.values(before).flat().length);
     expect((await readFile(path.join(target, "media", "clabcdefghijklmnopqrstuvw"))).equals(picture)).toBe(true);

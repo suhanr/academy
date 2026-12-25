@@ -70,6 +70,7 @@ export async function changePasswordAction(form: FormData): Promise<PortalResult
   try {
     const outcome = await changePassword(user.id, current, next, await readSessionToken());
     if (outcome === "WRONG_CURRENT") return { ok: false, error: "portal.error.wrongPassword" };
+    if (outcome === "RATE_LIMITED") return { ok: false, error: "auth.tooManyAttempts" };
     if (outcome === "WEAK") return { ok: false, error: "auth.weakPassword" };
     return { ok: true };
   } catch (e) {

@@ -4,6 +4,7 @@ import * as password from "@/lib/password";
 import { AuthError } from "@/server/auth/errors";
 import {
   login,
+  PER_IP,
   registerUser,
   requestPasswordReset,
   resetAuthRateLimits,
@@ -30,30 +31,37 @@ beforeEach(async () => {
 });
 
 describe("registration per-IP limit", () => {
-  it("refuses the 11th registration from one IP without creating a user or sending mail", async () => {
-    for (let i = 0; i < 10; i++) {
+  it("refuses one registration too many from one IP without creating a user or sending mail", async () => {
+    for (let i = 0; i < PER_IP.registrations; i++) {
       await registerUser({ name: "A", email: `u${i}@example.com`, password: "password123", ip }, deps);
     }
-    expect(mailer.sent).toHaveLength(10);
-    await expectRateLimited(registerUser({ name: "A", email: "u10@example.com", password: "password123", ip }, deps));
-    expect(await db.user.count()).toBe(10);
-    expect(mailer.sent).toHaveLength(10);
+    expect(mailer.sent).toHaveLength(PER_IP.registrations);
+    await expectRateLimited(registerUser({ name: "A", email: "late@example.com", password: "password123", ip }, deps));
+    expect(await db.user.count()).toBe(PER_IP.registrations);
+    expect(mailer.sent).toHaveLength(PER_IP.registrations);
     // Another IP has its own budget.
     await registerUser({ name: "A", email: "other@example.com", password: "password123", ip: "10.0.0.2" }, deps);
   });
 
   it("reserves the slot before any await (concurrent burst)", async () => {
     const results = await Promise.allSettled(
-      Array.from({ length: 15 }, (_, i) =>
+      Array.from({ length: PER_IP.registrations + 5 }, (_, i) =>
         registerUser({ name: "A", email: `c${i}@example.com`, password: "password123", ip }, deps),
       ),
     );
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(10);
-    expect(await db.user.count()).toBe(10);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(PER_IP.registrations);
+    expect(await db.user.count()).toBe(PER_IP.registrations);
+  });
+
+  it("a form with a mistake in it does not use up the budget", async () => {
+    for (let i = 0; i <= PER_IP.registrations; i++) {
+      await expect(registerUser({ name: "A", email: `u${i}@example.com`, password: "short", ip }, deps)).rejects.toMatchObject({ code: "WEAK_PASSWORD" });
+    }
+    await registerUser({ name: "A", email: "right@example.com", password: "password123", ip }, deps);
   });
 
   it("resetAuthRateLimits clears it", async () => {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < PER_IP.registrations; i++) {
       await registerUser({ name: "A", email: `u${i}@example.com`, password: "password123", ip }, deps);
     }
     resetAuthRateLimits();
@@ -98,9 +106,9 @@ describe("forgot-password per-IP limit", () => {
 });
 
 describe("login all-emails per-IP limit", () => {
-  it("refuses after 30 attempts from one IP even when rotating emails", async () => {
+  it("refuses after too many attempts from one IP even when rotating emails", async () => {
     await makeUser({ email: "alice@example.com", password: "password123" });
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < PER_IP.logins; i++) {
       await expect(login({ email: `rot${i}@example.com`, password: "wrong-wrong", ip }, deps)).rejects.toMatchObject({
         code: "INVALID_CREDENTIALS",
       });

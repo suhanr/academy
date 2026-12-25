@@ -69,13 +69,14 @@ export async function registerUser(
   input: { name: string; email: string; password: string; ip?: string; userAgent?: string; deviceToken?: string },
   deps: AuthDeps = defaultAuthDeps(),
 ): Promise<{ userId: string; signedIn: SignedIn | null }> {
-  // Reserve a slot synchronously (no await before this line). Each registration runs bcrypt and
-  // sends mail, so it is capped per client IP. The server action always passes the IP.
-  if (input?.ip !== undefined && !limiters.register.hit(input.ip).allowed) throw new AuthError("RATE_LIMITED");
   const parsed = registerSchema.safeParse({ name: input?.name, email: input?.email });
   if (!parsed.success) throw new AuthError("INVALID_INPUT");
   assertPasswordStrength(input.password);
   const { name, email } = parsed.data;
+  // Reserve a slot synchronously (no await before this line). Each registration runs bcrypt and
+  // sends mail, so it is capped per client IP; a form with a mistake in it costs nothing and does
+  // not count. The server action always passes the IP.
+  if (input.ip !== undefined && !limiters.register.hit(input.ip).allowed) throw new AuthError("RATE_LIMITED");
 
   if (await db.user.findUnique({ where: { email }, select: { id: true } })) {
     throw new AuthError("EMAIL_TAKEN");
@@ -162,14 +163,17 @@ export async function verifyEmail(token: string, deps: AuthDeps = defaultAuthDep
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
+/** Room for a whole class on one Wi-Fi, or many phones behind one address of a mobile operator. */
+export const PER_IP = { logins: 100, registrations: 60 };
+
 function newLimiters() {
   return {
     // At most 5 password checks per email+ip per 15 minutes.
     login: createRateLimiter({ max: 5, windowMs: 15 * MINUTE }),
-    // At most 30 password checks per ip (any email) per 15 minutes: rotating emails still runs bcrypt.
-    loginIp: createRateLimiter({ max: 30, windowMs: 15 * MINUTE }),
-    // At most 10 registrations (bcrypt + mail) per ip per hour.
-    register: createRateLimiter({ max: 10, windowMs: HOUR }),
+    // Password checks per ip (any email) per 15 minutes: rotating emails still runs bcrypt.
+    loginIp: createRateLimiter({ max: PER_IP.logins, windowMs: 15 * MINUTE }),
+    // Registrations (bcrypt + mail) per ip per hour.
+    register: createRateLimiter({ max: PER_IP.registrations, windowMs: HOUR }),
     // At most 3 password-reset mails per normalized email per hour.
     resetRequest: createRateLimiter({ max: 3, windowMs: HOUR }),
     // At most 10 password-reset mails per ip per hour (any email).

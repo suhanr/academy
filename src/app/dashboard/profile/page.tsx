@@ -27,7 +27,7 @@ export default async function ProfilePage() {
   const lang = await getLang();
   const t = getT(lang);
   const [orders, devices] = await Promise.all([listStudentOrders(user.id), listDevices(user.id, await readSessionToken())]);
-  const errors = { ...learnErrors(t), "portal.error.wrongPassword": t("portal.error.wrongPassword"), "auth.weakPassword": t("auth.weakPassword") };
+  const errors = { ...learnErrors(t), "portal.error.wrongPassword": t("portal.error.wrongPassword"), "auth.weakPassword": t("auth.weakPassword"), "auth.tooManyAttempts": t("auth.tooManyAttempts") };
   return (
     <main className="space-y-5">
       <PageHead title={t("portal.profile.title")} />

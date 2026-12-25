@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sha256 } from "@/lib/tokens";
 import { AuthError } from "@/server/auth/errors";
-import { normalizeEmail, registerUser, resetAuthRateLimits, verifyEmail, type AuthDeps } from "@/server/auth/service";
+import { normalizeEmail, PER_IP, registerUser, resetAuthRateLimits, verifyEmail, type AuthDeps } from "@/server/auth/service";
 import { getSessionUser } from "@/server/auth/session";
 import { DisabledMailer, type Mailer } from "@/server/mail/mailer";
 import { resetDb } from "../helpers/db";
@@ -189,9 +189,9 @@ describe("registerUser when mail is disabled", () => {
     await registerUser({ ...valid, ip: "10.0.0.9" }, off());
     await expectAuthError(registerUser(valid, off()), "EMAIL_TAKEN");
     await expectAuthError(registerUser({ ...valid, email: "b@example.com", password: "short" }, off()), "WEAK_PASSWORD");
-    for (let i = 0; i < 9; i++) await registerUser({ ...valid, email: `n${i}@example.com`, ip: "10.0.0.9" }, off());
+    for (let i = 1; i < PER_IP.registrations; i++) await registerUser({ ...valid, email: `n${i}@example.com`, ip: "10.0.0.9" }, off());
     await expectAuthError(registerUser({ ...valid, email: "last@example.com", ip: "10.0.0.9" }, off()), "RATE_LIMITED");
-    expect(await db.session.count()).toBe(10);
+    expect(await db.session.count()).toBe(PER_IP.registrations);
   });
 
   it("makes one account and one session of two registrations at the same time", async () => {

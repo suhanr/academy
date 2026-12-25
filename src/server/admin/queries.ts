@@ -190,14 +190,14 @@ export async function listStudents({ q, page = 1 }: { q?: string; page?: number 
   return { rows: await toStudents(users), total };
 }
 
-export type AdminStudentDetail = AdminStudentRow & { orders: AdminOrderRow[] };
+export type AdminStudentDetail = AdminStudentRow & { isStudent: boolean; orders: AdminOrderRow[] };
 
 /** Any account may be opened: the trainer's own test orders link here too. */
 export async function getStudentForAdmin(id: string): Promise<AdminStudentDetail | null> {
-  const user = await db.user.findUnique({ where: { id }, select: studentSelect });
+  const user = await db.user.findUnique({ where: { id }, select: { ...studentSelect, role: true } });
   if (!user) return null;
   const [[student], orders] = await Promise.all([toStudents([user]), db.order.findMany({ where: { userId: id }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: orderSelect })]);
-  return { ...student, orders: orders.map(toOrder) };
+  return { ...student, isStudent: user.role === "STUDENT", orders: orders.map(toOrder) };
 }
 
 export type AdminTotals = { revenueBdt: number; students: number; courses: number; lessons: number };

@@ -93,6 +93,9 @@ class FileWriter {
   }
 }
 
+/** Sign-ins, half-finished sign-ins, mailed links and video passes: never brought back by a backup. */
+export const OPEN_DOORS = ["Session", "LoginChallenge", "EmailToken", "PlaybackGrant"] as const;
+
 /**
  * Puts a backup back into a migrated database and a VIDEO_DIR. The database part is one
  * transaction: it is there completely or not at all. Throws a BackupError with a plain reason.
@@ -129,6 +132,8 @@ export async function restoreBackup(input: RestoreInput): Promise<RestoreResult>
       }
     }
     if (done.tables !== totals.tables || done.rows !== totals.rows || done.files !== totals.files) throw new BackupError("DAMAGED");
+    // Whoever was signed in on the day of the backup may have been signed out since, for a reason.
+    for (const table of OPEN_DOORS) await client.query(`DELETE FROM ${quote(table)}`);
     await client.query("COMMIT");
     return { ...totals, createdAt: manifest.createdAt };
   } catch (e) {

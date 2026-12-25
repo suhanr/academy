@@ -115,6 +115,7 @@ export const publicEn = {
   "public.auth.sentTitle": "Check your email",
   "public.auth.sentBody": "We sent a verification link to your email. Open it and your account is ready. If you do not see it, look in the spam folder.",
   "public.auth.backToLogin": "Back to log in",
+  "public.auth.mailOffAsk": "The site cannot send email yet, so we cannot send a link. Get in touch and we will give you a temporary password.",
   "public.auth.mailOff": "The site cannot send email yet, so we cannot send a reset link right now. As soon as email is switched on you can set a new password from this page.",
   "public.auth.newLink": "Ask for a new link",
 

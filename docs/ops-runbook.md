@@ -142,7 +142,7 @@ rm /home/academy/restore.backup
 - The script reads the whole file first: a wrong password or a damaged file changes nothing. The database part is one transaction.
 - It refuses a database that already holds data. Add `--overwrite` at the end to replace all of it; make a fresh backup first if that database still works.
 - Existing files in `media/` and `files/` with other names stay; those in the backup are written over.
-- Lesson videos have to be uploaded again if their files are gone. Passwords, two-step login and the backup password are those of the day of the backup.
+- Lesson videos have to be uploaded again if their files are gone. Passwords, two-step login and the backup password are those of the day of the backup. Sign-ins and mailed links are not brought back: everyone signs in again.
 - Locally: `BACKUP_PASSWORD='...' npx tsx scripts/restore-backup.ts <file>` with `DATABASE_URL` and `VIDEO_DIR` set.
 
 ## Renewing the Cloudflare IP list

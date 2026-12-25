@@ -39,6 +39,7 @@ type Fixtures = {
   lessonIds: string[];
   orderId: string;
   targetEmail: string;
+  studentId: string;
   publishedCourseId: string;
   noticeId: string;
   assignmentId: string;
@@ -92,6 +93,7 @@ function argsFor(fx: Fixtures): Record<string, unknown[]> {
     enrollManuallyAction: [
       fd({ email: fx.targetEmail, courseId: fx.draftCourseId }),
     ],
+    setStudentPasswordAction: [fx.studentId],
     retryVideoAction: [fx.lessonIds[0]],
     createLiveSessionAction: [
       fx.draftCourseId,
@@ -156,6 +158,7 @@ async function snapshot() {
     reports,
     requests,
     lessonFiles,
+    users,
   ] = await Promise.all([
     db.course.findMany({ orderBy: { id: "asc" } }),
     db.module.findMany({ orderBy: { id: "asc" } }),
@@ -175,6 +178,7 @@ async function snapshot() {
     db.lessonReport.findMany({ orderBy: { id: "asc" } }),
     db.courseRequest.findMany({ orderBy: { id: "asc" } }),
     db.lessonFile.findMany({ orderBy: { id: "asc" } }),
+    db.user.findMany({ orderBy: { id: "asc" } }),
   ]);
   return {
     courses,
@@ -195,6 +199,7 @@ async function snapshot() {
     reports,
     requests,
     lessonFiles,
+    users,
   };
 }
 
@@ -269,6 +274,7 @@ beforeEach(async () => {
     lessonIds: lessons.map((l) => l.id),
     orderId: order.id,
     targetEmail: target.email,
+    studentId: target.id,
     publishedCourseId: published.id,
   };
 });

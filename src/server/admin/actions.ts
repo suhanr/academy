@@ -21,8 +21,9 @@ import { createAssignment, deleteAssignment, gradeSubmission } from "@/server/po
 import { parseCardText, saveDeck } from "@/server/study/flashcards";
 import { deleteReport, resolveReport } from "@/server/study/reports";
 import { deleteRequest, REQUEST_STATUSES, setRequestStatus } from "@/server/study/requests";
-import type { AdminCreateResult, AdminResult } from "./result";
+import type { AdminCreateResult, AdminPasswordResult, AdminResult } from "./result";
 import { runAdminAction } from "./run";
+import { setTemporaryPassword } from "./student-password";
 
 const INVALID = { ok: false, error: "admin.error.invalidInput" } as const;
 
@@ -136,6 +137,13 @@ export async function enrollManuallyAction(form: FormData): Promise<AdminResult>
     refreshAdmin();
     return { ok: true as const };
   });
+}
+
+/** For a student who forgot the password: a new one, shown to the admin once. */
+export async function setStudentPasswordAction(studentId: string): Promise<AdminPasswordResult> {
+  const admin = await requireAdmin();
+  if (!idField.safeParse(studentId).success) return INVALID;
+  return runAdminAction("setStudentPasswordAction", async () => ({ ok: true as const, password: await setTemporaryPassword(studentId, admin.id) }));
 }
 
 /** "2026-03-02T19:30" typed by the trainer is Bangladesh time (UTC+6, no daylight saving). */
