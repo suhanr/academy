@@ -28,7 +28,7 @@ export const portalEn = {
   "portal2.map.count": "{a}/{b} lessons",
   "portal2.map.lessons": "{b} lessons",
   "portal2.map.module": "Module {n}",
-  "portal2.map.minutes": "{n} min",
+  "portal2.map.minutes": "{n}\u00a0min",
   "portal2.map.empty": "No lessons in this module yet.",
   "portal2.map.wait": "Finish “{lesson}” first, then this one opens.",
   "portal2.map.waitLink": "Go to that lesson",

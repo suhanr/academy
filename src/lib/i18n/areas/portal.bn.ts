@@ -28,7 +28,7 @@ export const portalBn: Record<keyof typeof portalEn, string> = {
   "portal2.map.count": "{a}/{b} পাঠ",
   "portal2.map.lessons": "{b}টা পাঠ",
   "portal2.map.module": "মডিউল {n}",
-  "portal2.map.minutes": "{n} মি.",
+  "portal2.map.minutes": "{n}\u00a0মি.",
   "portal2.map.empty": "এই মডিউলে এখনো কোনো পাঠ নেই।",
   "portal2.map.wait": "আগে “{lesson}” পাঠটা শেষ করুন, তারপর এটা খুলবে।",
   "portal2.map.waitLink": "ওই পাঠে যান",

@@ -260,7 +260,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {pending.map((o) => `${o.courseTitle} (${formatBdt(o.amountBdt, lang)})`).join(", ")}: {t("portal2.job.pendingSub")}
         </p>
       ) : null}
-      {course ? (
+      {course || week.some((d) => d.seconds > 0) ? (
         // Wide screens have the week in the sidebar.
         <div className="bg-ink p-3 text-white lg:hidden">
           <WeekStrip week={week} streak={streak} />

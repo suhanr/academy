@@ -3,6 +3,7 @@ import type { SideNavItem } from "@/components/portal/SideNav";
 import { WeekStrip } from "@/components/portal/WeekStrip";
 import { getLang, getT } from "@/lib/i18n";
 import { requireUser } from "@/server/auth/guards";
+import { listMyCourses } from "@/server/portal/map";
 import { countOpenAssignments } from "@/server/portal/overview";
 import { lastSevenDays, learningStreak } from "@/server/portal/time";
 
@@ -14,7 +15,9 @@ export default async function PortalLayout({ children }: { children: React.React
   const user = await requireUser();
   const lang = await getLang();
   const t = getT(lang);
-  const [open, streak, week] = await Promise.all([countOpenAssignments(user.id), learningStreak(user.id), lastSevenDays(user.id)]);
+  const [open, streak, week, courses] = await Promise.all([countOpenAssignments(user.id), learningStreak(user.id), lastSevenDays(user.id), listMyCourses(user.id)]);
+  // Without a course an empty week has nothing to say; a free lesson watched this week does.
+  const hasWeek = courses.length > 0 || week.some((d) => d.seconds > 0);
   const items: SideNavItem[] = [
     { href: "/dashboard", label: t("portal.nav.dashboard"), icon: "dashboard", exact: true },
     { href: "/dashboard/classroom", label: t("portal.nav.classroom"), icon: "video" },
@@ -38,7 +41,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </div>
         </div>
       }
-      foot={<WeekStrip week={week} streak={streak} />}
+      foot={hasWeek ? <WeekStrip week={week} streak={streak} /> : undefined}
     >
       {children}
     </PortalShell>

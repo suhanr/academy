@@ -57,9 +57,9 @@ export default async function AdminStudentsPage({ searchParams }: { searchParams
             <tbody>
               {rows.map((s) => (
                 <tr key={s.id} className="border-b border-slate-200 align-top">
-                  <td data-label="" className="py-4 pr-4">
+                  <td data-label="" className="py-4 pr-4 sm:min-w-48">
                     <Link href={`${path}/${encodeURIComponent(s.id)}`} className="text-[17px] font-medium text-brand-700 underline-offset-4 hover:underline">{s.name}</Link>
-                    <span className="block break-all text-[15px] text-slate-600">{s.email}</span>
+                    <span className="block wrap-anywhere text-[15px] text-slate-600">{s.email}</span>
                     {s.verified ? null : <span className="block text-[15px] text-amber-800">{t("portal2.students.unverified")}</span>}
                   </td>
                   <td data-label="" className="py-4 pr-4 lg:w-[42%]">
