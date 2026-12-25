@@ -50,6 +50,16 @@ function Job({ over, title, under, percent = 0, children }: { over: string; titl
 }
 const jobButton = "min-h-14! px-7! text-[17px]";
 
+/** How much to send and how, always together. */
+function Pay({ amount, how, className }: { amount: string; how: string; className: string }) {
+  return (
+    <span className={`my-3 block border-l-2 pl-4 ${className}`}>
+      <span className="block font-medium">{amount}</span>
+      {how ? <span className="block whitespace-pre-line break-words">{how}</span> : null}
+    </span>
+  );
+}
+
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const user = await requireUser();
   const lang = await getLang();
@@ -88,6 +98,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     waitLink: t(course ? "portal2.map.waitLink" : "portal2.map.joinLink"),
   };
 
+  const toSend = (amountBdt: number) => `${t("public.contact.amount")}: ${formatBdt(amountBdt, lang)}`;
   const job = (): ReactNode => {
     if (map && course) {
       const learn = `/learn/${slug}`;
@@ -114,16 +125,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       );
     }
     const order = pending[0];
-    const payment = order ? contact.payment : "";
+    const pay = order ? <><span className="block">{t("portal2.job.pendingSub")}</span><Pay amount={toSend(order.amountBdt)} how={contact.payment} className="border-white/60" /></> : null;
     const over = order ? t("portal2.job.pending") : t("portal2.job.hello").replace("{name}", user.name);
-    if (!map) return <Job over={over} title={order ? order.courseTitle : t("portal2.job.noCourse")} under={t(order ? "portal2.job.pendingSub" : "portal2.job.noCourseSub")}>{null}</Job>;
+    if (!map) return <Job over={over} title={order ? order.courseTitle : t("portal2.job.noCourse")} under={pay ?? t("portal2.job.noCourseSub")}>{null}</Job>;
     return (
       <Job
         over={over}
         title={order ? order.courseTitle : t(next ? "portal2.job.free" : "portal2.job.pick")}
         under={
           <>
-            {order ? <><span className="block">{t("portal2.job.pendingSub")}</span>{payment ? <span className="my-2 block whitespace-pre-line break-words border-l-2 border-white/60 pl-4">{payment}</span> : null}</> : <span className="block">{map.title}</span>}
+            {pay ?? <span className="block">{map.title}</span>}
             {next ? (
               <span className="block">
                 {t("portal2.job.freeLesson")} {next.title}
@@ -259,9 +270,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       ) : null}
       {job()}
       {course && pending.length > 0 ? (
-        <p className="bg-white px-5 py-4 text-[16px] leading-relaxed">
-          {pending.map((o) => `${o.courseTitle} (${formatBdt(o.amountBdt, lang)})`).join(", ")}: {t("portal2.job.pendingSub")}
-        </p>
+        <div className="space-y-3 bg-white px-5 py-4 text-[16px] leading-relaxed">
+          {pending.map((o) => (
+            <div key={o.orderId}>
+              <Link href={`/courses/${encodeURIComponent(o.courseSlug)}`} className="font-medium underline-offset-4 hover:text-brand-700 hover:underline">
+                {o.courseTitle}
+              </Link>
+              <Pay amount={toSend(o.amountBdt)} how={contact.payment} className="border-brand-600" />
+            </div>
+          ))}
+          <p>{t("portal2.job.pendingSub")}</p>
+        </div>
       ) : null}
       {course || week.some((d) => d.seconds > 0) ? (
         // Wide screens have the week in the sidebar.

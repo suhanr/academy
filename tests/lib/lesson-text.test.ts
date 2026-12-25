@@ -15,7 +15,7 @@ describe("parseLessonText", () => {
     expect(parseLessonText("## শিরোনাম\n- এক\n- **দুই**\n\n১. ধাপ\n২. পরের ধাপ\n\n> মূল কথা\n\n| তুমি শিক্ষক\n|\n| তিনটা প্রশ্ন দাও")).toEqual([
       { type: "h", text: plain("শিরোনাম") },
       { type: "ul", items: [plain("এক"), [{ text: "দুই", bold: true }]] },
-      { type: "ol", items: [plain("ধাপ"), plain("পরের ধাপ")] },
+      { type: "ol", items: [plain("ধাপ"), plain("পরের ধাপ")], start: 1 },
       { type: "key", text: plain("মূল কথা") },
       { type: "prompt", text: "তুমি শিক্ষক\n\nতিনটা প্রশ্ন দাও" },
     ]);
@@ -26,6 +26,11 @@ describe("parseLessonText", () => {
     expect(parseLessonText("![x](https://evil.example/a.png)")[0]!.type).toBe("p");
   });
   it("is empty for empty text", () => expect(parseLessonText(" \n\n")).toEqual([]));
+
+  it("keeps the numbers of steps that stand apart", () => {
+    const starts = parseLessonText("১. প্রথম\nব্যাখ্যা\n২. দ্বিতীয়\n৩. তৃতীয়\n\n10) দশম").flatMap((n) => (n.type === "ol" ? [[n.start, n.items.length]] : []));
+    expect(starts).toEqual([[1, 1], [2, 2], [10, 1]]);
+  });
 });
 
 describe("lessonBlocks", () => {

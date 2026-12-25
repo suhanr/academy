@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { lessonStates } from "@/lib/lesson-state";
 import type { Viewer } from "@/server/learning/access";
+import { lessonCompletion, type LessonNeed } from "@/server/learning/completion";
 
 /** "now" is the one lesson to continue with; "open" may be opened too; "locked" waits for "now". */
 export type MapLesson = { id: string; title: string; minutes: number | null; state: "done" | "now" | "open" | "locked" };
@@ -14,11 +15,11 @@ export type NextLesson = {
   module: number;
   lesson: number;
   minutes: number | null;
-  /** From the saved place in the video; null when the video was not started or there is none. */
+  /** Still to watch; null when the video was not started, is watched already or there is none. */
   minutesLeft: number | null;
-  /** Share of the video behind the saved place, 0-100. */
+  /** Share of the video that is behind the student, 0-100. */
   percent: number;
-  /** The video is at its end, so only the lesson's quiz or practice is left. */
+  /** The video is watched and only the lesson's quiz or practice is left. */
   videoDone: boolean;
 };
 
@@ -33,8 +34,6 @@ export type LearningMap = {
 };
 
 const byPosition: { position?: "asc"; id?: "asc" }[] = [{ position: "asc" }, { id: "asc" }];
-/** Closer to the end than this counts as watched. */
-const VIDEO_END_SEC = 30;
 
 const courseSelect = {
   slug: true,
@@ -61,21 +60,26 @@ type LessonRow = CourseRow["modules"][number]["lessons"][number];
 const lengthSec = (l: LessonRow) => (l.video?.status === "READY" ? (l.video.durationSec ?? l.durationSec) : l.durationSec) ?? 0;
 const minutesOf = (l: LessonRow) => (lengthSec(l) > 0 ? Math.max(1, Math.round(lengthSec(l) / 60)) : null);
 
-function videoPlace(l: LessonRow, positionSec: number): Pick<NextLesson, "minutesLeft" | "percent" | "videoDone"> {
+type Place = { positionSec: number; needs: LessonNeed[] };
+const NOWHERE: Place = { positionSec: 0, needs: [] };
+
+/** The saved place alone does not tell: whoever dragged the video to its end still has to watch it. */
+function videoPlace(l: LessonRow, { positionSec, needs }: Place): Pick<NextLesson, "minutesLeft" | "percent" | "videoDone"> {
   const total = lengthSec(l);
   if (l.video?.status !== "READY" || total <= 0 || positionSec <= 0) return { minutesLeft: null, percent: 0, videoDone: false };
-  const left = Math.max(0, total - positionSec);
-  const videoDone = left < VIDEO_END_SEC;
-  return { minutesLeft: videoDone ? null : Math.ceil(left / 60), percent: Math.min(100, Math.round((positionSec / total) * 100)), videoDone };
+  const video = needs.find((n) => n.kind === "VIDEO");
+  const watched = video?.done ?? false;
+  const left = watched ? 0 : Math.min(total, Math.max(0, total - positionSec, video?.leftSec ?? 0));
+  return { minutesLeft: Math.ceil(left / 60) || null, percent: Math.round((1 - left / total) * 100), videoDone: watched && needs.some((n) => !n.done) };
 }
 
-function toMap(course: CourseRow, stateOf: (id: string) => MapLesson["state"], nextId: string | null, positionSec: number): LearningMap {
+function toMap(course: CourseRow, stateOf: (id: string) => MapLesson["state"], nextId: string | null, place: Place): LearningMap {
   const all = course.modules.flatMap((m) => m.lessons);
   const completed = all.filter((l) => stateOf(l.id) === "done").length;
   let next: NextLesson | null = null;
   const modules = course.modules.map((m, mi): MapModule => {
     const li = m.lessons.findIndex((l) => l.id === nextId);
-    if (li >= 0) next = { id: m.lessons[li].id, title: m.lessons[li].title, module: mi + 1, lesson: li + 1, minutes: minutesOf(m.lessons[li]), ...videoPlace(m.lessons[li], positionSec) };
+    if (li >= 0) next = { id: m.lessons[li].id, title: m.lessons[li].title, module: mi + 1, lesson: li + 1, minutes: minutesOf(m.lessons[li]), ...videoPlace(m.lessons[li], place) };
     return {
       id: m.id,
       title: m.title,
@@ -99,7 +103,9 @@ export async function getLearningMap(viewer: Viewer, courseId: string): Promise<
   const byLesson = new Map(progress.map((p) => [p.lessonId, p]));
   const lessons = course.modules.flatMap((m) => m.lessons).map((l) => ({ id: l.id, isFreePreview: l.isFreePreview, completed: byLesson.get(l.id)?.completedAt != null }));
   const { states, currentId } = lessonStates(lessons, course.sequential && viewer.role !== "ADMIN");
-  return toMap(course, (id) => (id === currentId ? "now" : states.get(id)!), currentId, (currentId && byLesson.get(currentId)?.positionSec) || 0);
+  const positionSec = (currentId && byLesson.get(currentId)?.positionSec) || 0;
+  const needs = currentId && positionSec > 0 ? ((await lessonCompletion(viewer.id, currentId))?.needs ?? []) : [];
+  return toMap(course, (id) => (id === currentId ? "now" : states.get(id)!), currentId, { positionSec, needs });
 }
 
 /** A published course for someone who is not in it yet: only the free lessons are open. */
@@ -107,7 +113,7 @@ export async function getPreviewMap(slug: string): Promise<LearningMap | null> {
   const course = await findCourse({ slug, status: "PUBLISHED" });
   if (!course) return null;
   const free = course.modules.flatMap((m) => m.lessons).filter((l) => l.isFreePreview).map((l) => l.id);
-  return toMap(course, (id) => (id === free[0] ? "now" : free.includes(id) ? "open" : "locked"), free[0] ?? null, 0);
+  return toMap(course, (id) => (id === free[0] ? "now" : free.includes(id) ? "open" : "locked"), free[0] ?? null, NOWHERE);
 }
 
 export type MyCourse = { id: string; slug: string; title: string };

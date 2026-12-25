@@ -155,7 +155,7 @@ async function liveRows(where: Prisma.LiveSessionWhereInput, userId: string, now
     },
   });
   return rows
-    .filter((r) => r.startsAt.getTime() + r.durationMin * 60_000 >= now.getTime())
+    .filter((r) => endOf(r) >= now.getTime())
     .map((r) => {
       const booked = r.bookings.some((b) => b.userId === userId);
       const cancelled = r.status === "CANCELLED";
@@ -188,6 +188,8 @@ export async function listLessonLive(userId: string, lessonId: string, now: Date
   return liveRows({ lessonId }, userId, now);
 }
 
+const endOf = (s: { startsAt: Date; durationMin: number }) => s.startsAt.getTime() + s.durationMin * 60_000;
+
 export async function bookLiveSession(viewer: Viewer, sessionId: string, now: Date = new Date()): Promise<void> {
   if (typeof sessionId !== "string" || sessionId === "" || sessionId.length > 64) throw new LearnError("NOT_FOUND", "session");
   try {
@@ -197,10 +199,11 @@ export async function bookLiveSession(viewer: Viewer, sessionId: string, now: Da
       if (locked.length === 0) throw new LearnError("NOT_FOUND", "session");
       const session = await tx.liveSession.findUniqueOrThrow({
         where: { id: sessionId },
-        select: { courseId: true, status: true, startsAt: true, capacity: true },
+        select: { courseId: true, status: true, startsAt: true, durationMin: true, capacity: true },
       });
       await requireCourseAccess(viewer, session.courseId);
-      if (session.status !== "SCHEDULED" || session.startsAt.getTime() <= now.getTime()) {
+      // Whoever comes late may still take a free seat, for as long as the class is listed.
+      if (session.status !== "SCHEDULED" || endOf(session) < now.getTime()) {
         throw new LearnError("SESSION_CLOSED", "session closed");
       }
       const existing = await tx.liveBooking.findUnique({

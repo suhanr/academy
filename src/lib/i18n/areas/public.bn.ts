@@ -125,6 +125,7 @@ export const publicBn: Record<keyof typeof publicEn, string> = {
   "public.contact.phone": "ফোন",
   "public.contact.email": "ইমেইল",
   "public.contact.pay": "টাকা যেভাবে পাঠাবেন",
+  "public.contact.amount": "পাঠাতে হবে",
   "public.contact.set.title": "যোগাযোগ আর পেমেন্ট",
   "public.contact.set.help": "ফোন আর ইমেইল সাইটের নিচে আর নীতিমালার পেজে দেখাবে। টাকা পাঠানোর নিয়ম দেখবেন শুধু যাঁরা ভর্তির অনুরোধ পাঠিয়েছেন। ঘর খালি রাখলে কিছু দেখাবে না।",
   "public.contact.set.pay": "টাকা পাঠানোর নিয়ম",

@@ -68,7 +68,8 @@ export default async function CoursePage(props: Props) {
 
   // What the visitor can do here: one main button, and it is the same one everywhere on the page.
   const owned = user !== null && (user.role === "ADMIN" || (await isEnrolled(user.id, course.id)));
-  const waiting = user !== null && !owned && showPendingNotice((await getPendingOrder(user.id, course.id)) !== null, course.priceBdt);
+  const order = user !== null && !owned ? await getPendingOrder(user.id, course.id) : null;
+  const waiting = showPendingNotice(order !== null, course.priceBdt);
   const main = owned
     ? { href: classroom, label: t("public.course.continue") }
     : waiting
@@ -144,8 +145,9 @@ export default async function CoursePage(props: Props) {
               <div id="enroll" className="mt-9 flex scroll-mt-28 flex-wrap items-start gap-x-6 gap-y-5 border-t border-white/20 pt-6">
                 {owned ? null : (
                   <p className="shrink-0">
-                    <span className="label block text-white/70">{t(paid ? "public.course.once" : "public.course.price")}</span>
-                    <span className="jost mt-1 block text-[44px] leading-none!">{price}</span>
+                    {/* With an order open, the price that counts is the order's: a coupon or a later price change makes it differ. */}
+                    <span className="label block text-white/70">{t(waiting ? "public.contact.amount" : paid ? "public.course.once" : "public.course.price")}</span>
+                    <span className="jost mt-1 block text-[44px] leading-none!">{waiting && order ? formatBdt(order.amountBdt, lang) : price}</span>
                   </p>
                 )}
                 <div className="min-w-[17rem] flex-1">
@@ -330,7 +332,6 @@ function Facts({ title, items, wide = false }: { title: string; items: string[];
   );
 }
 
-/** The order is with the trainer: said calmly, where the button was. */
 /** What the owner wrote about sending the money, and where to ask. */
 function HowToPay({ contact, t }: { contact: Contact; t: (key: MessageKey) => string }) {
   if (!contact.payment && !contact.phone && !contact.email) return null;
@@ -347,6 +348,7 @@ function HowToPay({ contact, t }: { contact: Contact; t: (key: MessageKey) => st
   );
 }
 
+/** The order is with the trainer: said calmly, where the button was. */
 function Waiting({ title, body, steps, pay }: { title: string; body: string; steps: string; pay: ReactNode }) {
   return (
     <div role="status" className="bg-white p-5 text-slate-950">

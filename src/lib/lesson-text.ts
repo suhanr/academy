@@ -10,7 +10,9 @@
 export type Inline = { text: string; bold: boolean };
 export type TextNode =
   | { type: "h" | "p" | "key"; text: Inline[] }
-  | { type: "ul" | "ol"; items: Inline[][] }
+  | { type: "ul"; items: Inline[][] }
+  /** `start` is the number typed before the first item: steps may be apart, with text in between. */
+  | { type: "ol"; items: Inline[][]; start: number }
   | { type: "prompt"; text: string }
   | { type: "image"; src: string; alt: string };
 
@@ -22,6 +24,8 @@ export function parseInline(text: string): Inline[] {
     .filter((s) => s !== "")
     .map((s) => (/^\*\*[^*]+\*\*$/.test(s) ? { text: s.slice(2, -2), bold: true } : { text: s, bold: false }));
 }
+
+const firstNumber = (line: string) => parseInt(line.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6)), 10);
 
 type Kind = "h" | "ul" | "ol" | "key" | "prompt" | "image" | "p";
 function kindOf(line: string): Kind {
@@ -40,7 +44,10 @@ export function parseLessonText(source: string): TextNode[] {
   let lines: string[] = [];
   const flush = () => {
     if (!kind || lines.length === 0) return;
-    if (kind === "ul" || kind === "ol") out.push({ type: kind, items: lines.map((l) => parseInline(l.replace(/^([-•]|[0-9০-৯]{1,2}[.।)]) /, ""))) });
+    if (kind === "ul" || kind === "ol") {
+      const items = lines.map((l) => parseInline(l.replace(/^([-•]|[0-9০-৯]{1,2}[.।)]) /, "")));
+      out.push(kind === "ul" ? { type: "ul", items } : { type: "ol", items, start: firstNumber(lines[0]!) });
+    }
     else if (kind === "prompt") out.push({ type: "prompt", text: lines.map((l) => l.slice(2)).join("\n") });
     else if (kind === "key") out.push({ type: "key", text: parseInline(lines.map((l) => l.slice(2)).join(" ")) });
     else if (kind === "h") for (const l of lines) out.push({ type: "h", text: parseInline(l.slice(3)) });

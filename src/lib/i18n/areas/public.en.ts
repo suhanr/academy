@@ -130,6 +130,7 @@ export const publicEn = {
   "public.contact.phone": "Phone",
   "public.contact.email": "Email",
   "public.contact.pay": "How to send the money",
+  "public.contact.amount": "Amount to send",
   "public.contact.set.title": "Contact and payment",
   "public.contact.set.help": "The phone and email appear at the bottom of the site and on the policy pages. Only people who asked to enrol see how to send the money. Leave a box empty to show nothing.",
   "public.contact.set.pay": "How to send the money",

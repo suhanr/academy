@@ -71,8 +71,17 @@ describe("live sessions", () => {
     expect(await db.liveBooking.count()).toBe(3);
   });
 
-  it("refuses started or cancelled sessions", async () => {
-    const past = await session({ startsAt: new Date(Date.now() - HOUR) });
+  it("gives a late student a seat and the link while the class runs", async () => {
+    const start = new Date(Date.now() + 2 * HOUR);
+    const id = await session({ startsAt: start });
+    const s = await student();
+    const running = new Date(start.getTime() + 5 * 60_000);
+    await bookLiveSession(viewer(s), id, running);
+    expect((await listLiveSessionsForStudent(s.id, running))[0]).toMatchObject({ booked: true, joinUrl: "https://meet.example.com/abc" });
+  });
+
+  it("refuses finished or cancelled sessions", async () => {
+    const past = await session({ startsAt: new Date(Date.now() - HOUR - 1000) });
     const s = await student();
     await expect(bookLiveSession(viewer(s), past)).rejects.toMatchObject({ code: "SESSION_CLOSED" });
     const future = await session();

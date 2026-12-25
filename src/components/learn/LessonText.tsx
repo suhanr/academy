@@ -17,7 +17,7 @@ export function LessonText({ source, promptLabel }: { source: string; promptLabe
         if ("items" in n) {
           const List = n.type;
           return (
-            <List key={i} className={`space-y-2 pl-6 marker:font-semibold marker:text-brand-600 ${n.type === "ol" ? "list-decimal [&:lang(bn)]:list-[bengali]" : "list-[square]"}`}>
+            <List key={i} start={n.type === "ol" ? n.start : undefined} className={`space-y-2 pl-6 marker:font-semibold marker:text-brand-600 ${n.type === "ol" ? "list-decimal [&:lang(bn)]:list-[bengali]" : "list-[square]"}`}>
               {n.items.map((it, k) => <li key={k} className="pl-1"><Line parts={it} /></li>)}
             </List>
           );

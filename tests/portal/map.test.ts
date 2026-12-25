@@ -67,10 +67,16 @@ describe("getLearningMap", () => {
     await db.video.create({ data: { lessonId: ids[0], status: "READY", originalName: "a.mp4", sizeBytes: 1, keyHex: "00", durationSec: 500 } });
     const next = async () => (await getLearningMap(viewer(), course.id))!.next!;
     expect(await next()).toMatchObject({ minutesLeft: null, percent: 0, minutes: 8 });
-    await db.lessonProgress.create({ data: { userId: student.id, lessonId: ids[0], positionSec: 280 } });
+    await db.lessonProgress.create({ data: { userId: student.id, lessonId: ids[0], positionSec: 280, watchedSec: 280 } });
     expect(await next()).toMatchObject({ minutesLeft: 4, percent: 56, videoDone: false });
-    await db.lessonProgress.updateMany({ data: { positionSec: 495 } });
-    expect(await next()).toMatchObject({ minutesLeft: null, percent: 99, videoDone: true });
+    // Dragged to the end: 80% of the 500 seconds have to be watched, 2 were.
+    await db.lessonProgress.updateMany({ data: { positionSec: 495, watchedSec: 2 } });
+    expect(await next()).toMatchObject({ minutesLeft: 7, percent: 20, videoDone: false });
+    // Watched, and nothing else to do: no word about a task that is not there.
+    await db.lessonProgress.updateMany({ data: { watchedSec: 450 } });
+    expect(await next()).toMatchObject({ minutesLeft: null, percent: 100, videoDone: false });
+    await db.quiz.create({ data: { lessonId: ids[0], questions: { create: { text: "?", options: ["a", "b"], correctIndex: 0, position: 1 } } } });
+    expect(await next()).toMatchObject({ minutesLeft: null, percent: 100, videoDone: true });
     // A video that is still being prepared has no place to go back to.
     await db.video.updateMany({ data: { status: "PROCESSING" } });
     expect(await next()).toMatchObject({ minutesLeft: null, percent: 0, videoDone: false });
