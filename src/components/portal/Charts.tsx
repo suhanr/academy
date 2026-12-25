@@ -1,123 +1,91 @@
-// Small dependency-free charts drawn with HTML and one SVG line. Bars carry a title for hover and
-// the whole chart has a text summary for screen readers (the parent passes `summary`).
+import type { ReactNode } from "react";
 
-function niceMax(v: number): number {
-  if (v <= 0) return 1;
-  const pow = 10 ** Math.floor(Math.log10(v));
-  const n = v / pow;
-  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
-  return step * pow;
+// A small chart without a library: HTML bars on one axis, drawn on the server.
+
+/** Whole-number steps so that four or five lines reach above the highest value. */
+export function axisTicks(max: number): number[] {
+  const rough = Math.max(1, max / 4);
+  const pow = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= rough && Number.isInteger(s))!;
+  return Array.from({ length: Math.max(1, Math.ceil(max / step)) + 1 }, (_, i) => i * step);
 }
 
-export type BarDatum = { label: string; value: number; display: string };
+export type WeekBar = {
+  key: string;
+  /** Two short lines under the bar: the day, and the month where it changes. */
+  day: string;
+  month: string;
+  /** The week in words, for the hover text and the table. */
+  label: string;
+  value: number;
+  display: string;
+};
 
-export function BarChart({ data, summary, format }: { data: BarDatum[]; summary: string; format: (v: number) => string }) {
-  const max = niceMax(Math.max(...data.map((d) => d.value)));
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => max * f);
+/** One measure over some weeks. The last bar is the running week and is drawn lighter. */
+export function WeekBars({ data, summary, format, tableLabel, weekHead, valueHead }: { data: WeekBar[]; summary: string; format: (v: number) => string; tableLabel: ReactNode; weekHead: string; valueHead: string }) {
+  const ticks = axisTicks(Math.max(...data.map((d) => d.value)));
+  const top = ticks[ticks.length - 1];
+  const peak = data.reduce((best, d, i) => (d.value > data[best].value ? i : best), 0);
+  const cap = "pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[13px] leading-none";
   return (
-    <figure className="overflow-x-clip">
+    <figure>
       <figcaption className="sr-only">{summary}</figcaption>
-      <div aria-hidden="true" className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-2">
-        <div className="relative h-56">
+      <div aria-hidden="true" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+        <div className="relative mt-6 h-48 text-right text-[13px] leading-none text-slate-600">
+          {/* The longest tick sets the width of the column. */}
+          <span className="invisible">{ticks.map(format).reduce((a, b) => (b.length > a.length ? b : a))}</span>
           {ticks.map((v) => (
-            <span key={v} className="mono absolute right-0 text-slate-400" style={{ bottom: `${(v / max) * 100}%`, transform: "translateY(50%)" }}>
+            <span key={v} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(v / top) * 100}%` }}>
               {format(v)}
             </span>
           ))}
         </div>
-        <div className="relative h-56">
+        <div className="relative mt-6 h-48">
           {ticks.map((v) => (
-            <span key={v} className="absolute inset-x-0 border-t border-slate-100" style={{ bottom: `${(v / max) * 100}%` }} />
+            <span key={v} className={`absolute inset-x-0 border-t ${v === 0 ? "border-slate-400" : "border-slate-100"}`} style={{ bottom: `${(v / top) * 100}%` }} />
           ))}
-          <div className="absolute inset-0 flex items-end gap-2 sm:gap-4">
-            {data.map((d) => (
-              <div key={d.label} className="group relative flex h-full min-w-0 flex-1 items-end" title={`${d.label}: ${d.display}`}>
-                <div className="w-full origin-bottom rounded-t-sm bg-brand-500 transition-colors group-hover:bg-brand-700" style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value > 0 ? 3 : 0 }} />
-                <span className="mono pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-ink px-1.5 py-0.5 text-white opacity-0 transition-opacity group-hover:opacity-100">{d.display}</span>
+          <div className="absolute inset-0 flex">
+            {data.map((d, i) => (
+              <div key={d.key} className="group relative flex h-full min-w-0 flex-1 items-end justify-center hover:bg-slate-950/[0.03]">
+                <div className={`relative w-[62%] max-w-6 ${i === data.length - 1 ? "bg-brand-300" : "bg-brand-600"}`} style={{ height: `${(d.value / top) * 100}%`, minHeight: d.value > 0 ? 2 : 0 }}>
+                  {i === peak ? <span className={`${cap} -top-5 font-medium text-slate-950 group-hover:opacity-0`}>{d.display}</span> : null}
+                </div>
+                <span className={`${cap} bottom-full z-10 -mb-8 bg-ink px-2.5 py-2 text-white opacity-0 transition-opacity group-hover:opacity-100 ${i < 2 ? "left-0! translate-x-0!" : i > data.length - 3 ? "left-auto! right-0 translate-x-0!" : ""}`}>
+                  {d.label}: {d.display}
+                </span>
               </div>
             ))}
           </div>
         </div>
         <span />
-        <div className="flex gap-2 sm:gap-4">
+        <div className="mt-2 flex text-center text-[13px] leading-tight text-slate-600">
           {data.map((d) => (
-            <span key={d.label} className="min-w-0 flex-1 truncate text-center text-xs text-slate-500">
-              {d.label}
+            <span key={d.key} className="min-w-0 flex-1">
+              <span className="block text-slate-950">{d.day}</span>
+              <span className="block">{d.month}</span>
             </span>
           ))}
         </div>
       </div>
-    </figure>
-  );
-}
-
-export type ComboDatum = { label: string; bar: number; line: number; barDisplay: string; lineDisplay: string };
-
-/** Bars on the left axis (e.g. revenue) and a line on the right axis (e.g. new students). */
-export function ComboChart({ data, summary, barLegend, lineLegend, formatBar, formatLine }: { data: ComboDatum[]; summary: string; barLegend: string; lineLegend: string; formatBar: (v: number) => string; formatLine: (v: number) => string }) {
-  const maxBar = niceMax(Math.max(...data.map((d) => d.bar)));
-  // Counts: keep at least 0-4 on the axis so the ticks stay whole numbers.
-  const maxLine = Math.max(4, niceMax(Math.max(...data.map((d) => d.line))));
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
-  const n = data.length;
-  const points = data.map((d, i) => `${((i + 0.5) / n) * 100},${100 - (d.line / maxLine) * 100}`).join(" ");
-  return (
-    <figure className="overflow-x-clip">
-      <figcaption className="sr-only">{summary}</figcaption>
-      <div aria-hidden="true">
-        <div className="mb-4 flex flex-wrap justify-center gap-5 text-xs text-slate-600">
-          <span className="inline-flex items-center gap-2">
-            <span className="h-2.5 w-5 bg-brand-500" />
-            {barLegend}
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <span className="h-0.5 w-5 bg-amber-500" />
-            {lineLegend}
-          </span>
-        </div>
-        <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2rem] gap-1 sm:grid-cols-[3.25rem_minmax(0,1fr)_2.5rem] sm:gap-2">
-          <div className="relative h-64">
-            {ticks.map((f) => (
-              <span key={f} className="mono absolute right-0 text-slate-400" style={{ bottom: `${f * 100}%`, transform: "translateY(50%)" }}>
-                {formatBar(maxBar * f)}
-              </span>
-            ))}
-          </div>
-          <div className="relative h-64">
-            {ticks.map((f) => (
-              <span key={f} className="absolute inset-x-0 border-t border-slate-100" style={{ bottom: `${f * 100}%` }} />
-            ))}
-            <div className="absolute inset-0 flex items-end">
-              {data.map((d) => (
-                <div key={d.label} className="group relative flex h-full min-w-0 flex-1 items-end px-1 sm:px-5 lg:px-8" title={`${d.label}: ${d.barDisplay} / ${d.lineDisplay}`}>
-                  <div className="w-full rounded-t-sm bg-brand-500 transition-colors group-hover:bg-brand-700" style={{ height: `${(d.bar / maxBar) * 100}%`, minHeight: d.bar > 0 ? 3 : 0 }} />
-                </div>
-              ))}
-            </div>
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
-              <polyline points={points} fill="none" stroke="#f59e0b" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-            </svg>
-            {data.map((d, i) => (
-              <span key={d.label} className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white bg-amber-500" style={{ left: `${((i + 0.5) / n) * 100}%`, bottom: `${(d.line / maxLine) * 100}%` }} />
-            ))}
-          </div>
-          <div className="relative h-64">
-            {ticks.map((f) => (
-              <span key={f} className="mono absolute left-0 text-amber-600" style={{ bottom: `${f * 100}%`, transform: "translateY(50%)" }}>
-                {formatLine(maxLine * f)}
-              </span>
-            ))}
-          </div>
-          <span />
-          <div className="flex">
+      <details className="mt-3">
+        <summary className="flex min-h-11 items-center text-[15px] font-medium text-brand-700">{tableLabel}</summary>
+        <table className="w-full text-[16px]">
+          <thead className="text-left text-[15px] text-slate-600">
+            <tr className="border-b border-slate-300">
+              <th scope="col" className="py-2 font-normal">{weekHead}</th>
+              <th scope="col" className="py-2 text-right font-normal">{valueHead}</th>
+            </tr>
+          </thead>
+          <tbody>
             {data.map((d) => (
-              <span key={d.label} className="min-w-0 flex-1 truncate text-center text-xs text-slate-500">
-                {d.label}
-              </span>
+              <tr key={d.key} className="border-b border-slate-200">
+                <th scope="row" className="py-2 text-left font-normal">{d.label}</th>
+                <td className="py-2 text-right">{d.display}</td>
+              </tr>
             ))}
-          </div>
-        </div>
-      </div>
+          </tbody>
+        </table>
+      </details>
     </figure>
   );
 }

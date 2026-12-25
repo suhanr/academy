@@ -4,14 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { formatNumber } from "@/lib/format";
+import type { Lang } from "@/lib/i18n";
 
 export type SideNavItem = { href: string; label: string; icon: IconName; badge?: number; exact?: boolean };
+
+const count = "flex h-6 min-w-6 items-center justify-center px-1.5 text-[13px] font-semibold leading-none";
 
 /**
  * Sidebar links; the current section is filled in signal blue. On phones the list folds into
  * one button that names the current section and opens the full list under it.
  */
-export function SideNav({ items, label }: { items: SideNavItem[]; label: string }) {
+export function SideNav({ items, label, lang }: { items: SideNavItem[]; label: string; lang: Lang }) {
   const path = usePathname();
   // The list is open only for the page it was opened on, so it folds again after navigating.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -28,11 +32,11 @@ export function SideNav({ items, label }: { items: SideNavItem[]; label: string 
           aria-expanded={open}
           aria-controls="side-nav-list"
           onClick={() => setOpenOn(open ? null : path)}
-          className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-sm bg-brand-600 px-3 text-sm text-white lg:hidden"
+          className="flex min-h-11 w-full cursor-pointer items-center gap-3 bg-brand-600 px-3 text-[16px] text-white lg:hidden"
         >
           <Icon name={current.icon} className="h-4 w-4" />
           <span className="truncate">{current.label}</span>
-          {waiting > 0 && !open ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[0.7rem] font-semibold text-slate-950">{waiting}</span> : null}
+          {waiting > 0 && !open ? <span className={`${count} bg-white text-brand-700`}>{formatNumber(waiting, lang)}</span> : null}
           <Icon name="chevronDown" className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
       ) : null}
@@ -44,14 +48,12 @@ export function SideNav({ items, label }: { items: SideNavItem[]; label: string 
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-sm px-3 text-sm transition-colors ${active ? "bg-brand-600 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
+              className={`flex min-h-11 items-center gap-3 px-3 text-[16px] transition-colors ${active ? "bg-brand-600 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"}`}
             >
               <Icon name={item.icon} className="h-4 w-4" />
-              <span className="whitespace-nowrap">{item.label}</span>
+              <span className="min-w-0 leading-snug">{item.label}</span>
               {item.badge ? (
-                <span className={`ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[0.7rem] font-semibold ${active ? "bg-white text-brand-700" : "bg-amber-400 text-slate-950"}`}>
-                  {item.badge}
-                </span>
+                <span className={`${count} ml-auto ${active ? "bg-white text-brand-700" : "bg-amber-400 text-slate-950"}`}>{formatNumber(item.badge, lang)}</span>
               ) : null}
             </Link>
           );
