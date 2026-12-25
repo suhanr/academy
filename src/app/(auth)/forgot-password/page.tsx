@@ -28,7 +28,7 @@ export default async function ForgotPasswordPage() {
           </AuthForm>
         </div>
       )}
-      <Link href="/login" className="mt-4 inline-flex min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
+      <Link href="/login" className="mt-4 flex w-fit min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
         {t("public.auth.backToLogin")}
       </Link>
     </AuthShell>

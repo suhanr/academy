@@ -45,7 +45,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
       ) : (
         <>
           <FormNotice tone="error">{t("auth.invalidToken")}</FormNotice>
-          <Link href="/forgot-password" className="mt-4 inline-flex min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
+          <Link href="/forgot-password" className="mt-4 flex w-fit min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
             {t("public.auth.newLink")}
           </Link>
         </>

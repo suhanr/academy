@@ -16,7 +16,7 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
         <h1 key={title} className="jost lift-in whitespace-pre-line text-[42px] max-[360px]:text-[35px] font-medium! leading-[1.16]! tb:text-[64px] dt:self-end dt:pb-6 dt:text-[min(84px,5.6vw)]">
           {title}
         </h1>
-        <div className="w-full bg-white p-6 text-slate-950 shadow-[0_40px_80px_-20px_rgb(0_0_0/0.6)] tb:max-w-[34rem] tb:p-9 dt:max-w-none">{children}</div>
+        <div className="w-full space-y-4 bg-white p-6 text-slate-950 shadow-[0_40px_80px_-20px_rgb(0_0_0/0.6)] tb:max-w-[34rem] tb:p-9 dt:max-w-none">{children}</div>
       </div>
     </main>
   );

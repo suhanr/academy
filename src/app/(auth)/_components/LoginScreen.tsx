@@ -87,7 +87,7 @@ export function LoginScreen({ next, notice, loginAction, registerAction, text }:
         )}
       </div>
       {isNew ? null : (
-        <Link href="/forgot-password" className="mt-4 inline-flex min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
+        <Link href="/forgot-password" className="mt-4 flex w-fit min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
           {text.forgot}
         </Link>
       )}
