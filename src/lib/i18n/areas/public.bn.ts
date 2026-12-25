@@ -10,7 +10,6 @@ export const publicBn: Record<keyof typeof publicEn, string> = {
   "public.meta.requestBody": "Shikhi.AI তে এরপর কী শিখতে চান, আমাদের জানান।",
   "public.meta.loginBody": "Shikhi.AI তে লগইন করুন, যেখানে থেমেছিলেন সেখান থেকেই শিখুন।",
   "public.meta.registerBody": "নাম, ইমেইল আর পাসওয়ার্ড দিয়ে Shikhi.AI তে অ্যাকাউন্ট খুলুন।",
-  "public.share.alt": "Shikhi.AI: আগে কমন সেন্স, তারপর এআই",
 
   "public.home.freeLesson": "প্রথম পাঠ ফ্রি দেখুন",
   "public.home.seeCourse": "কোর্সটা দেখুন",

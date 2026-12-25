@@ -9,7 +9,6 @@ export const publicEn = {
   "public.meta.requestBody": "Tell us what you would like to learn next at Shikhi.AI.",
   "public.meta.loginBody": "Log in to Shikhi.AI and go on from where you stopped.",
   "public.meta.registerBody": "Open a Shikhi.AI account with your name, email and a password.",
-  "public.share.alt": "Shikhi.AI: first common sense, then AI",
 
   // Home
   "public.home.freeLesson": "Watch a free lesson",
