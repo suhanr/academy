@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { FormNotice } from "@/components/FormNotice";
+import { Icon } from "@/components/ui/Icon";
 import type { ActionResult } from "@/server/auth/action-result";
 
 // This is a client component, so it must not import src/lib/i18n (which pulls in next/headers).
@@ -10,6 +12,7 @@ export function AuthForm({
   submitLabel,
   pendingLabel,
   errors,
+  successTitle,
   successMessage,
   children,
 }: {
@@ -18,33 +21,45 @@ export function AuthForm({
   pendingLabel: string;
   /** Translated messages keyed by message key. */
   errors: Record<string, string>;
+  successTitle?: string;
+  /** Said in place of the form once the action is done (an action that leads elsewhere needs none). */
   successMessage?: string;
   children: ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
-    (_prev, form) => action(form),
-    null,
-  );
+  const [state, formAction, pending] = useActionState<ActionResult | null, FormData>((_prev, form) => action(form), null);
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state) notice.current?.focus();
+  }, [state]);
 
+  // React empties the fields after a form action; sent this way, what was typed stays for a second try.
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    startTransition(() => formAction(form));
+  };
+
+  if (state?.ok && successMessage)
+    return (
+      <FormNotice ref={notice} tone="done" title={successTitle}>
+        {successMessage}
+      </FormNotice>
+    );
   return (
-    <form action={formAction} className="space-y-4">
-      {children}
+    <form action={formAction} onSubmit={submit} className="space-y-6">
       {state && !state.ok ? (
-        <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <FormNotice ref={notice} tone="error">
           {errors[state.error] ?? errors["error.generic"]}
-        </p>
+        </FormNotice>
       ) : null}
-      {state?.ok && successMessage ? (
-        <p role="status" className="rounded border border-green-300 bg-green-50 p-3 text-sm text-green-800">
-          {successMessage}
-        </p>
-      ) : null}
+      {children}
       <button
         type="submit"
         disabled={pending}
-        className="min-h-12 w-full cursor-pointer rounded-xl bg-brand-600 px-4 font-semibold text-white shadow-md shadow-brand-600/25 transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex h-[56px] w-full cursor-pointer items-center justify-between bg-brand-600 px-5 text-[17px] font-medium text-white transition-colors hover:bg-brand-700 disabled:cursor-wait disabled:opacity-70"
       >
         {pending ? pendingLabel : submitLabel}
+        <Icon name="arrowRight" className="h-5 w-5" />
       </button>
     </form>
   );

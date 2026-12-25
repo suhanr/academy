@@ -1,39 +1,23 @@
 import type { ReactNode } from "react";
-import { Icon } from "@/components/ui/Icon";
-import { LogoMark } from "@/components/ui/Logo";
-import { getLang, getT } from "@/lib/i18n";
+import { HeroVortex } from "@/components/art/HeroVortex";
 
-/** Two-column frame for the sign-in pages: brand panel on the left (hidden on phones), form card on the right. */
-export async function AuthShell({ title, children }: { title: string; children: ReactNode }) {
-  const t = getT(await getLang());
-  const points = [t("auth.side.p1"), t("auth.side.p2"), t("auth.side.p3")];
+/**
+ * The frame of every account screen: the home page's moving background, one big line on the left and
+ * a white card on the right. A "\n" in the title starts a new line. Works in server and client components.
+ */
+export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="grid min-h-[calc(100vh-4rem)] lg:grid-cols-2">
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-brand-900 p-12 text-white lg:flex lg:flex-col lg:items-end lg:justify-center">
-        <div aria-hidden="true" className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10" />
-        <div aria-hidden="true" className="absolute -bottom-20 -left-10 h-72 w-72 rounded-full bg-white/10" />
-        <div className="relative w-full max-w-md">
-          <LogoMark className="h-12 w-12" />
-          <h2 className="mt-6 text-3xl font-extrabold tracking-tight">{t("auth.side.title")}</h2>
-          <p className="mt-3 max-w-sm text-brand-100">{t("footer.tagline")}</p>
-          <ul className="mt-8 space-y-4">
-            {points.map((p) => (
-              <li key={p} className="flex items-center gap-3 font-medium">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15">
-                  <Icon name="check" className="h-4 w-4" />
-                </span>
-                {p}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-      <section className="flex items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          {children}
-        </div>
-      </section>
+    <main className="relative overflow-hidden bg-[linear-gradient(#0a4a9e_0%,#07306a_55%,#010916_100%)] text-white">
+      <div aria-hidden="true" className="absolute inset-0">
+        <HeroVortex />
+      </div>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(transparent,#010916)]" />
+      <div className="relative grid min-h-[calc(100svh-4.25rem)] content-center items-center gap-8 px-page py-10 dt:grid-cols-[1fr_27rem] dt:content-stretch dt:gap-16">
+        <h1 key={title} className="jost lift-in whitespace-pre-line text-[42px] max-[360px]:text-[35px] font-medium! leading-[1.16]! tb:text-[64px] dt:self-end dt:pb-6 dt:text-[min(84px,5.6vw)]">
+          {title}
+        </h1>
+        <div className="w-full bg-white p-6 text-slate-950 shadow-[0_40px_80px_-20px_rgb(0_0_0/0.6)] tb:max-w-[34rem] tb:p-9 dt:max-w-none">{children}</div>
+      </div>
     </main>
   );
 }

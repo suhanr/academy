@@ -1,30 +1,36 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { AuthShell } from "@/components/AuthShell";
 import { AuthForm } from "@/components/AuthForm";
+import { AuthShell } from "@/components/AuthShell";
 import { FormField } from "@/components/FormField";
+import { FormNotice } from "@/components/FormNotice";
+import { env } from "@/lib/env";
 import { getLang, getT } from "@/lib/i18n";
 import { forgotPasswordAction } from "@/server/auth/actions";
 import { authFormErrors } from "@/server/auth/form-messages";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getT(await getLang())("auth.forgotTitle"), robots: { index: false } };
+}
 
 export default async function ForgotPasswordPage() {
   const t = getT(await getLang());
   return (
     <AuthShell title={t("auth.forgotTitle")}>
-      <p className="text-sm text-slate-700">{t("auth.forgotIntro")}</p>
-      <AuthForm
-        action={forgotPasswordAction}
-        submitLabel={t("auth.forgotSubmit")}
-        pendingLabel={t("auth.pleaseWait")}
-        errors={authFormErrors(t)}
-        successMessage={t("auth.forgotSent")}
-      >
-        <FormField id="email" name="email" type="email" label={t("auth.email")} autoComplete="email" maxLength={254} />
-      </AuthForm>
-      <p className="text-sm">
-        <Link href="/login" className="font-medium text-brand-700 hover:underline">
-          {t("auth.haveAccount")}
-        </Link>
-      </p>
+      {env.MAIL_TRANSPORT === "disabled" ? (
+        // Asking for an address here would promise a mail that cannot be sent.
+        <FormNotice tone="info">{t("public.auth.mailOff")}</FormNotice>
+      ) : (
+        <div className="space-y-6">
+          <p className="text-[17px] leading-[1.6] text-[#303a49]">{t("auth.forgotIntro")}</p>
+          <AuthForm action={forgotPasswordAction} submitLabel={t("auth.forgotSubmit")} pendingLabel={t("auth.pleaseWait")} errors={authFormErrors(t)} successTitle={t("public.auth.sentTitle")} successMessage={t("auth.forgotSent")}>
+            <FormField id="email" name="email" type="email" label={t("auth.email")} autoComplete="email" maxLength={254} />
+          </AuthForm>
+        </div>
+      )}
+      <Link href="/login" className="mt-4 inline-flex min-h-11 items-center text-[16px] font-medium text-brand-600 hover:underline">
+        {t("public.auth.backToLogin")}
+      </Link>
     </AuthShell>
   );
 }

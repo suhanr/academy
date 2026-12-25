@@ -110,6 +110,7 @@ export const publicBn: Record<keyof typeof publicEn, string> = {
   "public.auth.devices": "একটা অ্যাকাউন্ট একসাথে দুটো ডিভাইসে চলে।",
   "public.auth.deviceMail": "নতুন ডিভাইসে কেউ ঢুকলে আপনি ইমেইল পাবেন।",
   "public.auth.sentTitle": "ইমেইলটা দেখুন",
+  "public.auth.sentBody": "আপনার ইমেইলে একটা লিংক পাঠিয়েছি। লিংকটা খুললেই অ্যাকাউন্ট চালু হয়ে যাবে। না পেলে স্প্যাম ফোল্ডারটা একবার দেখুন।",
   "public.auth.backToLogin": "লগইনে ফিরে যান",
   "public.auth.mailOff": "সাইট থেকে ইমেইল পাঠানো এখনো চালু হয়নি, তাই এই মুহূর্তে পাসওয়ার্ড বদলানোর লিংক পাঠাতে পারছি না। ইমেইল চালু হলে এই পাতা থেকেই নতুন পাসওয়ার্ড দিতে পারবেন।",
   "public.auth.newLink": "নতুন লিংক চান",
