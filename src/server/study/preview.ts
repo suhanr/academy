@@ -6,10 +6,15 @@ export type PreviewLesson = {
   id: string;
   title: string;
   description: string | null;
+  /** The reading text (markup: src/lib/lesson-text.ts); "" when there is none. */
+  body: string;
+  durationSec: number | null;
   video: { id: string } | null;
+  /** The lesson also has a quiz or a practice, which only students get. */
+  hasTask: boolean;
   course: { id: string; slug: string; title: string; priceBdt: number };
   /** Free-preview lessons of the same course, for the "more previews" list. */
-  siblings: Array<{ id: string; title: string }>;
+  siblings: Array<{ id: string; title: string; hasVideo: boolean }>;
 };
 
 /**
@@ -24,7 +29,11 @@ export async function getPreviewLesson(courseSlug: string, lessonId: string): Pr
       id: true,
       title: true,
       description: true,
+      body: true,
+      durationSec: true,
       video: { select: { id: true, status: true } },
+      quiz: { select: { id: true } },
+      practice: { select: { id: true } },
       module: { select: { course: { select: { id: true, slug: true, title: true, priceBdt: true } } } },
     },
   });
@@ -33,15 +42,18 @@ export async function getPreviewLesson(courseSlug: string, lessonId: string): Pr
   const siblings = await db.lesson.findMany({
     where: { isFreePreview: true, module: { courseId: course.id }, NOT: { id: lesson.id } },
     orderBy: [{ module: { position: "asc" } }, { position: "asc" }, { id: "asc" }],
-    select: { id: true, title: true },
+    select: { id: true, title: true, video: { select: { status: true } } },
   });
   return {
     id: lesson.id,
     title: lesson.title,
     description: lesson.description,
+    body: lesson.body,
+    durationSec: lesson.durationSec,
     video: lesson.video?.status === "READY" ? { id: lesson.video.id } : null,
+    hasTask: lesson.quiz !== null || lesson.practice !== null,
     course,
-    siblings,
+    siblings: siblings.map(({ video, ...l }) => ({ ...l, hasVideo: video?.status === "READY" })),
   };
 }
 

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
-import { KeepFirst } from "@/components/learn/KeepFirst";
 import { LearnActionButton } from "@/components/learn/CompleteButton";
 import { LessonFiles, LessonLive, LessonNotes, LessonQuestions, ReportMistake, type Speak } from "@/components/learn/LessonParts";
 import { LessonPlayer } from "@/components/learn/LessonPlayer";
@@ -12,6 +11,7 @@ import { PracticePanel } from "@/components/learn/practice/PracticePanel";
 import { NextLink } from "@/components/learn/practice/shared";
 import { practiceWords } from "@/components/learn/practice/words";
 import { ProtectedText } from "@/components/learn/ProtectedText";
+import { playerLabels } from "@/components/learn/player/labels";
 import { QuizRunner } from "@/components/learn/QuizRunner";
 import { StudyTimer } from "@/components/learn/StudyTimer";
 import { Icon } from "@/components/ui/Icon";
@@ -128,15 +128,17 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
     <main>
       <StudyTimer lessonId={lessonId} />
       {lesson.video?.status === "READY" ? (
-        <KeepFirst key={lesson.video.id}>
-          <LessonPlayer
-            src={`/api/stream/${encodeURIComponent(lesson.video.id)}/index.m3u8`}
-            startAt={lesson.completed ? 0 : lesson.positionSec}
-            watermark={user.email}
-            savePosition={savePositionAction.bind(null, lessonId)}
-            labels={{ fullscreen: t("learn.fullscreen"), error: t("learn.videoError") }}
-          />
-        </KeepFirst>
+        <LessonPlayer
+          videoId={lesson.video.id}
+          lessonId={lessonId}
+          title={lesson.title}
+          lang={lang}
+          durationSec={flat[index]!.durationSec}
+          startAt={lesson.completed ? 0 : lesson.positionSec}
+          watermark={`${user.name}, ${user.email}`}
+          savePosition={savePositionAction.bind(null, lessonId)}
+          labels={playerLabels(t)}
+        />
       ) : pending ? (
         <p className="grid aspect-video place-items-center border border-dashed border-white/25 p-6 text-center text-[17px] text-white/75">{t("learn.videoPreparing")}</p>
       ) : null}
