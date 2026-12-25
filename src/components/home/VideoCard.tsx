@@ -296,7 +296,7 @@ export function VideoCard({
   };
 
   const pct = duration ? clamp((time / duration) * 100, 0, 100) : 0;
-  const square = "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8fc6ff]";
+  const square = "grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8fc6ff]";
   const solid = "border border-white/15 bg-ink/70";
   const icon = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "h-[18px] w-[18px]" } as const;
 
@@ -321,7 +321,7 @@ export function VideoCard({
         preload="auto"
         disablePictureInPicture
         aria-label={title}
-        className="absolute inset-0 h-full w-full rounded-2xl bg-black object-contain [:fullscreen_&]:rounded-none"
+        className="absolute inset-0 h-full w-full rounded-[16px] bg-black object-contain [:fullscreen_&]:rounded-none"
         onLoadedMetadata={(e) => {
           const d = e.currentTarget.duration;
           if (Number.isFinite(d) && d > 0) setDuration(d);
@@ -384,7 +384,7 @@ export function VideoCard({
 
         {/* One line along the bottom, like a thin bar: play, time, the seek line, volume, speed, size. It adapts to the width of the player itself. */}
         <div className="@container absolute inset-x-2 bottom-2 text-white">
-          <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-ink/65 px-1.5 py-1">
+          <div className="flex items-center gap-1 rounded-[12px] border border-white/10 bg-ink/65 px-1.5 py-1">
             <button type="button" onClick={toggle} aria-label={paused ? labels.play : labels.pause} className={square}>
               {paused ? (
                 <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="currentColor" aria-hidden="true">
@@ -432,7 +432,7 @@ export function VideoCard({
                 e.preventDefault();
                 e.stopPropagation();
               }}
-              className="group/bar relative mx-1 h-6 min-w-8 flex-1 cursor-pointer touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff]"
+              className="group/bar relative mx-1 h-6 min-w-8 flex-1 cursor-pointer touch-none rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff]"
             >
               <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-white/25">
                 <div className="h-full rounded-full" style={{ width: `${pct}%`, background: ACCENT }} />
@@ -447,7 +447,7 @@ export function VideoCard({
                 <MuteIcon muted={muted || volume === 0} />
               </button>
               {vol ? (
-                <div className="absolute bottom-10 left-1/2 z-10 flex w-44 -translate-x-1/2 items-center gap-1 rounded-xl border border-white/15 bg-ink/95 px-1.5 py-1 shadow-lift">
+                <div className="absolute bottom-10 left-1/2 z-10 flex w-44 -translate-x-1/2 items-center gap-1 rounded-[12px] border border-white/15 bg-ink/95 px-1.5 py-1 shadow-lift">
                   <button type="button" onClick={toggleMute} aria-label={muted ? labels.unmute : labels.mute} title={muted ? labels.unmute : labels.mute} className={square}>
                     <MuteIcon muted={muted || volume === 0} />
                   </button>
@@ -461,7 +461,7 @@ export function VideoCard({
                 {rateText(rate)}
               </button>
               {menu ? (
-                <ul role="menu" className="absolute bottom-10 right-0 z-10 w-24 overflow-hidden rounded-xl border border-white/15 bg-ink/95 py-1 shadow-lift">
+                <ul role="menu" className="absolute bottom-10 right-0 z-10 w-24 overflow-hidden rounded-[12px] border border-white/15 bg-ink/95 py-1 shadow-lift">
                   {RATES.map((r) => (
                     <li key={r} role="none">
                       <button type="button" role="menuitemradio" aria-checked={r === rate} onClick={() => chooseRate(r)} className="label flex w-full items-center justify-between px-3 py-1.5 text-left tabular-nums text-white/90 hover:bg-white/10">
@@ -484,7 +484,7 @@ export function VideoCard({
                 </svg>
               </button>
               {more ? (
-                <div role="menu" className="absolute bottom-10 right-0 z-10 w-52 space-y-2 rounded-xl border border-white/15 bg-ink/95 p-2 text-white shadow-lift">
+                <div role="menu" className="absolute bottom-10 right-0 z-10 w-52 space-y-2 rounded-[12px] border border-white/15 bg-ink/95 p-2 text-white shadow-lift">
                   <div className="flex gap-2">
                     <button type="button" role="menuitem" onClick={() => seekBy(-10)} aria-label={labels.back} title={labels.back} className={`${square} ${solid} flex-1`}>
                       <SkipIcon dir="back" />
@@ -513,7 +513,7 @@ export function VideoCard({
                             chooseRate(r);
                             setMore(false);
                           }}
-                          className={`label rounded-md px-1 py-1.5 tabular-nums ${r === rate ? "text-ink" : "text-white/90 hover:bg-white/10"}`}
+                          className={`label rounded-[6px] px-1 py-1.5 tabular-nums ${r === rate ? "text-ink" : "text-white/90 hover:bg-white/10"}`}
                           style={r === rate ? { background: ACCENT } : undefined}
                         >
                           {rateText(r)}
@@ -551,10 +551,10 @@ export function VideoCard({
       {/* The card is a thin glass frame around the picture. Full screen lifts it out of the page, but it still inherits
           pointer-events from the hero scene it sits in (which is "none" whenever that scene is dimmed), so the card
           sets pointer-events back on itself in full screen; without it the controls cannot be clicked. */}
-      <div ref={cardRef} className={`relative overflow-hidden ${active && !overlay ? "rounded-2xl" : "rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25"} [&:fullscreen]:pointer-events-auto [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} {...(overlay ? {} : interact)}
+      <div ref={cardRef} className={`relative overflow-hidden ${active && !overlay ? "rounded-[16px]" : "rounded-[22px] bg-[#0b2a5c] ring-1 ring-white/25"} [&:fullscreen]:pointer-events-auto [&:fullscreen]:rounded-none [&:fullscreen]:bg-black ${className}`} {...(overlay ? {} : interact)}
       >
         {/* The picture area is exactly 16:9, so an ordinary video fills it with no bars. */}
-        <div className={`relative ${active && !overlay ? "" : "m-1.5"} aspect-video overflow-hidden rounded-2xl bg-ink [:fullscreen_&]:absolute [:fullscreen_&]:inset-0 [:fullscreen_&]:m-0 [:fullscreen_&]:aspect-auto [:fullscreen_&]:rounded-none`}>
+        <div className={`relative ${active && !overlay ? "" : "m-1.5"} aspect-video overflow-hidden rounded-[16px] bg-ink [:fullscreen_&]:absolute [:fullscreen_&]:inset-0 [:fullscreen_&]:m-0 [:fullscreen_&]:aspect-auto [:fullscreen_&]:rounded-none`}>
           {!active || overlay ? (
             <>
               {poster}
@@ -582,9 +582,9 @@ export function VideoCard({
         ? createPortal(
             <div ref={overlayRef} className="fixed inset-0 z-[60] flex items-center justify-center overscroll-none bg-ink/85 px-2 [&:fullscreen]:pointer-events-auto [&:fullscreen]:z-auto [&:fullscreen]:bg-black [&:fullscreen]:px-0" {...interact}>
               {/* Popping up over the page and growing to the full width; no frame around the picture. */}
-              <div className="pop-in video-glow w-[min(100%,calc((100dvh-1rem)*16/9))] rounded-2xl [:fullscreen_&]:h-full [:fullscreen_&]:w-full [:fullscreen_&]:rounded-none [:fullscreen_&]:bg-black [:fullscreen_&]:p-0 [:fullscreen_&]:shadow-none [:fullscreen_&]:ring-0">
+              <div className="pop-in video-glow w-[min(100%,calc((100dvh-1rem)*16/9))] rounded-[16px] [:fullscreen_&]:h-full [:fullscreen_&]:w-full [:fullscreen_&]:rounded-none [:fullscreen_&]:bg-black [:fullscreen_&]:p-0 [:fullscreen_&]:shadow-none [:fullscreen_&]:ring-0">
                 {/* No clipping here, so the phone's three dot menu may reach above the picture. */}
-                <div className="relative aspect-video rounded-2xl bg-ink [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:rounded-none">{playerUi}</div>
+                <div className="relative aspect-video rounded-[16px] bg-ink [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full [:fullscreen_&]:rounded-none">{playerUi}</div>
               </div>
             </div>,
             document.body,
@@ -626,7 +626,7 @@ function VolumeLine({ value, onChange, label, className = "" }: { value: number;
         e.preventDefault();
         e.stopPropagation();
       }}
-      className={`relative h-6 shrink-0 cursor-pointer touch-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff] ${className}`}
+      className={`relative h-6 shrink-0 cursor-pointer touch-none rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8fc6ff] ${className}`}
     >
       <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-white/25">
         <div className="h-full rounded-full" style={{ width: `${value * 100}%`, background: ACCENT }} />
@@ -669,7 +669,7 @@ function Preview({ hover, duration, sprite }: { hover: number; duration: number;
     >
       {sprite ? (
         <span
-          className="block overflow-hidden rounded-lg bg-ink ring-1 ring-white/30 shadow-lift"
+          className="block overflow-hidden rounded-[8px] bg-ink ring-1 ring-white/30 shadow-lift"
           style={{
             width: sprite.tw,
             height: sprite.th,
@@ -679,7 +679,7 @@ function Preview({ hover, duration, sprite }: { hover: number; duration: number;
           }}
         />
       ) : null}
-      <span className="label rounded-md bg-ink/85 px-2 py-0.5 tabular-nums text-white ring-1 ring-white/15">{clock(at)}</span>
+      <span className="label rounded-[6px] bg-ink/85 px-2 py-0.5 tabular-nums text-white ring-1 ring-white/15">{clock(at)}</span>
     </span>
   );
 }

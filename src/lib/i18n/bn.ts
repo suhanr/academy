@@ -1,7 +1,19 @@
 import type { MessageKey } from "./en";
+import { publicBn } from "./areas/public.bn";
+import { securityBn } from "./areas/security.bn";
+import { videoBn } from "./areas/video.bn";
+import { classroomBn } from "./areas/classroom.bn";
+import { builderBn } from "./areas/builder.bn";
+import { portalBn } from "./areas/portal.bn";
 
 // Every key added here must also be added to en.ts (tests enforce identical key sets).
 export const bn: Record<MessageKey, string> = {
+  ...publicBn,
+  ...securityBn,
+  ...videoBn,
+  ...classroomBn,
+  ...builderBn,
+  ...portalBn,
   "brand.name": "Shikhi.AI",
   "nav.home": "হোম",
   "nav.courses": "কোর্সসমূহ",

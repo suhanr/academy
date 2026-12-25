@@ -1,5 +1,19 @@
+import { publicEn } from "./areas/public.en";
+import { securityEn } from "./areas/security.en";
+import { videoEn } from "./areas/video.en";
+import { classroomEn } from "./areas/classroom.en";
+import { builderEn } from "./areas/builder.en";
+import { portalEn } from "./areas/portal.en";
+
 // Every key added here must also be added to bn.ts (tests enforce identical key sets).
+// Text of one area of the product lives in areas/<area>.en.ts and .bn.ts.
 export const en = {
+  ...publicEn,
+  ...securityEn,
+  ...videoEn,
+  ...classroomEn,
+  ...builderEn,
+  ...portalEn,
   "brand.name": "Shikhi.AI",
   "nav.home": "Home",
   "nav.courses": "Courses",

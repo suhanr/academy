@@ -55,3 +55,18 @@ export async function SiteFooter() {
     </footer>
   );
 }
+
+/** One quiet line under the portals and the classroom, in place of the big public footer. */
+export async function SlimFooter() {
+  const t = getT(await getLang());
+  return (
+    <footer className="no-print border-t border-slate-200 bg-paper px-page py-4 text-slate-600">
+      <div className="label flex flex-wrap justify-between gap-3">
+        <span>
+          © {new Date().getFullYear()} {t("brand.name")}
+        </span>
+        <Link href="/faq" className="hover:text-brand-600">{t("public.slimHelp")}</Link>
+      </div>
+    </footer>
+  );
+}

@@ -7,7 +7,8 @@ import { SideNav, type SideNavItem } from "./SideNav";
  */
 export function PortalShell({ head, items, navLabel, foot, children }: { head: ReactNode; items: SideNavItem[]; navLabel: string; foot?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto grid max-w-[76rem] grid-cols-1 gap-5 px-3.5 py-4 sm:px-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-7 lg:py-6">
+    // A page that needs room (the course builder) puts data-wide on its own root element.
+    <div className="mx-auto grid max-w-[76rem] grid-cols-1 gap-5 px-3.5 py-4 has-[[data-wide]]:max-w-[92rem] sm:px-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-6 lg:py-6 lg:has-[[data-wide]]:grid-cols-[14.5rem_minmax(0,1fr)]">
       {/* min-w-0: on phones the nav is a scrolling strip, so it must not widen the column. */}
       <aside className="no-print min-w-0 self-start rounded-md bg-ink p-3 text-white lg:sticky lg:top-[4.5rem] lg:p-4">
         <div className="border-b border-white/10 px-1 pb-4">{head}</div>

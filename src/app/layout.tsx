@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { SiteFooter } from "@/components/SiteFooter";
+import { FooterSwitch } from "@/components/FooterSwitch";
+import { SiteFooter, SlimFooter } from "@/components/SiteFooter";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getLang, getT } from "@/lib/i18n";
@@ -28,7 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <div id="main" className="flex-1">
           {children}
         </div>
-        <SiteFooter />
+        <FooterSwitch full={<SiteFooter />} slim={<SlimFooter />} />
         <ScrollToTop label={t("nav.top")} />
       </body>
     </html>

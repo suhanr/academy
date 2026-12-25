@@ -75,30 +75,58 @@ enum SubmissionStatus {
   GRADED
 }
 
+/// The kinds of content a lesson can hold. A lesson's `blocks` lists what the trainer placed on it.
+enum LessonBlock {
+  VIDEO
+  TEXT
+  QUIZ
+  PRACTICE
+  FILE
+  LIVE
+}
+
+enum PracticeKind {
+  ORDER
+  SORT
+  WRITE
+}
+
 model User {
-  id              String                 @id @default(cuid())
-  email           String                 @unique // stored lowercase and trimmed
-  name            String
-  passwordHash    String
-  role            Role                   @default(STUDENT)
-  emailVerifiedAt DateTime?
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
-  sessions        Session[]
-  emailTokens     EmailToken[]
-  orders          Order[]
-  enrollments     Enrollment[]
-  progress        LessonProgress[]
-  quizAttempts    QuizAttempt[]
-  liveBookings    LiveBooking[]
-  certificates    Certificate[]
-  learningDays    LearningDay[]
-  submissions     AssignmentSubmission[]
-  lessonNotes     LessonNote[]
-  lessonReports   LessonReport[]
-  courseRequests  CourseRequest[]
-  cardReviews     CardReview[]
-  quizStarts      QuizStart[]
+  id               String                 @id @default(cuid())
+  email            String                 @unique // stored lowercase and trimmed
+  name             String
+  passwordHash     String
+  role             Role                   @default(STUDENT)
+  emailVerifiedAt  DateTime?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  sessions         Session[]
+  emailTokens      EmailToken[]
+  orders           Order[]
+  enrollments      Enrollment[]
+  progress         LessonProgress[]
+  quizAttempts     QuizAttempt[]
+  liveBookings     LiveBooking[]
+  certificates     Certificate[]
+  learningDays     LearningDay[]
+  submissions      AssignmentSubmission[]
+  lessonNotes      LessonNote[]
+  lessonReports    LessonReport[]
+  courseRequests   CourseRequest[]
+  cardReviews      CardReview[]
+  quizStarts       QuizStart[]
+  // Two-step login (TOTP, admins). The secret is set while pairing; it counts only once
+  // totpEnabledAt is set. totpLastStep blocks using one code twice. Recovery codes are sha256.
+  totpSecret       String?
+  totpEnabledAt    DateTime?
+  totpLastStep     Int?
+  recoveryCodes    String[]               @default([])
+  practiceAttempts PracticeAttempt[]
+  questions        LessonQuestion[]
+  playbackGrants   PlaybackGrant[]
+  knownDevices     KnownDevice[]
+  loginChallenges  LoginChallenge[]
+  securityEvents   SecurityEvent[]
 }
 
 model Session {
@@ -148,6 +176,8 @@ model Course {
   requirements    String        @default("")
   coverTheme      Int           @default(0)
   isDemo          Boolean       @default(false)
+  // Lessons open one after another: a lesson unlocks when every lesson before it is done.
+  sequential      Boolean       @default(true)
   status          CourseStatus  @default(DRAFT)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -171,6 +201,8 @@ model Module {
   courseId  String
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title     String
+  // A few words under the title ("আগে ভিত্তি").
+  subtitle  String   @default("")
   position  Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -185,6 +217,10 @@ model Lesson {
   module        Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   title         String
   description   String?
+  // The reading text, in the small markup of src/lib/lesson-text.ts.
+  body          String           @default("")
+  // What the trainer placed on the lesson, in order. A block may still be empty (see src/lib/lesson-blocks.ts).
+  blocks        LessonBlock[]    @default([])
   durationSec   Int?
   position      Int
   // Anyone may watch this lesson without an account (the course page links to /preview/...).
@@ -196,6 +232,10 @@ model Lesson {
   progress      LessonProgress[]
   notes         LessonNote[]
   reports       LessonReport[]
+  practice      Practice?
+  files         LessonFile[]
+  questions     LessonQuestion[]
+  liveSessions  LiveSession[]
 
   @@index([moduleId, position])
 }
@@ -259,19 +299,20 @@ model AuditLog {
 // output in VIDEO_DIR/hls/<id>. keyHex is the AES-128 key the player fetches through the
 // enrolment-checked key endpoint; it never leaves the server any other way.
 model Video {
-  id            String      @id @default(cuid())
-  lessonId      String      @unique
-  lesson        Lesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  status        VideoStatus @default(UPLOADING)
+  id            String          @id @default(cuid())
+  lessonId      String          @unique
+  lesson        Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  status        VideoStatus     @default(UPLOADING)
   originalName  String
   sizeBytes     Int
-  receivedBytes Int         @default(0)
-  nextChunk     Int         @default(0)
+  receivedBytes Int             @default(0)
+  nextChunk     Int             @default(0)
   durationSec   Int?
   keyHex        String
   error         String?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  grants        PlaybackGrant[]
 
   @@index([status])
 }
@@ -283,6 +324,9 @@ model LessonProgress {
   lessonId    String
   lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   positionSec Int       @default(0)
+  // Seconds really played (skipping ahead does not count); watchedAt is the last time it grew.
+  watchedSec  Int       @default(0)
+  watchedAt   DateTime?
   completedAt DateTime?
   updatedAt   DateTime  @updatedAt
 
@@ -337,6 +381,9 @@ model LiveSession {
   id          String            @id @default(cuid())
   courseId    String
   course      Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Set when the session belongs to one lesson (the lesson's LIVE block).
+  lessonId    String?
+  lesson      Lesson?           @relation(fields: [lessonId], references: [id], onDelete: SetNull)
   title       String
   description String?
   startsAt    DateTime
@@ -349,6 +396,7 @@ model LiveSession {
   bookings    LiveBooking[]
 
   @@index([courseId, startsAt])
+  @@index([lessonId])
   @@index([startsAt])
 }
 
@@ -571,4 +619,144 @@ model CardReview {
 
   @@unique([userId, cardId])
   @@index([userId, dueAt])
+}
+
+// The practice of a lesson. `data` is one of the shapes in src/lib/practice.ts; it holds the
+// answers, so it never goes to the browser as is.
+model Practice {
+  id        String            @id @default(cuid())
+  lessonId  String            @unique
+  lesson    Lesson            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  kind      PracticeKind
+  title     String
+  // Shown after a wrong try: a nudge, never the answer.
+  hint      String            @default("")
+  data      Json
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  attempts  PracticeAttempt[]
+}
+
+model PracticeAttempt {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  practiceId String
+  practice   Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  passed     Boolean
+  answer     Json
+  createdAt  DateTime @default(now())
+
+  @@index([userId, practiceId])
+  @@index([practiceId])
+}
+
+// A file students of the course may download from a lesson. The bytes live in VIDEO_DIR/files/<id>.
+model LessonFile {
+  id        String   @id @default(cuid())
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title     String
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([lessonId, position])
+}
+
+// A student's question to the trainer about a lesson, with the place in the video it is about.
+model LessonQuestion {
+  id          String    @id @default(cuid())
+  lessonId    String
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  positionSec Int?
+  body        String
+  answer      String    @default("")
+  answeredAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([lessonId, userId])
+  @@index([answeredAt, createdAt])
+  @@index([userId])
+}
+
+// Permission to play one video for a few minutes on one signed-in browser. userId null = a free
+// preview watched without an account. Only the sha256 of the token is stored.
+model PlaybackGrant {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  videoId     String
+  video       Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // sha256 of the session token the grant was given to ("" for previews).
+  sessionHash String    @default("")
+  ip          String?
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  // REPLACED (playing elsewhere), TOO_FAST (download attempt), ENDED
+  revokedFor  String?
+
+  @@index([userId, revokedAt])
+  @@index([videoId])
+  @@index([expiresAt])
+}
+
+// Things the owner should know about (see src/server/security/events.ts for the kinds).
+model SecurityEvent {
+  id        String    @id @default(cuid())
+  kind      String
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  ip        String?
+  meta      Json?
+  createdAt DateTime  @default(now())
+  seenAt    DateTime?
+
+  @@index([createdAt])
+  @@index([seenAt])
+  @@index([userId])
+}
+
+// A browser this account has signed in from before (a long-lived cookie holds the raw token).
+model KnownDevice {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String
+  label      String   @default("")
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@unique([userId, tokenHash])
+}
+
+// The password was right and the second step is still open (admins with two-step login).
+model LoginChallenge {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// One daily (or manual) encrypted backup.
+model BackupRun {
+  id         String    @id @default(cuid())
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  fileName   String?
+  sizeBytes  BigInt?
+  error      String?
+
+  @@index([startedAt])
 }
