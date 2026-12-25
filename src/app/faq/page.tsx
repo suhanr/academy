@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Faq } from "@/components/Faq";
+import { Faq, FAQ_COUNT } from "@/components/Faq";
 import { getLang, getT } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,7 +17,7 @@ export default async function FaqPage() {
         </div>
       </section>
       <div className="mx-auto max-w-3xl px-3.5 py-10 sm:px-6">
-        <Faq t={t} />
+        <Faq t={t} limit={FAQ_COUNT} />
       </div>
     </main>
   );
