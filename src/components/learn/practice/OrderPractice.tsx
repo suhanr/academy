@@ -16,6 +16,8 @@ export function OrderPractice({ practice, submit, words, after, errors, lang }: 
   const [said, setSaid] = useState("");
   const { outcome, error, pending, send, clear } = useTry(submit, errors, practice.last && { ...practice.last.result, completed: false });
   const passed = outcome?.passed ?? false;
+  // Long lines need the full width of a phone, so there the arrows go under the text.
+  const long = items.some((x) => x.length > 45);
 
   const change = (item: number, to: number) => {
     const next = move(order, order.indexOf(item), to);
@@ -36,7 +38,7 @@ export function OrderPractice({ practice, submit, words, after, errors, lang }: 
     step(item, e.key === "ArrowUp" ? -1 : 1, e.currentTarget);
   };
   const { start, drag, over, ghost } = useDnd((d, to) => change(Number(d.id), to.index));
-  const stepButton = "grid w-10 shrink-0 cursor-pointer place-items-center text-slate-500 hover:bg-brand-50 hover:text-brand-600 aria-disabled:cursor-default aria-disabled:text-slate-300 aria-disabled:hover:bg-transparent tb:w-11";
+  const stepButton = "grid w-11 shrink-0 cursor-pointer place-items-center text-slate-500 hover:bg-brand-50 hover:text-brand-600 aria-disabled:cursor-default aria-disabled:text-slate-300 aria-disabled:hover:bg-transparent";
 
   return (
     <div>
@@ -48,24 +50,27 @@ export function OrderPractice({ practice, submit, words, after, errors, lang }: 
             {over?.index === i ? <span className="absolute inset-x-0 -top-[5px] h-[3px] bg-brand-600" /> : null}
             {over?.index === order.length && i === order.length - 1 ? <span className="absolute inset-x-0 -bottom-[5px] h-[3px] bg-brand-600" /> : null}
             {passed ? null : <Grip label={`${items[item]}: ${words.drag}`} onPointerDown={start({ kind: "step", id: String(item), label: items[item]! })} onKeyDown={onKey(item)} />}
-            <span className={`flex min-w-0 flex-1 items-center gap-3 py-2 text-[17px] leading-snug tb:gap-4 ${passed ? "px-4" : "pr-2"}`}>
-              <b className="w-5 shrink-0 font-semibold text-brand-600">{formatNumber(i + 1, lang)}</b>
-              <span className="min-w-0 break-words">{items[item]}</span>
-            </span>
+            <div className={`flex min-w-0 flex-1 ${long && !passed ? "flex-col tb:flex-row" : ""}`}>
+              <span className={`flex min-w-0 flex-1 items-center gap-3 py-2 text-[17px] leading-snug tb:gap-4 ${passed ? "px-4" : "pr-2"}`}>
+                <b className="w-5 shrink-0 font-semibold text-brand-600">{formatNumber(i + 1, lang)}</b>
+                <span className="min-w-0 break-words">{items[item]}</span>
+              </span>
+              {passed ? null : (
+                <span className={`flex shrink-0 ${long ? "min-h-11 self-end tb:self-stretch" : ""}`}>
+                  <button type="button" aria-label={`${items[item]}: ${words.up}`} aria-disabled={i === 0} onClick={(e) => step(item, -1, e.currentTarget)} className={stepButton}>
+                    <Icon name="chevronDown" className="h-5 w-5 rotate-180" />
+                  </button>
+                  <button type="button" aria-label={`${items[item]}: ${words.down}`} aria-disabled={i === order.length - 1} onClick={(e) => step(item, 1, e.currentTarget)} className={stepButton}>
+                    <Icon name="chevronDown" className="h-5 w-5" />
+                  </button>
+                </span>
+              )}
+            </div>
             {passed ? (
               <span className="grid w-12 shrink-0 place-items-center text-brand-600 transition duration-500 starting:-translate-x-2 starting:opacity-0" style={{ transitionDelay: `${i * 90}ms` }}>
                 <Icon name="check" className="h-5 w-5" />
               </span>
-            ) : (
-              <>
-                <button type="button" aria-label={`${items[item]}: ${words.up}`} aria-disabled={i === 0} onClick={(e) => step(item, -1, e.currentTarget)} className={stepButton}>
-                  <Icon name="chevronDown" className="h-5 w-5 rotate-180" />
-                </button>
-                <button type="button" aria-label={`${items[item]}: ${words.down}`} aria-disabled={i === order.length - 1} onClick={(e) => step(item, 1, e.currentTarget)} className={stepButton}>
-                  <Icon name="chevronDown" className="h-5 w-5" />
-                </button>
-              </>
-            )}
+            ) : null}
           </li>
         ))}
       </ol>
