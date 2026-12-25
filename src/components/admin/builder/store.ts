@@ -171,7 +171,7 @@ export class BuilderStore {
     let changed = false;
     for (const [id, { video, durationSec }] of Object.entries(info)) {
       const old = this.info(id);
-      if (this.state.uploads.some((u) => u.lessonId === id) || (old.durationSec === durationSec && JSON.stringify(old.video) === JSON.stringify(video))) continue;
+      if (this.state.uploads.some((u) => u.lessonId === id && u.kind === "VIDEO") || (old.durationSec === durationSec && JSON.stringify(old.video) === JSON.stringify(video))) continue;
       next[id] = { ...old, video, durationSec };
       changed = true;
     }

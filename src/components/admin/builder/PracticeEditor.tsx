@@ -93,7 +93,7 @@ export function PracticeEditor({ lessonId, practice }: { lessonId: string; pract
         </div>
       ) : null}
 
-      {problem ? <p role="status" className="flex items-center gap-2 px-1 text-[15px] text-rose-700"><Icon name="help" className="h-4 w-4" />{t(PROBLEM[problem])}</p> : null}
+      {problem ? <p role="status" className="flex items-center gap-2 px-1 text-[15px] text-slate-700"><Icon name="help" className="h-4 w-4 text-brand-600" />{t(PROBLEM[problem])}</p> : null}
       {content ? (
         trying ? (
           <TryPractice key={trying} title={form.title} hint={form.hint} content={content} onAgain={() => setTrying(trying + 1)} onClose={() => setTrying(0)} />

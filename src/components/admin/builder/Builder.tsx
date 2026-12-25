@@ -107,7 +107,7 @@ function Page({ over }: { over: React.ReactNode }) {
   const processing = useBuilder((s) => Object.values(s.course.info).some((i) => i.video?.status === "PROCESSING"));
   // A long course starts as an overview.
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set(store.doc.modules.length > OPEN_AT_FIRST + 1 ? store.doc.modules.slice(OPEN_AT_FIRST).map((m) => m.id) : []));
-  const [phone, setPhone] = useState(false);
+  const [sheet, setSheet] = useState<"look" | "blocked" | null>(null);
 
   // The open tab and lesson are in the address, so the browser's Back button closes a lesson.
   const tab = params.get("tab") === "facts" ? "facts" : "lessons";
@@ -126,7 +126,7 @@ function Page({ over }: { over: React.ReactNode }) {
   const closeLesson = useCallback(() => go({}), [go]);
 
   const jump = (id: string, what: "name" | "content") => {
-    setPhone(false);
+    setSheet(null);
     const home = findLesson(store.doc, id)?.module.id;
     setClosed((c) => new Set([...c].filter((x) => x !== home)));
     if (what === "content") return openLesson(id);
@@ -187,17 +187,17 @@ function Page({ over }: { over: React.ReactNode }) {
     };
   }, [store, t]);
 
-  const checklist = <Checklist onLesson={jump} onFacts={() => { setPhone(false); go({ tab: "facts" }, true); }} />;
+  const checklist = <Checklist onLesson={jump} onFacts={() => { setSheet(null); go({ tab: "facts" }, true); }} />;
   return (
     <main data-wide="">
-      <Header onIncomplete={() => setPhone(true)} />
+      <Header onIncomplete={() => setSheet("blocked")} />
       <div className="mt-3 flex flex-wrap items-stretch gap-y-2">
         <div role="tablist" aria-label={t("builder.tabs")} className="flex">
           {(["lessons", "facts"] as const).map((x) => (
             <button key={x} type="button" role="tab" id={`tab-${x}`} aria-controls="builder-panel" aria-selected={tab === x} onClick={() => go(x === "facts" ? { tab: x } : {}, true)} className={`h-12 cursor-pointer px-3 text-[16px] font-medium tb:px-6 ${tab === x ? "bg-ink text-white" : "bg-white text-slate-700 hover:text-slate-950"}`}>{t(`builder.tab.${x}`)}</button>
           ))}
         </div>
-        <button type="button" onClick={() => setPhone(true)} className={`${QUIET} ml-auto xl:hidden`}><Icon name="check" className="h-4 w-4" />{t("builder.phone.open")}</button>
+        <button type="button" onClick={() => setSheet("look")} className={`${QUIET} ml-auto xl:hidden`}><Icon name="check" className="h-4 w-4" />{t("builder.phone.open")}</button>
       </div>
 
       <div className="mt-3 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17.5rem]">
@@ -211,15 +211,15 @@ function Page({ over }: { over: React.ReactNode }) {
         </aside>
       </div>
 
-      {phone ? (
-        <Sheet label={t("builder.phone.title")} onClose={() => setPhone(false)} className="max-w-[26rem]">
+      {sheet ? (
+        <Sheet label={t(sheet === "look" ? "builder.phone.title" : "builder.publish.blocked")} onClose={() => setSheet(null)} className="max-w-[28rem]">
           <div className="p-4 tb:p-6">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-[17px] font-medium">{t("builder.phone.title")}</h2>
-              <button type="button" aria-label={t("builder.close")} onClick={() => setPhone(false)} className="grid h-11 w-11 cursor-pointer place-items-center text-slate-600 hover:text-brand-600"><Icon name="close" className="h-5 w-5" /></button>
+              <h2 className={sheet === "look" ? "text-[17px] font-medium" : "jost text-[25px] normal-case"}>{t(sheet === "look" ? "builder.phone.title" : "builder.publish.blocked")}</h2>
+              <button type="button" aria-label={t("builder.close")} onClick={() => setSheet(null)} className="grid h-11 w-11 cursor-pointer place-items-center text-slate-600 hover:text-brand-600"><Icon name="close" className="h-5 w-5" /></button>
             </div>
             {checklist}
-            <div className="mt-4"><Phone /></div>
+            {sheet === "look" ? <div className="mt-4"><Phone /></div> : null}
           </div>
         </Sheet>
       ) : null}
@@ -284,7 +284,7 @@ function Trouble() {
   if (save !== "failed" && save !== "conflict") return null;
   const conflict = save === "conflict";
   return (
-    <div role="alert" className="pointer-events-auto w-full max-w-[38rem] border-l-4 border-rose-600 bg-white p-4 shadow-lift tb:px-6">
+    <div role="alert" className="pointer-events-auto w-full max-w-[26rem] border-l-4 border-rose-600 bg-white p-4 shadow-lift tb:self-end tb:px-6">
       <h2 className="text-[17px] font-medium">{t(conflict ? "builder.conflict.title" : "builder.save.failed")}</h2>
       <p className="mt-1 text-[15px] text-slate-700">{t(failed ? "builder.failed" : conflict ? "builder.conflict.body" : "builder.save.failedHint")}</p>
       <button type="button" onClick={() => void (conflict ? store.reload() : store.flush()).then((ok) => setFailed(!ok))} className="btn-gloss mt-3">{t(conflict ? "builder.conflict.reload" : "builder.retry")}</button>

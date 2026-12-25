@@ -234,6 +234,8 @@ export function Sheet({ label, side = false, onClose, className = "", children }
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    // Not a text field: on a phone that would open the keyboard.
+    dialog.querySelector<HTMLElement>("[data-focus]")?.focus();
     // The page behind must not scroll along.
     const { overflow } = document.documentElement.style;
     document.documentElement.style.overflow = "hidden";

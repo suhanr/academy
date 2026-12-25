@@ -103,6 +103,9 @@ function randomSuffix(): string {
   return Array.from(randomBytes(6), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 }
 
+/** The generated cover of a course without a picture: the blue one, like the rest of the site. */
+const FIRST_COVER = 1;
+
 export async function createCourse(
   input: { title: string; summary: string; description: string; priceBdt: number },
   actorId: string,
@@ -116,7 +119,7 @@ export async function createCourse(
     const slug = await nextFreeSlug(base);
     try {
       return await db.$transaction(async (tx) => {
-        const course = await tx.course.create({ data: { ...data, slug } });
+        const course = await tx.course.create({ data: { ...data, slug, coverTheme: FIRST_COVER } });
         await recordAudit(
           { actorId, action: "course.create", entityType: "Course", entityId: course.id, meta: { slug } },
           tx,

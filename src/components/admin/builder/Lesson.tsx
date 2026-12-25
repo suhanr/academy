@@ -86,7 +86,7 @@ export const LessonRow = memo(function LessonRow({
           setFilesOver(false);
           void takeFiles(env, lesson.id, [...e.dataTransfer.files]);
         }}
-        className={`flex flex-wrap items-stretch ${target || filesOver ? "bg-brand-100 outline-2 outline-brand-600" : ""}`}
+        className={`flex items-stretch max-tb:flex-wrap ${target || filesOver ? "bg-brand-100 outline-2 outline-brand-600" : ""}`}
       >
         <Grip id={gripId(lesson.id)} label={t("builder.lesson.move", { name })} className="min-h-12" onPointerDown={grab({ kind: "lesson", id: lesson.id, label: name })} onKeyDown={onGripKey} />
         <Name
@@ -95,11 +95,11 @@ export const LessonRow = memo(function LessonRow({
           max={LIMITS.title}
           label={t("builder.lesson.name")}
           placeholder={t("builder.lesson.name")}
-          className="self-center text-[17px] tb:min-w-[10rem]"
+          className="self-center text-[17px] tb:min-w-[11rem]"
           onChange={(title) => store.change(patchLesson(store.doc, lesson.id, { title }), `title:${lesson.id}`)}
           onEnter={fresh ? () => onNext(moduleId, lesson.id) : undefined}
         />
-        <div className="ml-auto flex flex-wrap items-center gap-x-1.5 gap-y-3 max-tb:order-last max-tb:w-full max-tb:pb-3 max-tb:pl-9 max-tb:pr-2 tb:justify-end tb:py-2 tb:pl-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-3 max-tb:order-last max-tb:w-full max-tb:pb-3 max-tb:pl-9 max-tb:pr-2 tb:justify-end tb:py-2 tb:pl-3">
           {lesson.blocks.map((k) => <Chip key={k} lesson={lesson} kind={k} onOpen={() => onOpen(lesson.id, k)} />)}
           {missing.length > 0 ? (
             <AddMenu
@@ -124,7 +124,7 @@ export const LessonRow = memo(function LessonRow({
             {t(lesson.isFreePreview ? "builder.free.on" : "builder.free.off")}
           </button>
         </div>
-        <div className="flex items-center pr-1 max-tb:pt-0.5">
+        <div className="flex shrink-0 items-center pr-1 max-tb:pt-0.5">
           <Trash label={t("builder.lesson.delete", { name })} onClick={() => void deleteLesson(env, lesson.id)} className="tb:w-8" />
           <button type="button" onClick={() => onOpen(lesson.id)} aria-label={t("builder.lesson.open", { name })} title={t("builder.lesson.open", { name })} className="grid h-11 w-10 cursor-pointer tb:w-8 place-items-center text-slate-500 hover:text-brand-600">
             <Icon name="chevronRight" className="h-5 w-5" />

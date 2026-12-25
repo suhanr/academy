@@ -52,7 +52,7 @@ type Task = Upload & { file: File; stop: AbortController; videoId?: string; piec
 
 export class Uploads {
   private tasks: Task[] = [];
-  private running = false;
+  private running = new Set<Upload["kind"]>();
   private seq = 0;
 
   constructor(private store: BuilderStore, private onFile: (lessonId: string, file: FileRow) => void) {}
@@ -74,14 +74,14 @@ export class Uploads {
     if (kind === "VIDEO") for (const t of this.tasks.filter((x) => x.lessonId === lessonId && x.kind === "VIDEO")) this.cancel(t.id);
     this.tasks.push({ id: `u${(this.seq += 1)}`, lessonId, kind, name: file.name, percent: 0, state: "waiting", error: null, file, stop: new AbortController(), piece: 0, pieceBytes: 0 });
     this.show();
-    void this.run();
+    void this.run(kind);
   }
 
   retry(id: string): void {
     const task = this.tasks.find((t) => t.id === id);
     if (!task) return;
     this.set(task, { state: "waiting", error: null });
-    void this.run();
+    void this.run(task.kind);
   }
 
   cancel(id: string): void {
@@ -95,11 +95,12 @@ export class Uploads {
     for (const t of this.tasks.filter((x) => lessonIds.includes(x.lessonId))) this.cancel(t.id);
   }
 
-  private async run(): Promise<void> {
-    if (this.running) return;
-    this.running = true;
+  /** One at a time, but a small file does not wait for a long video. */
+  private async run(kind: Upload["kind"]): Promise<void> {
+    if (this.running.has(kind)) return;
+    this.running.add(kind);
     try {
-      for (let task = this.next(); task; task = this.next()) {
+      for (let task = this.next(kind); task; task = this.next(kind)) {
         this.set(task, { state: "sending" });
         try {
           // The lesson may have been made a moment ago; the server must know it first.
@@ -112,11 +113,11 @@ export class Uploads {
         }
       }
     } finally {
-      this.running = false;
+      this.running.delete(kind);
     }
   }
-  private next(): Task | undefined {
-    return this.tasks.find((t) => t.state === "waiting");
+  private next(kind: Upload["kind"]): Task | undefined {
+    return this.tasks.find((t) => t.kind === kind && t.state === "waiting");
   }
 
   private async sendFile(task: Task): Promise<void> {

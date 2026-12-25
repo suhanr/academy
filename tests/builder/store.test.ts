@@ -293,3 +293,19 @@ describe("catching up with other tabs", () => {
     expect(await store.alone(async () => "never")).toBeNull();
   });
 });
+
+describe("news about videos", () => {
+  const ready = { a: { ...EMPTY_INFO, durationSec: 65, video: { status: "READY" as const, name: "v.mp4", durationSec: 65, error: null } } };
+  const upload = (kind: "VIDEO" | "FILE") => ({ id: "u1", lessonId: "a", kind, name: "x", percent: 0, state: "failed" as const, error: null });
+
+  it("arrives although a file of the same lesson could not be sent", () => {
+    store.setUploads([upload("FILE")]);
+    store.mergeVideos(ready);
+    expect(store.info("a")).toMatchObject({ durationSec: 65, video: { status: "READY" } });
+  });
+  it("waits while another video of the lesson is on its way", () => {
+    store.setUploads([upload("VIDEO")]);
+    store.mergeVideos(ready);
+    expect(store.info("a").video).toBeNull();
+  });
+});

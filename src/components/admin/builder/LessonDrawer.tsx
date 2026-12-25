@@ -83,7 +83,7 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
               onChange={(title) => store.change(patchLesson(store.doc, lessonId, { title }), `title:${lessonId}`)}
             />
           </div>
-          <button type="button" autoFocus aria-label={t("builder.close")} onClick={onClose} className="grid h-12 w-12 shrink-0 cursor-pointer place-items-center bg-white text-slate-600 hover:text-brand-600 max-tb:fixed max-tb:right-0 max-tb:top-0 max-tb:z-30">
+          <button type="button" data-focus="" aria-label={t("builder.close")} onClick={onClose} className="grid h-12 w-12 shrink-0 cursor-pointer place-items-center bg-white text-slate-600 hover:text-brand-600 max-tb:fixed max-tb:right-0 max-tb:top-0 max-tb:z-30">
             <Icon name="close" className="h-6 w-6" />
           </button>
         </div>
