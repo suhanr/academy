@@ -34,6 +34,11 @@ export class DisabledMailer implements Mailer {
   }
 }
 
+/** False while email is switched off, so callers can choose another way before they promise a mail. */
+export function mailEnabled(mailer: Mailer = getMailer()): boolean {
+  return !(mailer instanceof DisabledMailer);
+}
+
 /** The sender keeps the address from MAIL_FROM but always shows the brand name, so a rename needs no server change. */
 export function senderFor(from: string): { name: string; address: string } {
   const m = /<([^<>]+)>\s*$/.exec(from.trim());

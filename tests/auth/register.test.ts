@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sha256 } from "@/lib/tokens";
 import { AuthError } from "@/server/auth/errors";
-import { normalizeEmail, registerUser, verifyEmail, type AuthDeps } from "@/server/auth/service";
+import { normalizeEmail, registerUser, resetAuthRateLimits, verifyEmail, type AuthDeps } from "@/server/auth/service";
+import { getSessionUser } from "@/server/auth/session";
 import { DisabledMailer, type Mailer } from "@/server/mail/mailer";
 import { resetDb } from "../helpers/db";
 import { InMemoryMailer } from "../helpers/mailer";
@@ -27,6 +28,7 @@ async function expectAuthError(p: Promise<unknown>, code: string) {
 
 beforeEach(async () => {
   await resetDb();
+  resetAuthRateLimits();
   mailer = new InMemoryMailer();
   clock = new Date("2026-12-15T10:00:00Z");
   deps = { mailer, now: () => clock };
@@ -47,8 +49,10 @@ describe("registerUser", () => {
     expect(await db.user.count()).toBe(1);
   });
 
-  it("returns the new user id and leaves the account unverified", async () => {
-    const { userId } = await registerUser(valid, deps);
+  it("returns the new user id, leaves the account unverified and signs nobody in", async () => {
+    const { userId, signedIn } = await registerUser(valid, deps);
+    expect(signedIn).toBeNull();
+    expect(await db.session.count()).toBe(0);
     const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
     expect(user.emailVerifiedAt).toBeNull();
     expect(user.role).toBe("STUDENT");
@@ -163,22 +167,38 @@ describe("registerUser when the verification mail fails", () => {
 });
 
 describe("registerUser when mail is disabled", () => {
-  it("rolls back and reports MAIL_UNAVAILABLE without logging recipient details", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      await expectAuthError(
-        registerUser(valid, { mailer: new DisabledMailer(), now: () => clock }),
-        "MAIL_UNAVAILABLE",
-      );
-      expect(await db.user.count()).toBe(0);
-      expect(await db.emailToken.count()).toBe(0);
-      const logged = [...warn.mock.calls, ...err.mock.calls].flat().join(" ");
-      expect(logged).not.toContain(valid.email);
-    } finally {
-      warn.mockRestore();
-      err.mockRestore();
-    }
+  const off = () => ({ mailer: new DisabledMailer(), now: () => clock });
+
+  it("opens the account at once and signs the person in, still marked unverified", async () => {
+    const { userId, signedIn } = await registerUser({ ...valid, ip: "10.0.0.1", userAgent: "UA" }, off());
+    expect(signedIn?.user).toEqual({ id: userId, name: "Alice", email: "alice@example.com", role: "STUDENT" });
+    expect(await getSessionUser(signedIn?.sessionToken, clock)).toEqual(signedIn?.user);
+    expect(await db.session.findFirstOrThrow()).toMatchObject({ userId, ip: "10.0.0.1", userAgent: "UA" });
+    expect((await db.user.findUniqueOrThrow({ where: { id: userId } })).emailVerifiedAt).toBeNull();
+    // No link that nobody ever received is left lying around.
+    expect(await db.emailToken.count()).toBe(0);
+  });
+
+  it("remembers the browser without calling it a new device", async () => {
+    const { userId, signedIn } = await registerUser(valid, off());
+    expect(await db.knownDevice.findMany({ select: { userId: true, tokenHash: true } })).toEqual([{ userId, tokenHash: sha256(signedIn?.deviceToken ?? "") }]);
+    expect(await db.securityEvent.count()).toBe(0);
+  });
+
+  it("still refuses a taken address and bad input, and keeps the limit per address", async () => {
+    await registerUser({ ...valid, ip: "10.0.0.9" }, off());
+    await expectAuthError(registerUser(valid, off()), "EMAIL_TAKEN");
+    await expectAuthError(registerUser({ ...valid, email: "b@example.com", password: "short" }, off()), "WEAK_PASSWORD");
+    for (let i = 0; i < 9; i++) await registerUser({ ...valid, email: `n${i}@example.com`, ip: "10.0.0.9" }, off());
+    await expectAuthError(registerUser({ ...valid, email: "last@example.com", ip: "10.0.0.9" }, off()), "RATE_LIMITED");
+    expect(await db.session.count()).toBe(10);
+  });
+
+  it("makes one account and one session of two registrations at the same time", async () => {
+    const results = await Promise.allSettled([registerUser(valid, off()), registerUser(valid, off())]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await db.user.count()).toBe(1);
+    expect(await db.session.count()).toBe(1);
   });
 });
 
