@@ -7,6 +7,8 @@ import { logUnexpected } from "@/server/log";
 import { ensureDirs, hlsDir, keyPath, uploadPath } from "./storage";
 
 const MAX_TRANSCODE_MS = 4 * 60 * 60 * 1000;
+/** Length of every segment but the last (key frames are forced there); pacing counts with it. */
+export const SEGMENT_SEC = 6;
 
 function run(cmd: string, args: string[], timeoutMs: number): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
@@ -75,10 +77,10 @@ export async function transcodeVideo(videoId: string): Promise<void> {
         "-map", "0:v:0", "-map", "0:a:0?",
         "-vf", "scale=-2:'min(720,ih)'",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-profile:v", "main", "-pix_fmt", "yuv420p",
-        "-force_key_frames", "expr:gte(t,n_forced*6)", "-sc_threshold", "0",
+        "-force_key_frames", `expr:gte(t,n_forced*${SEGMENT_SEC})`, "-sc_threshold", "0",
         "-c:a", "aac", "-b:a", "128k", "-ac", "2",
         "-threads", "2",
-        "-f", "hls", "-hls_time", "6", "-hls_playlist_type", "vod",
+        "-f", "hls", "-hls_time", String(SEGMENT_SEC), "-hls_playlist_type", "vod",
         "-hls_segment_filename", path.join(out, "seg%05d.ts"),
         "-hls_key_info_file", infoFile,
         path.join(out, "index.m3u8"),
