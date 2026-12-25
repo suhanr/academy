@@ -292,7 +292,6 @@ export const en = {
   "learn.quiz.alreadyPassed": "You have already passed this quiz. You can take it again for practice.",
   "learn.error.notFound": "This lesson is not available to you.",
   "learn.error.invalid": "Something is wrong with this request. Please refresh the page and try again.",
-  "learn.error.quizNotPassed": "Pass the quiz first to complete this lesson.",
   "live.title": "Live sessions",
   "live.intro": "Book a seat in a live session with your trainer for the courses you are enrolled in.",
   "live.empty": "No live sessions are scheduled right now.",

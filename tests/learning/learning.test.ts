@@ -66,7 +66,7 @@ describe("progress", () => {
 
   it("a lesson with a quiz can only be completed after passing it", async () => {
     await saveQuiz(lessons[0]!.id, QUIZ, admin.id);
-    await expect(completeLesson(student.id, lessons[0]!.id)).rejects.toMatchObject({ code: "QUIZ_NOT_PASSED" });
+    await expect(completeLesson(student.id, lessons[0]!.id)).rejects.toMatchObject({ code: "NOT_FINISHED" });
     await submitQuiz(student.id, lessons[0]!.id, [0, 2]);
     expect((await courseProgress(student.id, courseId)).completed).toBe(1);
   });

@@ -2,7 +2,10 @@ export type LearnErrorCode =
   | "NOT_FOUND"
   | "FORBIDDEN"
   | "INVALID_INPUT"
-  | "QUIZ_NOT_PASSED"
+  /** An earlier lesson of a sequential course is still open. */
+  | "LOCKED"
+  /** The lesson's video, quiz or practice is not done yet. */
+  | "NOT_FINISHED"
   | "SESSION_FULL"
   | "ALREADY_BOOKED"
   | "SESSION_CLOSED"
