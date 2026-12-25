@@ -85,9 +85,8 @@ test("student registers, is verified, logs in, enrolls in a free course and sees
   await page.getByLabel("Full name").fill(STUDENT.name);
   await page.getByLabel("Email").fill(STUDENT.email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("status")).toContainText("verification link");
+  await expect(page.getByRole("status")).toContainText("Check your email");
 
   // The emailed link only exists in the server's console mail log, so mark the account verified directly.
   const created = await db.user.findUniqueOrThrow({ where: { email: STUDENT.email } });
@@ -100,7 +99,8 @@ test("student registers, is verified, logs in, enrolls in a free course and sees
   await expect(page.getByRole("heading", { level: 1, name: FREE_TITLE })).toBeVisible();
   await ready(page);
   await page.getByRole("button", { name: "Enroll now" }).click();
-  await expect(page.getByRole("status")).toContainText("You are enrolled");
+  // A free course opens at once, on its first lesson.
+  await expect(page).toHaveURL(/\/learn\/[^/]+\/[^/]+$/);
 
   await page.goto("/dashboard/classroom");
   await expect(page.getByRole("heading", { level: 1, name: "Classroom & videos" })).toBeVisible();
@@ -183,7 +183,6 @@ test("paid course: the order stays pending until the admin marks it paid, then t
   const statusCell = row.getByRole("cell").nth(4);
   await expect(statusCell).toHaveText("Pending");
   await row.getByRole("button", { name: /^Mark paid/ }).click();
-  await row.getByRole("button", { name: "Yes, confirm" }).click();
   await expect(statusCell).toHaveText("Paid");
   await expect(statusCell).not.toHaveText("Pending");
   // Do not close the admin context (which could abort the request) until the server has stored it.

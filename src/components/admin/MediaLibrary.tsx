@@ -128,13 +128,13 @@ export function MediaLibrary({
       </div>
 
       {progress ? (
-        <p role="status" className="rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-700">
+        <p role="status" className="rounded-lg border border-slate-300 bg-white p-3 text-[15px] text-slate-700">
           <span className="font-medium">{progress.name}</span> · {labels["admin.media.uploading"]} {progress.text}
         </p>
       ) : null}
 
       {error ? (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-[15px] text-red-800">
           {error}
         </p>
       ) : null}
@@ -161,7 +161,7 @@ export function MediaLibrary({
                     <>
                       <video src={`${item.url}#t=0.1`} preload="metadata" muted playsInline aria-hidden="true" tabIndex={-1} className="h-full w-full bg-slate-900 object-cover" />
                       <PlayBadge />
-                      {item.durationSec ? <span className="absolute bottom-1.5 right-1.5 rounded-md bg-slate-950/70 px-1.5 py-0.5 text-xs text-white">{formatLength(item.durationSec)}</span> : null}
+                      {item.durationSec ? <span className="absolute bottom-1.5 right-1.5 rounded-md bg-slate-950/70 px-1.5 py-0.5 text-[14px] text-white">{formatLength(item.durationSec)}</span> : null}
                     </>
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -169,8 +169,8 @@ export function MediaLibrary({
                   )}
                 </span>
                 <span className="block p-3">
-                  <span className="block truncate text-sm font-medium">{item.title}</span>
-                  <span className="block text-xs text-slate-600">
+                  <span className="block truncate text-[15px] font-medium">{item.title}</span>
+                  <span className="block text-[14px] text-slate-600">
                     {formatBytes(item.sizeBytes)}
                     {item.usedBy > 0 ? ` · ${labels["admin.media.usedBy"]}: ${item.usedBy}` : ""}
                   </span>
@@ -282,7 +282,7 @@ function Details({
       <div role="dialog" aria-modal="true" aria-label={labels["admin.media.details"]} onClick={(e) => e.stopPropagation()} className="sheet max-h-[92vh] w-full max-w-3xl overflow-y-auto !rounded-b-none p-5 sm:!rounded-3xl sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-2xl">{labels["admin.media.details"]}</h2>
-          <button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-slate-100">
+          <button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-[15px] font-medium hover:bg-slate-100">
             {labels["admin.media.close"]}
           </button>
         </div>
@@ -296,7 +296,7 @@ function Details({
                 <img src={item.url} alt={item.altText} className="max-h-72 w-full object-contain" />
               )}
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-sm">
+            <dl className="grid grid-cols-2 gap-2 text-[15px]">
               <div>
                 <dt className="text-slate-600">{labels["admin.media.size"]}</dt>
                 <dd>{formatBytes(item.sizeBytes)}</dd>
@@ -324,13 +324,13 @@ function Details({
           <div className="space-y-4">
             <form onSubmit={onSave} className="space-y-3">
               <div className="space-y-1">
-                <label htmlFor="media-title" className="block text-sm font-medium">
+                <label htmlFor="media-title" className="block text-[15px] font-medium">
                   {labels["admin.media.fieldTitle"]}
                 </label>
                 <input id="media-title" name="title" required maxLength={120} defaultValue={item.title} className={inputClass} />
               </div>
               <div className="space-y-1">
-                <label htmlFor="media-alt" className="block text-sm font-medium">
+                <label htmlFor="media-alt" className="block text-[15px] font-medium">
                   {labels["admin.media.fieldAlt"]}
                 </label>
                 <input id="media-alt" name="altText" maxLength={300} defaultValue={item.altText} className={inputClass} />
@@ -340,7 +340,7 @@ function Details({
               </button>
             </form>
             {message ? (
-              <p role={message.ok ? "status" : "alert"} className={`rounded-lg border p-3 text-sm ${message.ok ? "border-green-300 bg-green-50 text-green-800" : "border-red-300 bg-red-50 text-red-800"}`}>
+              <p role={message.ok ? "status" : "alert"} className={`rounded-lg border p-3 text-[15px] ${message.ok ? "border-green-300 bg-green-50 text-green-800" : "border-red-300 bg-red-50 text-red-800"}`}>
                 {message.text}
               </p>
             ) : null}
@@ -356,13 +356,13 @@ function Details({
                   e.target.value = "";
                 }}
               />
-              <button type="button" onClick={() => replaceInput.current?.click()} disabled={replacing} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60">
+              <button type="button" onClick={() => replaceInput.current?.click()} disabled={replacing} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[15px] font-medium hover:bg-slate-50 disabled:opacity-60">
                 {replacing ? labels["admin.media.replacing"] : labels["admin.media.replace"]}
               </button>
-              <button type="button" onClick={copyLink} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
+              <button type="button" onClick={copyLink} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[15px] font-medium hover:bg-slate-50">
                 {copied ? labels["admin.media.copied"] : labels["admin.media.copyLink"]}
               </button>
-              <button type="button" onClick={onDelete} disabled={pending} className="ml-auto rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-100 disabled:opacity-60">
+              <button type="button" onClick={onDelete} disabled={pending} className="ml-auto rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[15px] font-medium text-red-800 hover:bg-red-100 disabled:opacity-60">
                 {labels["admin.media.delete"]}
               </button>
             </div>

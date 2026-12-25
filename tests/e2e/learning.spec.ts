@@ -116,8 +116,8 @@ test("trainer uploads a video, adds a quiz and schedules a live session", async 
 
 test("an enrolled student streams the encrypted video, passes the quiz and sees progress", async ({ page }) => {
   await logIn(page, STUDENT.email);
-  const keyResponse = page.waitForResponse((r) => r.url().endsWith("/enc.key") && r.status() === 200);
-  const segmentResponse = page.waitForResponse((r) => /\/seg\d+\.ts$/.test(r.url()) && r.status() === 200);
+  const keyResponse = page.waitForResponse((r) => /\/enc\.key\?g=/.test(r.url()) && r.status() === 200);
+  const segmentResponse = page.waitForResponse((r) => /\/seg\d+\.ts\?g=/.test(r.url()) && r.status() === 200);
   await page.goto(`/learn/${slug}`);
   await expect(page).toHaveURL(new RegExp(`/learn/${slug}/${lessonIds[0]}`));
   await ready(page);

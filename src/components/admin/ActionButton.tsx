@@ -42,7 +42,7 @@ export function ActionButton({
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const buttonClass = `rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-60 ${VARIANTS[variant]}`;
+  const buttonClass = `rounded border px-3 py-1.5 text-[15px] font-medium disabled:opacity-60 ${VARIANTS[variant]}`;
 
   function run() {
     setError(null);
@@ -71,7 +71,7 @@ export function ActionButton({
     <div className="space-y-2">
       {asking ? (
         <div role="group" aria-label={ariaLabel ?? label} className="space-y-2 rounded border border-amber-300 bg-amber-50 p-3">
-          <p className="text-sm">{confirmText}</p>
+          <p className="text-[15px]">{confirmText}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={run} disabled={pending} className={buttonClass}>
               {pending ? pendingLabel : (confirmLabel ?? label)}
@@ -81,7 +81,7 @@ export function ActionButton({
               autoFocus
               onClick={() => setAsking(false)}
               disabled={pending}
-              className={`${VARIANTS.default} rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-60`}
+              className={`${VARIANTS.default} rounded border px-3 py-1.5 text-[15px] font-medium disabled:opacity-60`}
             >
               {cancelLabel}
             </button>
@@ -93,7 +93,7 @@ export function ActionButton({
         </button>
       )}
       {error ? (
-        <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-800">
+        <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-[15px] text-red-800">
           {error}
         </p>
       ) : null}

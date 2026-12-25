@@ -30,7 +30,7 @@ export function AdminField({
   const value = defaultValue === null || defaultValue === undefined ? undefined : String(defaultValue);
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium">
+      <label htmlFor={id} className="block text-[15px] font-medium">
         {label}
       </label>
       {kind === "select" ? (
@@ -69,7 +69,7 @@ export function AdminField({
         />
       )}
       {hint ? (
-        <p id={hintId} className="text-xs text-slate-600">
+        <p id={hintId} className="text-[14px] text-slate-600">
           {hint}
         </p>
       ) : null}

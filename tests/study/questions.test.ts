@@ -5,7 +5,6 @@ import {
   askQuestion,
   countOpenQuestions,
   freshAnswer,
-  listAnsweredQuestions,
   listLessonQuestions,
   listQuestions,
   QUESTION_LIMITS,
@@ -86,9 +85,8 @@ describe("answering", () => {
     const when = new Date("2026-12-05T00:00:00Z");
     await answerQuestion(id, "  first  ", admin.id, when);
     await answerQuestion(id, "better", admin.id, new Date("2026-12-07T00:00:00Z"));
-    expect(await listAnsweredQuestions(student.id, 5)).toEqual([
-      { id, lessonId: first(), lessonTitle: "Lesson 1", courseSlug, body: "a", answer: "better", answeredAt: when },
-    ]);
+    const { id: courseId } = await db.course.findFirstOrThrow({ select: { id: true } });
+    expect(await freshAnswer(student.id, courseId, when)).toEqual({ id, lessonId: first(), lessonTitle: "Lesson 1", courseSlug, body: "a", answer: "better", answeredAt: when });
     const audit = await db.auditLog.findMany({ where: { entityId: id }, orderBy: { createdAt: "asc" } });
     expect(audit.map((e) => [e.actorId, e.action])).toEqual([[admin.id, "question.answer"], [admin.id, "question.answerEdit"]]);
   });
@@ -99,13 +97,6 @@ describe("answering", () => {
     await rejects(answerQuestion(id, "x".repeat(QUESTION_LIMITS.answer + 1), admin.id), "INVALID_INPUT");
     await rejects(answerQuestion("missing", "hello", admin.id), "NOT_FOUND");
     expect(await countOpenQuestions()).toBe(1);
-  });
-
-  it("lists a student's newest answers only", async () => {
-    for (let i = 1; i <= 3; i++) await answerQuestion(await ask(`q${i}`, `2026-12-0${i}T00:00:00Z`), "ok", admin.id, new Date(`2026-12-1${i}T00:00:00Z`));
-    await ask("open", "2026-12-04T00:00:00Z");
-    expect((await listAnsweredQuestions(student.id, 2)).map((q) => q.body)).toEqual(["q3", "q2"]);
-    expect(await listAnsweredQuestions(admin.id, 5)).toEqual([]);
   });
 
   it("tells about the latest answer of the course for two weeks", async () => {

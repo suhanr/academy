@@ -54,9 +54,9 @@ export function MediaPicker({
   const preview = shape === "round" ? "h-20 w-20 rounded-full" : "aspect-video w-48 rounded-xl";
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium">{label}</p>
+      <p className="text-[15px] font-medium">{label}</p>
       <div className="flex flex-wrap items-center gap-4">
-        <div className={`${preview} flex shrink-0 items-center justify-center overflow-hidden border border-slate-300 bg-slate-100 text-center text-xs text-slate-500`}>
+        <div className={`${preview} flex shrink-0 items-center justify-center overflow-hidden border border-slate-300 bg-slate-100 text-center text-[14px] text-slate-500`}>
           {value ? (
             kind === "video" ? (
               <video key={value} src={value} preload="metadata" muted playsInline aria-hidden="true" className="h-full w-full object-cover" />
@@ -69,17 +69,17 @@ export function MediaPicker({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setOpen(true)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
+          <button type="button" onClick={() => setOpen(true)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[15px] font-medium hover:bg-slate-50">
             {kind === "video" ? (value ? labels["admin.media.changeVideo"] : labels["admin.media.chooseVideo"]) : value ? labels["admin.media.change"] : labels["admin.media.choose"]}
           </button>
           {value ? (
-            <button type="button" onClick={() => setValue("")} className="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+            <button type="button" onClick={() => setValue("")} className="rounded-lg px-3 py-2 text-[15px] font-medium text-red-700 hover:bg-red-50">
               {labels["admin.media.remove"]}
             </button>
           ) : null}
         </div>
       </div>
-      {hint ? <p className="text-sm text-slate-600">{hint}</p> : null}
+      {hint ? <p className="text-[15px] text-slate-600">{hint}</p> : null}
       <input type="hidden" name={name} value={value} />
 
       {open ? (
@@ -87,7 +87,7 @@ export function MediaPicker({
           <div role="dialog" aria-modal="true" aria-label={kind === "video" ? labels["admin.media.pickVideoTitle"] : labels["admin.media.pickTitle"]} onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl bg-slate-50 p-5 sm:rounded-3xl sm:p-7">
             <div className="mb-4 flex items-start justify-between gap-4">
               <h2 className="text-2xl">{kind === "video" ? labels["admin.media.pickVideoTitle"] : labels["admin.media.pickTitle"]}</h2>
-              <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-slate-200">
+              <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-[15px] font-medium hover:bg-slate-200">
                 {labels["admin.media.close"]}
               </button>
             </div>

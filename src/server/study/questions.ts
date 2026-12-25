@@ -46,33 +46,16 @@ export type AnsweredQuestion = {
 
 const lessonSelect = { select: { id: true, title: true, module: { select: { course: { select: { id: true, slug: true, title: true } } } } } } as const;
 
-async function answered(where: Prisma.LessonQuestionWhereInput, limit: number): Promise<AnsweredQuestion[]> {
-  const rows = await db.lessonQuestion.findMany({
-    where,
-    orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
-    take: limit,
-    select: { id: true, body: true, answer: true, answeredAt: true, lesson: lessonSelect },
-  });
-  return rows.map((r) => ({
-    id: r.id,
-    lessonId: r.lesson.id,
-    lessonTitle: r.lesson.title,
-    courseSlug: r.lesson.module.course.slug,
-    body: r.body,
-    answer: r.answer,
-    answeredAt: r.answeredAt!,
-  }));
-}
-
-/** The student's questions the trainer has answered, the latest answer first. */
-export async function listAnsweredQuestions(userId: string, limit: number): Promise<AnsweredQuestion[]> {
-  return answered({ userId, answeredAt: { not: null } }, limit);
-}
-
 /** The latest answer in a course while it is still news, for the message in the classroom. */
 export async function freshAnswer(userId: string, courseId: string, now: Date = new Date()): Promise<AnsweredQuestion | null> {
-  const since = new Date(now.getTime() - 14 * DAY_MS);
-  return (await answered({ userId, answeredAt: { gt: since }, lesson: { module: { courseId } } }, 1))[0] ?? null;
+  const row = await db.lessonQuestion.findFirst({
+    where: { userId, answeredAt: { gt: new Date(now.getTime() - 14 * DAY_MS) }, lesson: { module: { courseId } } },
+    orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
+    select: { id: true, body: true, answer: true, answeredAt: true, lesson: lessonSelect },
+  });
+  if (!row) return null;
+  const { lesson, answeredAt, ...rest } = row;
+  return { ...rest, answeredAt: answeredAt!, lessonId: lesson.id, lessonTitle: lesson.title, courseSlug: lesson.module.course.slug };
 }
 
 export type AdminQuestionRow = LessonQuestionRow & {

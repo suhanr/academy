@@ -63,12 +63,12 @@ export function AdminForm({
   const messages = (
     <>
       {state && !state.ok ? (
-        <p role="alert" className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p role="alert" className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-[15px] text-red-800">
           {errors[state.error] ?? errors["error.generic"]}
         </p>
       ) : null}
       {state?.ok && successMessage ? (
-        <p role="status" className="rounded-sm border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">
+        <p role="status" className="rounded-sm border border-green-300 bg-green-50 px-3 py-2 text-[15px] text-green-800">
           {successMessage}
         </p>
       ) : null}
