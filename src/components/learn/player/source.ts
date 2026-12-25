@@ -60,11 +60,15 @@ function unmaskingLoader(Base: HlsClass): new (config: Hls["config"]) => Loader<
   };
 }
 
+async function playlist(session: PlaybackSession): Promise<string> {
+  const token = await session.use();
+  return `/api/stream/${session.videoId}/index.m3u8?g=${token}`;
+}
+
 /** Connects the video element to the stream. Returns the function that takes it apart again. */
 export async function openSource(video: HTMLVideoElement, session: PlaybackSession, startAt: number, onFatal: () => void): Promise<() => void> {
-  const playlist = (token: string) => `/api/stream/${session.videoId}/index.m3u8?g=${token}`;
   const Library = await loadLibrary();
-  if (!Library.isSupported()) return openNative(video, playlist(await session.use()), startAt, onFatal);
+  if (!Library.isSupported()) return openNative(video, session, startAt, onFatal);
 
   const hls = new Library({
     startPosition: startAt,
@@ -104,7 +108,7 @@ export async function openSource(video: HTMLVideoElement, session: PlaybackSessi
       hls.recoverMediaError();
     } else onFatal();
   });
-  hls.loadSource(playlist(await session.use()));
+  hls.loadSource(await playlist(session));
   hls.attachMedia(video);
   return () => {
     clearInterval(settle);
@@ -113,16 +117,23 @@ export async function openSource(video: HTMLVideoElement, session: PlaybackSessi
   };
 }
 
-function openNative(video: HTMLVideoElement, src: string, startAt: number, onFatal: () => void): () => void {
+async function openNative(video: HTMLVideoElement, session: PlaybackSession, startAt: number, onFatal: () => void): Promise<() => void> {
+  const src = await playlist(session);
   const ready = () => {
     if (startAt > 0) video.currentTime = startAt;
   };
+  // This player does not say what went wrong. When it was the grant, the session gets a new one and
+  // the stream is opened again from outside; otherwise it really failed.
+  const failed = () => {
+    session.refused(403, null);
+    void playlist(session).then((now) => (now === src ? onFatal() : undefined), () => undefined);
+  };
   video.addEventListener("loadedmetadata", ready, { once: true });
-  video.addEventListener("error", onFatal);
+  video.addEventListener("error", failed);
   video.src = src;
   return () => {
     video.removeEventListener("loadedmetadata", ready);
-    video.removeEventListener("error", onFatal);
+    video.removeEventListener("error", failed);
     video.removeAttribute("src");
     video.load();
   };

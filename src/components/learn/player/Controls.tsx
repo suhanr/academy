@@ -39,6 +39,7 @@ function Tool({ label, onClick, className = "", children, ...aria }: { label: st
 export function Controls({
   labels,
   lang,
+  idle,
   playing,
   time,
   duration,
@@ -55,6 +56,8 @@ export function Controls({
 }: {
   labels: PlayerLabels;
   lang: Lang;
+  /** Before the first play: only the play button and the seek line. */
+  idle: boolean;
   playing: boolean;
   time: number;
   duration: number;
@@ -105,7 +108,7 @@ export function Controls({
         <Glyph name={playing ? "pause" : "play"} />
       </button>
 
-      <div className="order-first flex min-w-0 basis-full items-center gap-3 px-1 @2xl:order-none @2xl:flex-1 @2xl:basis-0 @2xl:px-2">
+      <div className={`flex min-w-0 items-center gap-3 px-1 @2xl:px-2 ${idle ? "flex-1" : "order-first basis-full @2xl:order-none @2xl:flex-1 @2xl:basis-0"}`}>
         <div
           role="slider"
           tabIndex={0}
@@ -155,52 +158,56 @@ export function Controls({
         </span>
       </div>
 
-      <Tool label={labels.back} onClick={() => onNudge(-10)}>
-        <Glyph name="back" />
-      </Tool>
-      <Tool label={labels.forward} onClick={() => onNudge(10)}>
-        <Glyph name="forward" />
-      </Tool>
-      <span className="flex-1 @2xl:hidden" />
-      <div ref={speed} className="relative">
-        <Tool label={`${labels.speed}: ${rateText(rate)}`} aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="w-auto! min-w-11 px-1 text-[15px] font-medium">
-          {rateText(rate)}
-        </Tool>
-        {menu ? (
-          <div role="group" aria-label={labels.speed} className="absolute -right-[5.5rem] bottom-full mb-1 flex bg-ink @2xl:right-0">
-            {RATES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={r === rate}
-                onClick={() => {
-                  onRate(r);
-                  setMenu(false);
-                }}
-                className={`h-11 w-11 cursor-pointer whitespace-nowrap text-[14px] font-medium @2xl:w-14 ${r === rate ? "bg-brand-600" : "hover:bg-white/15"}`}
-              >
-                {rateText(r)}
-              </button>
-            ))}
+      {idle ? null : (
+        <>
+          <Tool label={labels.back} onClick={() => onNudge(-10)}>
+            <Glyph name="back" />
+          </Tool>
+          <Tool label={labels.forward} onClick={() => onNudge(10)}>
+            <Glyph name="forward" />
+          </Tool>
+          <span className="flex-1 @2xl:hidden" />
+          <div ref={speed} className="relative">
+            <Tool label={`${labels.speed}: ${rateText(rate)}`} aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="w-auto! min-w-11 px-1 text-[15px] font-medium">
+              {rateText(rate)}
+            </Tool>
+            {menu ? (
+              <div role="group" aria-label={labels.speed} className="absolute -right-[5.5rem] bottom-full mb-1 flex bg-ink @2xl:right-0">
+                {RATES.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    aria-pressed={r === rate}
+                    onClick={() => {
+                      onRate(r);
+                      setMenu(false);
+                    }}
+                    className={`h-11 w-11 cursor-pointer whitespace-nowrap text-[14px] font-medium @2xl:w-14 ${r === rate ? "bg-brand-600" : "hover:bg-white/15"}`}
+                  >
+                    {rateText(r)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </div>
-      <Tool label={volume > 0 ? labels.mute : labels.unmute} onClick={onMute}>
-        <Glyph name={volume > 0 ? "sound" : "silent"} />
-      </Tool>
-      <input
-        type="range"
-        min={0}
-        max={1}
-        step={0.05}
-        value={volume}
-        aria-label={labels.volume}
-        onChange={(e) => onVolume(Number(e.target.value))}
-        className="mr-1 hidden h-1 w-16 cursor-pointer accent-white [@media(hover:hover)]:@2xl:block"
-      />
-      <Tool label={full ? labels.fullExit : labels.full} onClick={onFull}>
-        <Glyph name={full ? "small" : "full"} />
-      </Tool>
+          <Tool label={volume > 0 ? labels.mute : labels.unmute} onClick={onMute}>
+            <Glyph name={volume > 0 ? "sound" : "silent"} />
+          </Tool>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            aria-label={labels.volume}
+            onChange={(e) => onVolume(Number(e.target.value))}
+            className="mr-1 hidden h-1 w-16 cursor-pointer accent-white [@media(hover:hover)]:@2xl:block"
+          />
+          <Tool label={full ? labels.fullExit : labels.full} onClick={onFull}>
+            <Glyph name={full ? "small" : "full"} />
+          </Tool>
+        </>
+      )}
     </div>
   );
 }

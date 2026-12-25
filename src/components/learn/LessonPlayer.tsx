@@ -406,6 +406,7 @@ function Player({ lessonId, title, lang, durationSec, startAt, watermark, savePo
         <Controls
           labels={labels}
           lang={lang}
+          idle={!started}
           playing={playing}
           time={time}
           duration={duration}

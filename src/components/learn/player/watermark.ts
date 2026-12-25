@@ -52,6 +52,8 @@ export function guardWatermark(wrapper: HTMLElement, video: HTMLVideoElement, te
     wrapper.append(mark);
     place();
     changes.observe(mark, { attributes: true, childList: true, characterData: true, subtree: true });
+    // Our own changes are no reason to look again: that would never end while something hides the name.
+    changes.takeRecords();
   };
 
   const intact = (): boolean => {
