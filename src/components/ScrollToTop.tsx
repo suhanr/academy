@@ -41,7 +41,7 @@ export function ScrollToTop({ label }: { label: string }) {
       onClick={toTop}
       aria-label={label}
       tabIndex={show ? 0 : -1}
-      className={`label no-print fixed bottom-5 right-5 z-40 border border-white/40 bg-ink/85 px-3 py-2 text-white/90 shadow-[0_6px_24px_rgb(1_9_22/0.3)] backdrop-blur-sm transition-[opacity,transform] duration-300 hover:bg-ink hover:text-white ${show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
+      className={`to-top label no-print fixed bottom-5 right-5 z-40 border border-white/40 bg-ink/85 px-3 py-2 text-white/90 shadow-[0_6px_24px_rgb(1_9_22/0.3)] backdrop-blur-sm transition-[opacity,transform] duration-300 hover:bg-ink hover:text-white ${show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
     >
       {label} ↑
     </button>

@@ -29,6 +29,7 @@ const LEAD = 0.05; // part of the track spent on the opening picture (before the
 const TAIL = 0.06; // part of the track the finished scene holds before the page moves on
 const PER_ITEM = 64; // screens of scroll per item, in svh
 const REST = 0.34; // share of an item's slot (middle) where it stays put
+const END = 1 - TAIL * 0.5; // where the video rests
 const EASE = 9; // how fast the focus catches up with the scroll (per second)
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -222,11 +223,11 @@ export function HeroStory({
     const travel = el.offsetHeight - (stage.current?.clientHeight ?? 0);
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + travel * share, behavior });
   };
-  const END = 1 - TAIL * 0.5;
   const jumpToVideo = () => travelTo(END, "smooth");
   // Someone moving with the Tab key reaches buttons of a scene that is not on the stage: bring that scene on.
-  const showScene = (share: number) => (e: FocusEvent) => {
-    if (e.target.matches(":focus-visible") && Number(e.currentTarget instanceof HTMLElement ? e.currentTarget.style.opacity : 1) < 0.9) travelTo(share, "auto");
+  const onSceneFocus = (e: FocusEvent<HTMLDivElement>) => {
+    const scene = e.currentTarget;
+    if (e.target.matches(":focus-visible") && Number(scene.style.opacity) < 0.9) travelTo(Number(scene.dataset.at), "auto");
   };
 
   const itemClass = "story-item absolute inset-x-0 top-1/2 mx-auto w-full max-w-[40rem] px-page will-change-[transform,opacity] tb:max-w-[52rem]";
@@ -253,7 +254,8 @@ export function HeroStory({
           }}
           className={`${itemClass} ${textWidth}`}
           style={itemStyle(0)}
-          onFocus={showScene(0)}
+          data-at={0}
+          onFocus={onSceneFocus}
         >
           <div className="lift-in text-center" style={{ animationDelay: "1.1s" }}>
             {headline}
@@ -312,7 +314,8 @@ export function HeroStory({
           }}
           className={`${itemClass} ${videoWidth}`}
           style={itemStyle(count - 1)}
-          onFocus={showScene(END)}
+          data-at={END}
+          onFocus={onSceneFocus}
         >
           {video}
         </div>

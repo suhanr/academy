@@ -1160,3 +1160,13 @@ html:lang(bn) .t-count {
 .acc[open] > summary .c-title {
   color: #8fc6ff;
 }
+
+/* The course page's buy bar takes the bottom edge on phones: the "back to top" button moves up a step. */
+.to-top {
+  transition-property: opacity, transform, bottom;
+}
+@media (max-width: 1199px) {
+  body:has([data-buy-bar="on"]) .to-top {
+    bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
+}
