@@ -279,7 +279,7 @@ function Details({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={labels["admin.media.details"]} onClick={(e) => e.stopPropagation()} className="sheet max-h-[92vh] w-full max-w-3xl overflow-y-auto !rounded-b-none p-5 sm:!rounded-3xl sm:p-7">
+      <div role="dialog" aria-modal="true" aria-label={labels["admin.media.details"]} onClick={(e) => e.stopPropagation()} className="sheet max-h-[92vh] w-full max-w-3xl overflow-y-auto p-5 sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-2xl">{labels["admin.media.details"]}</h2>
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-medium hover:bg-slate-100">
@@ -340,7 +340,7 @@ function Details({
               </button>
             </form>
             {message ? (
-              <p role={message.ok ? "status" : "alert"} className={`rounded-lg border p-3 text-sm ${message.ok ? "border-green-300 bg-green-50 text-green-800" : "border-red-300 bg-red-50 text-red-800"}`}>
+              <p role={message.ok ? "status" : "alert"} className={`border p-3 text-sm ${message.ok ? "border-green-300 bg-green-50 text-green-800" : "border-red-300 bg-red-50 text-red-800"}`}>
                 {message.text}
               </p>
             ) : null}

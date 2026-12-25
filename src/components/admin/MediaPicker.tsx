@@ -84,7 +84,7 @@ export function MediaPicker({
 
       {open ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center sm:p-6" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label={kind === "video" ? labels["admin.media.pickVideoTitle"] : labels["admin.media.pickTitle"]} onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl bg-slate-50 p-5 sm:rounded-3xl sm:p-7">
+          <div role="dialog" aria-modal="true" aria-label={kind === "video" ? labels["admin.media.pickVideoTitle"] : labels["admin.media.pickTitle"]} onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-4xl overflow-y-auto bg-slate-50 p-5 sm:p-7">
             <div className="mb-4 flex items-start justify-between gap-4">
               <h2 className="text-2xl">{kind === "video" ? labels["admin.media.pickVideoTitle"] : labels["admin.media.pickTitle"]}</h2>
               <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm font-medium hover:bg-slate-200">
