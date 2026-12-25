@@ -19,6 +19,7 @@ import { getLearningMap, getPreviewMap, listMyCourses } from "@/server/portal/ma
 import { listNoticesForStudent } from "@/server/portal/notices";
 import { lastSevenDays, learningStreak } from "@/server/portal/time";
 import { friendlyTime } from "@/server/portal/when";
+import { getContact } from "@/server/settings/contact";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: getT(await getLang())("portal.nav.dashboard") };
@@ -58,7 +59,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [courses, pending] = await Promise.all([listMyCourses(user.id), listPendingOrders(user.id)]);
   const course = courses.find((c) => c.slug === wanted) ?? courses[0];
   const previewSlug = course ? null : (pending[0]?.courseSlug ?? (await getFeaturedSlug()));
-  const [map, week, streak, sessions, feedback, open, answers, notices] = await Promise.all([
+  const [map, week, streak, sessions, feedback, open, answers, notices, contact] = await Promise.all([
     course ? getLearningMap(user, course.id) : previewSlug ? getPreviewMap(previewSlug) : null,
     lastSevenDays(user.id),
     learningStreak(user.id),
@@ -67,6 +68,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     nextOpenAssignment(user.id),
     listAnswers(user.id),
     listNoticesForStudent(user.id, 4),
+    getContact(),
   ]);
   const next = map?.next ?? null;
   const slug = map ? encodeURIComponent(map.slug) : "";
@@ -112,6 +114,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       );
     }
     const order = pending[0];
+    const payment = order ? contact.payment : "";
     const over = order ? t("portal2.job.pending") : t("portal2.job.hello").replace("{name}", user.name);
     if (!map) return <Job over={over} title={order ? order.courseTitle : t("portal2.job.noCourse")} under={t(order ? "portal2.job.pendingSub" : "portal2.job.noCourseSub")}>{null}</Job>;
     return (
@@ -120,7 +123,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         title={order ? order.courseTitle : t(next ? "portal2.job.free" : "portal2.job.pick")}
         under={
           <>
-            {order ? <span className="block">{t("portal2.job.pendingSub")}</span> : <span className="block">{map.title}</span>}
+            {order ? <><span className="block">{t("portal2.job.pendingSub")}</span>{payment ? <span className="my-2 block whitespace-pre-line break-words border-l-2 border-white/60 pl-4">{payment}</span> : null}</> : <span className="block">{map.title}</span>}
             {next ? (
               <span className="block">
                 {t("portal2.job.freeLesson")} {next.title}

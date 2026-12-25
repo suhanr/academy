@@ -17,7 +17,7 @@ export const AUDIT_ACTIONS = [
   "notice.create", "notice.delete",
   "assignment.create", "assignment.delete", "submission.grade",
   "report.resolve", "report.delete", "courseRequest.status", "courseRequest.delete",
-  "admin.create", "twoStep.on", "twoStep.off", "twoStep.codes",
+  "settings.contact", "admin.create", "twoStep.on", "twoStep.off", "twoStep.codes",
   "backup.password", "backup.start", "backup.download",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

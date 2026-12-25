@@ -127,6 +127,7 @@ export const securityBn: Record<keyof typeof securityEn, string> = {
   "security.audit.order.paid": "“{what}” এর অর্ডারে টাকা পাওয়া গেছে বলে লিখেছেন।",
   "security.audit.order.cancel": "“{what}” এর অর্ডার বাতিল করেছেন।",
   "security.audit.enrollment.manual": "“{what}” কে নিজে হাতে কোর্সে ভর্তি করেছেন।",
+  "security.audit.settings.contact": "যোগাযোগ বা টাকা পাঠানোর নিয়ম বদলেছেন।",
   "security.audit.notice.create": "“{what}” নোটিশ দিয়েছেন।",
   "security.audit.notice.delete": "একটি নোটিশ মুছে ফেলেছেন।",
   "security.audit.assignment.create": "“{what}” অ্যাসাইনমেন্ট যোগ করেছেন।",

@@ -443,7 +443,7 @@ export const bn: Record<MessageKey, string> = {
   "admin.settings.hero.thumb": "ভিডিওর ছবি",
   "admin.settings.save": "সেভ করুন",
   "admin.settings.saving": "সেভ হচ্ছে...",
-  "admin.settings.saved": "সেভ হয়েছে। হোম পেজে এখনই দেখা যাবে।",
+  "admin.settings.saved": "সেভ হয়েছে। সাইটে এখনই দেখা যাবে।",
   "admin.nav.media": "মিডিয়া",
   "admin.media.title": "মিডিয়া লাইব্রেরি",
   "admin.media.intro": "ছবি ও ভিডিও একবার আপলোড করুন, তারপর যেখানে খুশি ব্যবহার করুন: কোর্সের কভার, ইনস্ট্রাক্টরের ছবি ও হোম পেজের ভিডিও। এখানে ফাইল বদলালে বা রিপ্লেস করলে যেখানে ব্যবহার হচ্ছে সবখানে বদলে যাবে।",

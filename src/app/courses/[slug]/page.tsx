@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { HeroMotion } from "@/components/art/HeroMotion";
+import { ContactLines } from "@/components/ContactLines";
 import { priceLabel } from "@/components/CourseCardView";
 import { EnrollButton } from "@/components/EnrollButton";
 import { Faq } from "@/components/Faq";
@@ -30,6 +31,7 @@ import { isEnrolled } from "@/server/enrollment/service";
 import { getFeaturedSlug } from "@/server/home/featured";
 import { getCourseOutline } from "@/server/home/outline";
 import { getPendingOrder } from "@/server/payments/orders";
+import { getContact, type Contact } from "@/server/settings/contact";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -150,7 +152,7 @@ export default async function CoursePage(props: Props) {
                   <div className={`flex flex-col gap-3 ${waiting ? "" : "min-[430px]:flex-row min-[430px]:items-start"}`}>
                     <div className="flex-1">
                       {waiting ? (
-                        <Waiting title={t("enroll.pendingTitle")} body={t("enroll.pendingBody")} steps={t("public.course.seeSteps")} />
+                        <Waiting title={t("enroll.pendingTitle")} body={t("enroll.pendingBody")} steps={t("public.course.seeSteps")} pay={<HowToPay contact={await getContact()} t={t} />} />
                       ) : user && !owned ? (
                         <EnrollButton
                           action={enrollAction.bind(null, course.id)}
@@ -329,7 +331,23 @@ function Facts({ title, items, wide = false }: { title: string; items: string[];
 }
 
 /** The order is with the trainer: said calmly, where the button was. */
-function Waiting({ title, body, steps }: { title: string; body: string; steps: string }) {
+/** What the owner wrote about sending the money, and where to ask. */
+function HowToPay({ contact, t }: { contact: Contact; t: (key: MessageKey) => string }) {
+  if (!contact.payment && !contact.phone && !contact.email) return null;
+  return (
+    <div className="mt-4 border-t border-slate-950/16 pt-4 text-[16px]">
+      {contact.payment ? (
+        <>
+          <p className="font-medium">{t("public.contact.pay")}</p>
+          <p className="mt-1 whitespace-pre-line break-words leading-[1.6] text-[#303a49]">{contact.payment}</p>
+        </>
+      ) : null}
+      <ContactLines contact={contact} t={t} className={contact.payment ? "mt-2" : ""} />
+    </div>
+  );
+}
+
+function Waiting({ title, body, steps, pay }: { title: string; body: string; steps: string; pay: ReactNode }) {
   return (
     <div role="status" className="bg-white p-5 text-slate-950">
       <p className="flex items-center gap-3 text-[18px] font-medium">
@@ -337,6 +355,7 @@ function Waiting({ title, body, steps }: { title: string; body: string; steps: s
         {title}
       </p>
       <p className="mt-2 text-[16px] leading-[1.6] text-[#3f4654]">{body}</p>
+      {pay}
       <a href="#steps" className="mt-2 inline-flex min-h-11 items-center text-[16px] font-medium text-brand-600 underline underline-offset-4 hover:text-brand-700">
         {steps}
       </a>

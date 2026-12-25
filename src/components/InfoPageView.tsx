@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { ContactLines } from "@/components/ContactLines";
 import { PageHead } from "@/components/home/Section";
 import { Icon } from "@/components/ui/Icon";
 import { PAGES, type PageKey } from "@/content/pages";
 import { getLang, getT } from "@/lib/i18n";
 import { pageMeta, SITE_NAME } from "@/lib/page-meta";
+import { getContact } from "@/server/settings/contact";
 
 export async function infoPageMeta(key: PageKey) {
   const lang = await getLang();
@@ -16,6 +18,7 @@ export async function InfoPageView({ page: key }: { page: PageKey }) {
   const lang = await getLang();
   const t = getT(lang);
   const page = PAGES[key][lang];
+  const contact = await getContact();
   const number = new Intl.NumberFormat(lang === "bn" ? "bn-BD" : "en-US", { minimumIntegerDigits: 2, useGrouping: false });
   const parts = page.sections.map((s, i) => ({ ...s, id: `part-${i + 1}`, num: number.format(i + 1) }));
   return (
@@ -52,6 +55,12 @@ export async function InfoPageView({ page: key }: { page: PageKey }) {
               </div>
             </section>
           ))}
+          {contact.phone || contact.email ? (
+            <section aria-labelledby="contact-title" className="mb-12 bg-white p-6 text-[17px] tb:p-8">
+              <h2 id="contact-title" className="mb-2 text-[22px] font-medium">{t("public.contact.title")}</h2>
+              <ContactLines contact={contact} t={t} />
+            </section>
+          ) : null}
           {key === "about" ? (
             <Link href="/courses" className="flex min-h-[60px] w-full items-center justify-between gap-4 bg-ink px-6 text-lg font-medium text-white transition-colors hover:bg-brand-600 tb:w-[400px]">
               {t("public.faq.look")}

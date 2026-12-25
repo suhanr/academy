@@ -443,7 +443,7 @@ export const en = {
   "admin.settings.hero.thumb": "Video thumbnail",
   "admin.settings.save": "Save",
   "admin.settings.saving": "Saving...",
-  "admin.settings.saved": "Saved. The home page shows it now.",
+  "admin.settings.saved": "Saved. The site shows it now.",
   "admin.nav.media": "Media",
   "admin.media.title": "Media library",
   "admin.media.intro": "Upload images and videos once and use them anywhere: course covers, instructor photos and the home page video. Change or replace a file here and everything using it updates.",

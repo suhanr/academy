@@ -125,6 +125,7 @@ export const securityEn = {
   "security.audit.order.paid": "marked the order of “{what}” as paid.",
   "security.audit.order.cancel": "cancelled the order of “{what}”.",
   "security.audit.enrollment.manual": "enrolled “{what}” in a course by hand.",
+  "security.audit.settings.contact": "changed the contact details or how to pay.",
   "security.audit.notice.create": "posted the notice “{what}”.",
   "security.audit.notice.delete": "deleted a notice.",
   "security.audit.assignment.create": "added the assignment “{what}”.",
