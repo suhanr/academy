@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { LESSON_BLOCKS, type LessonBlockKind } from "@/lib/lesson-blocks";
 import { setLessonMinutesAction } from "@/server/builder/actions";
 import { EMPTY_INFO, findLesson, hasContent, LIMITS, patchLesson } from "@/server/builder/model";
-import { AddMenu, BLOCK, HIT, Name, NumberField, Sheet, Switch } from "./bits";
+import { AddMenu, BLOCK, FIELD, HIT, Name, NumberField, Sheet, Switch } from "./bits";
 import { useBuilder, useEnv, type BuilderKey } from "./context";
 import { placeBlock, removeBlock } from "./editing";
 import { FileEditor } from "./FileEditor";
@@ -45,6 +45,14 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
     };
   }, [store, lessonId, round, epoch]);
 
+  // The buttons above the text stick right below this header, however high it is.
+  const head = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const watch = new ResizeObserver(() => el.parentElement?.style.setProperty("--head", `${el.offsetHeight}px`));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
   const at = findLesson(doc, lessonId);
   if (!at) return null;
   const { lesson, module } = at;
@@ -60,8 +68,9 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
 
   return (
     <Sheet side label={t("builder.drawer.label", { name: lesson.title || t("builder.lesson.unnamed") })} onClose={onClose} className={wide}>
-      <header className="sticky top-0 z-20 bg-white shadow-card">
-        <div className="flex items-start gap-1 pl-4 pr-1 pt-3 tb:pl-7 tb:pr-3">
+      {/* On phones the header scrolls away, so that a long text has the whole screen; only the cross stays. */}
+      <header ref={head} className="z-20 bg-white shadow-card tb:sticky tb:top-0">
+        <div className="flex items-start gap-1 pl-4 pr-14 pt-3 tb:pl-7 tb:pr-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] text-slate-600">{t("builder.drawer.where", { n: num(doc.modules.indexOf(module) + 1), name: module.title || t("builder.module.unnamed") })}</p>
             <Name
@@ -74,7 +83,7 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
               onChange={(title) => store.change(patchLesson(store.doc, lessonId, { title }), `title:${lessonId}`)}
             />
           </div>
-          <button type="button" autoFocus aria-label={t("builder.close")} onClick={onClose} className="grid h-12 w-12 shrink-0 cursor-pointer place-items-center text-slate-600 hover:text-brand-600">
+          <button type="button" autoFocus aria-label={t("builder.close")} onClick={onClose} className="grid h-12 w-12 shrink-0 cursor-pointer place-items-center bg-white text-slate-600 hover:text-brand-600 max-tb:fixed max-tb:right-0 max-tb:top-0 max-tb:z-30">
             <Icon name="close" className="h-6 w-6" />
           </button>
         </div>
@@ -96,11 +105,11 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
               {t("builder.add")}
             </AddMenu>
           ) : null}
+          <SaveNote className="ml-auto" />
         </div>
       </header>
 
       <div className="px-4 pb-24 pt-5 tb:px-7">
-        <SaveNote className="mb-3" />
         {!active ? (
           <section>
             <h2 className="jost text-[26px] normal-case">{t("builder.drawer.pick")}</h2>
@@ -137,6 +146,10 @@ export function LessonDrawer({ lessonId, kind, onGo, onClose, children }: { less
         )}
 
         <section aria-label={t("builder.drawer.settings")} className="mt-8 grid gap-5 bg-white p-5 tb:grid-cols-[minmax(0,1fr)_auto] tb:gap-10">
+          <label className="block tb:col-span-2">
+            <span className="mb-1.5 block text-[15px] font-medium">{t("builder.intro.label")}</span>
+            <textarea rows={2} value={lesson.intro} maxLength={500} placeholder={t("builder.intro.hint")} onChange={(e) => store.change(patchLesson(store.doc, lessonId, { intro: e.target.value }), `intro:${lessonId}`)} className={`${FIELD} resize-none [field-sizing:content]`} />
+          </label>
           <Switch on={lesson.isFreePreview} label={t("builder.free.label")} hint={t("builder.free.hint")} onChange={(isFreePreview) => store.change(patchLesson(store.doc, lessonId, { isFreePreview }))} />
           <Minutes key={lessonId} lessonId={lessonId} durationSec={info.durationSec} fromVideo={info.video?.durationSec ?? null} />
         </section>

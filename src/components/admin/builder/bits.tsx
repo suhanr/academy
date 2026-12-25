@@ -255,8 +255,8 @@ export function Sheet({ label, side = false, onClose, className = "", children }
         e.preventDefault();
         if (e.target === e.currentTarget) onClose();
       }}
-      // Some browsers close on a second Escape whatever we say.
-      onClose={onClose}
+      // Some browsers close on a second Escape whatever we say. A dialog inside this one reports here too.
+      onClose={(e) => e.target === e.currentTarget && !e.currentTarget.open && onClose()}
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
       className={`fixed inset-0 overflow-y-auto overscroll-contain bg-paper p-0 text-slate-950 backdrop:bg-ink/60 ${place} ${className}`}
     >
@@ -290,7 +290,7 @@ export function AskDialog({ question, onAnswer }: { question: Question; onAnswer
 export function ToastView({ say, onDone }: { say: Say | null; onDone: () => void }) {
   const { t } = useEnv();
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-3 bottom-4 z-[80] flex justify-center">
+    <div role="status">
       {say ? (
         <div className="pointer-events-auto flex max-w-[34rem] items-center gap-2 bg-ink py-1 pl-5 pr-1 text-[15px] text-white shadow-lift">
           <span className="py-2.5 leading-snug">{say.text}</span>

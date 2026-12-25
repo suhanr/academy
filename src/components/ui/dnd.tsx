@@ -35,12 +35,16 @@ export function useDnd(onDrop: (d: Drag, to: Drop) => void) {
       setOver((o) => (o?.list === s.to?.list && o?.index === s.to?.index ? o : s.to));
       setDrag({ ...d, x: s.x, y: s.y });
     };
-    // Near the top or bottom edge the page scrolls along.
+    // Near the top or bottom edge the page scrolls along (or the sheet the drag started in). Not for
+    // a drag that only starts there, like one from a bar at the top: it has to head for the edge.
+    const box = (e.currentTarget as Element).closest("[data-scroll]") ?? window;
+    const zone = (y: number) => (y < 150 ? -1 : y > innerHeight - 90 ? 1 : 0);
+    let resting = zone(from.y);
     const scroll = () => {
-      const edge = 90;
-      const v = s.y < edge + 60 ? -1 : s.y > innerHeight - edge ? 1 : 0;
-      if (s.moved && v) {
-        window.scrollBy({ top: v * 11, behavior: "instant" });
+      const v = zone(s.y);
+      if (v !== resting || (s.y - from.y) * v > 24) resting = 0;
+      if (s.moved && v && !resting) {
+        box.scrollBy({ top: v * 11, behavior: "instant" });
         update();
       }
       s.raf = requestAnimationFrame(scroll);
@@ -58,15 +62,23 @@ export function useDnd(onDrop: (d: Drag, to: Drop) => void) {
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", up);
       removeEventListener("pointercancel", cancel);
+      removeEventListener("keydown", escape, true);
       if (commit && s.moved && s.to) onDrop(d, s.to);
       setDrag(null);
       setOver(null);
     };
     const up = end(true);
     const cancel = end(false);
+    const escape = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      cancel();
+    };
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
     addEventListener("pointercancel", cancel);
+    addEventListener("keydown", escape, true);
   };
 
   const ghost = drag ? (

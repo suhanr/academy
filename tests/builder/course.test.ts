@@ -7,9 +7,9 @@ import { moveLesson, moveModule, newId, patchLesson, patchModule, type BuilderLe
 import { deleteCourse } from "@/server/courses/service";
 import { lessonFileSize, writeLessonFile } from "@/server/files/storage";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
-import { load, outline, useTempVideoDir } from "./helpers";
+import { load, outline, withTempVideoDir } from "./helpers";
 
-const videoDir = useTempVideoDir();
+const videoDir = withTempVideoDir();
 let actorId: string;
 let courseId: string;
 
@@ -19,7 +19,7 @@ beforeEach(async () => {
   courseId = (await makeCourse({ title: "Course", lessons: 3 })).id;
 });
 
-const lesson = (title: string, over: Partial<BuilderLesson> = {}): BuilderLesson => ({ id: newId(), title, blocks: [], isFreePreview: false, ...over });
+const lesson = (title: string, over: Partial<BuilderLesson> = {}): BuilderLesson => ({ id: newId(), title, intro: "", blocks: [], isFreePreview: false, ...over });
 const mod = (title: string, ...lessons: BuilderLesson[]): BuilderModule => ({ id: newId(), title, subtitle: "", lessons });
 const code = (c: string) => ({ name: "CourseError", code: c });
 const actions = async () => (await db.auditLog.findMany({ select: { action: true } })).map((a) => a.action).sort();
@@ -27,7 +27,7 @@ const actions = async () => (await db.auditLog.findMany({ select: { action: true
 describe("getBuilderCourse", () => {
   it("returns facts, structure and what each lesson holds", async () => {
     const [a, b] = await db.lesson.findMany({ orderBy: { position: "asc" } });
-    await db.lesson.update({ where: { id: a!.id }, data: { description: "Old text", blocks: ["QUIZ"] } });
+    await db.lesson.update({ where: { id: a!.id }, data: { body: "Text", description: "In short", blocks: ["QUIZ"] } });
     await db.quiz.create({ data: { lessonId: b!.id, questions: { create: [{ text: "?", options: ["a", "b"], correctIndex: 0, position: 0 }] } } });
     const student = await makeUser();
     await db.lessonProgress.create({ data: { lessonId: a!.id, userId: student.id } });
@@ -37,6 +37,7 @@ describe("getBuilderCourse", () => {
     expect(outline(c.doc.modules)).toEqual(["Module 1: Lesson 1, Lesson 2, Lesson 3"]);
     // Placed blocks first, then content that was never placed.
     expect(c.doc.modules[0]!.lessons.map((l) => l.blocks)).toEqual([["QUIZ", "TEXT"], ["QUIZ"], []]);
+    expect(c.doc.modules[0]!.lessons.map((l) => l.intro)).toEqual(["In short", "", ""]);
     expect(c.info[a!.id]).toMatchObject({ text: true, questions: 0, students: 1, video: null });
     expect(c.info[b!.id]).toMatchObject({ text: false, questions: 1, students: 0 });
   });
@@ -109,6 +110,32 @@ describe("saveCourse: structure", () => {
     expect((await load(courseId)).doc).toEqual(moved);
     const after = new Map((await db.lesson.findMany({ select: { id: true, updatedAt: true } })).map((l) => [l.id, l.updatedAt.getTime()]));
     expect(before.filter((l) => after.get(l.id) !== l.updatedAt.getTime())).toHaveLength(1);
+  });
+});
+
+describe("lessons from before the builder, with their text in `description`", () => {
+  const row = (id: string) => db.lesson.findUniqueOrThrow({ where: { id }, select: { body: true, description: true, blocks: true } });
+
+  it("shows the description as text, and the first save of the list moves it to the text", async () => {
+    const [old] = await db.lesson.findMany({ orderBy: { position: "asc" } });
+    await db.lesson.update({ where: { id: old!.id }, data: { description: "Long reading text " } });
+    const { doc, revision, info } = await load(courseId);
+    expect(info[old!.id]!.text).toBe(true);
+    expect(doc.modules[0]!.lessons[0]).toMatchObject({ intro: "", blocks: ["TEXT"] });
+    await saveCourse(courseId, { revision, modules: patchModule(doc, doc.modules[0]!.id, { title: "M" }).modules }, actorId);
+    expect(await row(old!.id)).toEqual({ body: "Long reading text ", description: null, blocks: ["TEXT"] });
+    expect((await load(courseId)).info[old!.id]!.text).toBe(true);
+  });
+
+  it("a short intro next to placed blocks is not text, is kept, and can be edited", async () => {
+    const [l] = await db.lesson.findMany({ orderBy: { position: "asc" } });
+    await db.lesson.update({ where: { id: l!.id }, data: { description: "Intro", blocks: ["VIDEO", "TEXT"] } });
+    const { doc, revision, info } = await load(courseId);
+    expect(info[l!.id]!.text).toBe(false);
+    const saved = await saveCourse(courseId, { revision, modules: patchLesson(doc, l!.id, { title: "New name" }).modules }, actorId);
+    expect(await row(l!.id)).toEqual({ body: "", description: "Intro", blocks: ["VIDEO", "TEXT"] });
+    await saveCourse(courseId, { revision: saved.revision, modules: patchLesson((await load(courseId)).doc, l!.id, { intro: "" }).modules }, actorId);
+    expect((await row(l!.id)).description).toBeNull();
   });
 });
 

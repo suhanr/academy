@@ -4,7 +4,7 @@ import { findLesson, hasContent, LIMITS, newId, patchLesson, patchModule, type B
 import { clearBlockAction } from "@/server/builder/actions";
 import { BLOCK } from "./bits";
 import type { Env } from "./context";
-import type { ContentKind } from "./store";
+
 import { fileFor } from "./uploads";
 
 // What the trainer can do to modules and lessons, shared by the list, the drawer and the keyboard.
@@ -31,7 +31,7 @@ export function addLesson(env: Env, moduleId: string, after?: string): string | 
   const { store } = env;
   const target = store.doc.modules.find((m) => m.id === moduleId);
   if (!target || store.doc.modules.reduce((n, m) => n + m.lessons.length, 0) >= LIMITS.lessons) return null;
-  const lesson: BuilderLesson = { id: newId(), title: "", blocks: [], isFreePreview: false };
+  const lesson: BuilderLesson = { id: newId(), title: "", intro: "", blocks: [], isFreePreview: false };
   const lessons = [...target.lessons];
   lessons.splice(after ? lessons.findIndex((l) => l.id === after) + 1 : lessons.length, 0, lesson);
   changeAndFocus(env, patchModule(store.doc, moduleId, { lessons }), nameId(lesson.id));
@@ -107,14 +107,8 @@ export async function removeBlock(env: Env, lessonId: string, kind: LessonBlockK
   const at = findLesson(store.doc, lessonId);
   if (!at) return false;
   const what = t(BLOCK[kind].label);
-  const placed = () => {
-    const now = findLesson(store.doc, lessonId);
-    return patchLesson(store.doc, lessonId, { blocks: now?.lesson.blocks.filter((b) => b !== kind) ?? [] });
-  };
-  const drafts = store.state.drafts[`${lessonId}/${kind}`] !== undefined;
-  const sending = store.state.uploads.some((u) => u.lessonId === lessonId && u.kind === kind);
-  if (!hasContent(store.info(lessonId))[kind] && !drafts && !sending) {
-    store.change(placed());
+  if (!store.holds(lessonId, kind)) {
+    store.change(patchLesson(store.doc, lessonId, { blocks: at.lesson.blocks.filter((b) => b !== kind) }));
     env.toast({ text: t("builder.block.removed", { what }), action: { label: t("builder.undo"), run: () => store.undo() } });
     return true;
   }
@@ -129,7 +123,7 @@ export async function removeBlock(env: Env, lessonId: string, kind: LessonBlockK
   });
   if (!yes) return false;
   for (const u of store.state.uploads) if (u.lessonId === lessonId && u.kind === kind) uploads.cancel(u.id);
-  store.drop(lessonId, kind as ContentKind);
+  store.drop(lessonId, kind);
   if (hasContent(store.info(lessonId))[kind]) {
     const result = await store.alone(() => clearBlockAction(lessonId, kind)).catch(() => null);
     if (!result?.ok) {
@@ -140,8 +134,7 @@ export async function removeBlock(env: Env, lessonId: string, kind: LessonBlockK
     if (kind === "VIDEO") void store.refresh();
     await store.openLesson(lessonId);
   }
-  // Not an undo step: undo would only bring back an empty place.
-  store.change(placed());
+  store.removeBlock(lessonId, kind);
   env.toast({ text: t("builder.block.removed", { what }) });
   return true;
 }

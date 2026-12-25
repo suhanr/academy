@@ -6,7 +6,7 @@ import { getBuilderCourse } from "@/server/builder/course";
 import type { BuilderCourse, BuilderModule } from "@/server/builder/model";
 
 /** Points VIDEO_DIR at a fresh folder for the tests of this file. Returns a getter: it exists only once they run. */
-export function useTempVideoDir(): () => string {
+export function withTempVideoDir(): () => string {
   let dir = "";
   const before = process.env.VIDEO_DIR;
   beforeAll(async () => {

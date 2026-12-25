@@ -21,7 +21,8 @@ export type Facts = {
   requirements: string;
   sequential: boolean;
 };
-export type BuilderLesson = { id: string; title: string; blocks: LessonBlockKind[]; isFreePreview: boolean };
+/** `intro`: one or two lines under the lesson's name. The reading text is content, not part of this. */
+export type BuilderLesson = { id: string; title: string; intro: string; blocks: LessonBlockKind[]; isFreePreview: boolean };
 export type BuilderModule = { id: string; title: string; subtitle: string; lessons: BuilderLesson[] };
 /** The part that saves itself and can be undone. */
 export type CourseDoc = { facts: Facts; modules: BuilderModule[] };
@@ -73,7 +74,7 @@ export function isPrecious(i: LessonInfo | undefined): boolean {
 /** What stands between the course and publishing: lists of lesson ids. */
 export type PublishProblems = { noName: boolean; noLessons: boolean; unnamed: string[]; empty: string[]; processing: string[] };
 
-export function publishProblems(doc: { facts: { title: string }; modules: BuilderModule[] }, info: Record<string, LessonInfo>): PublishProblems {
+export function publishProblems(doc: { facts: { title: string }; modules: Array<{ lessons: Array<{ id: string; title: string }> }> }, info: Record<string, LessonInfo>): PublishProblems {
   const lessons = doc.modules.flatMap((m) => m.lessons);
   const notReady = lessons.filter((l) => !isReady(info[l.id] ?? EMPTY_INFO));
   const processing = notReady.filter((l) => info[l.id]?.video?.status === "PROCESSING");
@@ -90,6 +91,17 @@ export function canPublish(p: PublishProblems): boolean {
   return !p.noName && !p.noLessons && p.unnamed.length === 0 && p.empty.length === 0 && p.processing.length === 0;
 }
 
+/** Lessons with an empty place for something: fine to publish (students never see it), good to know. */
+export function openPlaces(modules: BuilderModule[], info: Record<string, LessonInfo>): string[] {
+  return modules.flatMap((m) => m.lessons).filter((l) => isReady(info[l.id] ?? EMPTY_INFO) && l.blocks.some((k) => !hasContent(info[l.id] ?? EMPTY_INFO)[k])).map((l) => l.id);
+}
+
+/**
+ * Before the builder a lesson had no blocks, and its `description` was its reading text. Such a
+ * lesson keeps working as it is; the first save of the course's list moves that text to `body`.
+ */
+export const hasOldText = (l: { blocks: readonly unknown[]; body: string; description: string | null }): boolean => l.blocks.length === 0 && l.body.trim() === "" && !!l.description?.trim();
+
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 /** Ids are made in the browser, so a new row can be edited, moved and undone before it was ever saved. */
 export function newId(): string {
@@ -100,9 +112,9 @@ export function newId(): string {
 }
 
 export function findLesson(doc: CourseDoc, id: string): { module: BuilderModule; lesson: BuilderLesson; index: number } | null {
-  for (const module of doc.modules) {
-    const index = module.lessons.findIndex((l) => l.id === id);
-    if (index >= 0) return { module, lesson: module.lessons[index]!, index };
+  for (const m of doc.modules) {
+    const index = m.lessons.findIndex((l) => l.id === id);
+    if (index >= 0) return { module: m, lesson: m.lessons[index]!, index };
   }
   return null;
 }
@@ -143,13 +155,20 @@ export function moveModule(doc: CourseDoc, id: string, index: number): CourseDoc
 
 export const sameDoc = (a: CourseDoc, b: CourseDoc): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
+/** What was deleted for good. */
+export type Gone = { lessons?: ReadonlySet<string>; moduleId?: string; block?: { lessonId: string; kind: LessonBlockKind } };
+
 /**
  * Rewrites an undo step after something was deleted for good, so that going back never shows an
  * empty shell in its place. Lessons that sat in a deleted module but still exist move to its neighbour.
  */
-export function forget(step: CourseDoc, gone: { lessons: ReadonlySet<string>; moduleId?: string }): CourseDoc {
-  const modules = step.modules.map((m) => (m.lessons.some((l) => gone.lessons.has(l.id)) ? { ...m, lessons: m.lessons.filter((l) => !gone.lessons.has(l.id)) } : m));
-  const at = modules.findIndex((m) => m.id === gone.moduleId);
+export function forget(step: CourseDoc, { lessons, moduleId, block }: Gone): CourseDoc {
+  if (block) {
+    const at = findLesson(step, block.lessonId);
+    return at?.lesson.blocks.includes(block.kind) ? patchLesson(step, block.lessonId, { blocks: at.lesson.blocks.filter((k) => k !== block.kind) }) : step;
+  }
+  const modules = step.modules.map((m) => (m.lessons.some((l) => lessons?.has(l.id)) ? { ...m, lessons: m.lessons.filter((l) => !lessons?.has(l.id)) } : m));
+  const at = modules.findIndex((m) => m.id === moduleId);
   if (at < 0) return { ...step, modules };
   const [dropped] = modules.splice(at, 1);
   const heir = Math.min(at, modules.length - 1);
@@ -157,12 +176,18 @@ export function forget(step: CourseDoc, gone: { lessons: ReadonlySet<string>; mo
   return { ...step, modules };
 }
 
-/** What undo really shows: the earlier step, but never without a lesson that `holds` something. */
-export function stepBack(step: CourseDoc, now: CourseDoc, holds: (lessonId: string) => boolean): CourseDoc {
+/** What undo really shows: the earlier step, but never without a lesson or a block that `holds` something. */
+export function stepBack(step: CourseDoc, now: CourseDoc, holds: (lessonId: string, kind?: LessonBlockKind) => boolean): CourseDoc {
   let out = step;
   for (const m of now.modules) {
     for (const l of m.lessons) {
-      if (!holds(l.id) || findLesson(out, l.id)) continue;
+      const then = findLesson(out, l.id)?.lesson;
+      if (then) {
+        const kept = l.blocks.filter((k) => !then.blocks.includes(k) && holds(l.id, k));
+        if (kept.length > 0) out = patchLesson(out, l.id, { blocks: [...then.blocks, ...kept] });
+        continue;
+      }
+      if (!holds(l.id)) continue;
       const home = out.modules.find((x) => x.id === m.id);
       out = home ? patchModule(out, m.id, { lessons: [...home.lessons, l] }) : { ...out, modules: [...out.modules, { ...m, lessons: [l] }] };
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useSyncExternalStore } from "react";
+import type { CategoryKey, LevelKey } from "@/lib/catalog-meta";
 import { formatNumber } from "@/lib/format";
 import type { Lang, MessageKey } from "@/lib/i18n";
 import type { builderEn } from "@/lib/i18n/areas/builder.en";
@@ -11,6 +12,7 @@ import type { Uploads } from "./uploads";
 // Client component: it must not import src/lib/i18n. The server page passes translated labels.
 
 export type BuilderKey = keyof typeof builderEn;
+export type TextKey = BuilderKey | `category.${CategoryKey}` | `level.${LevelKey}`;
 type Vars = Record<string, string | number>;
 export type Question = { title: string; body?: string; points?: string[]; yes: string; danger?: boolean };
 export type Say = { text: string; action?: { label: string; run: () => void } };
@@ -21,7 +23,7 @@ export type Env = {
   lang: Lang;
   media: MediaLabels;
   /** A text of the builder; `{name}` is filled from `vars`, numbers in the page's digits. */
-  t: (key: BuilderKey, vars?: Vars) => string;
+  t: (key: TextKey, vars?: Vars) => string;
   /** The message for an error key of a server action. */
   error: (key: MessageKey) => string;
   num: (n: number) => string;

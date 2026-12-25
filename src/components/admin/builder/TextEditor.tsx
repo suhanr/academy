@@ -54,7 +54,7 @@ export function TextEditor({ lessonId, text }: { lessonId: string; text: string 
       </div>
       <div className="grid items-start gap-5 dt:grid-cols-2">
         <div className={view === "write" ? "" : "hidden dt:block"}>
-          <div role="toolbar" aria-label={t("builder.text.tools")} className="sticky top-[8.75rem] z-10 flex flex-wrap gap-px border border-b-0 border-slate-300 bg-white p-1">
+          <div role="toolbar" aria-label={t("builder.text.tools")} className="sticky top-0 z-10 flex gap-px border border-b-0 border-slate-300 bg-white p-1 max-tb:overflow-x-auto max-tb:pr-12 tb:top-(--head) tb:flex-wrap">
             {TOOLS.map((x) => (
               <button
                 key={x.mark}
@@ -62,13 +62,13 @@ export function TextEditor({ lessonId, text }: { lessonId: string; text: string 
                 // Keeps the selection in the text.
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => area.current && apply(applyMark(value, area.current.selectionStart, area.current.selectionEnd, x.mark, num))}
-                className="flex h-11 cursor-pointer items-center gap-2 px-2.5 text-[15px] text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+                className="flex h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 text-[15px] text-slate-700 hover:bg-brand-50 hover:text-brand-700"
               >
-                <span aria-hidden="true" className="min-w-4 text-center font-mono text-[13px] font-semibold text-brand-600">{x.sign}</span>
+                <span aria-hidden="true" className="min-w-3 text-center font-mono text-[13px] font-semibold text-brand-600">{x.sign}</span>
                 {t(x.label)}
               </button>
             ))}
-            <button type="button" onClick={() => setPicking(true)} className="flex h-11 cursor-pointer items-center gap-2 px-2.5 text-[15px] text-slate-700 hover:bg-brand-50 hover:text-brand-700">
+            <button type="button" onClick={() => setPicking(true)} className="flex h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 text-[15px] text-slate-700 hover:bg-brand-50 hover:text-brand-700">
               <Icon name="image" className="h-4 w-4 text-brand-600" />
               {t("builder.text.picture")}
             </button>

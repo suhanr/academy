@@ -12,6 +12,7 @@ import { deleteQuiz, getQuizForEdit, saveQuiz } from "@/server/learning/quiz";
 import type { QuizQuestionInput } from "@/server/learning/quiz-text";
 import { deleteVideo } from "@/server/video/upload";
 import { fileKind } from "./file-type";
+import { hasOldText } from "./model";
 
 // The content behind a lesson's blocks, one lesson at a time. No role checks here: the guarded
 // actions and routes do that.
@@ -30,11 +31,11 @@ export const MAX_LESSON_FILES = 20;
 const digest = (value: unknown): string => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 20);
 const versioned = <T>(data: T): Versioned<T> => ({ version: digest(data), data });
 
-/** Older lessons keep their reading text in `description`; it moves to `body` with the first edit. */
 async function readText(lessonId: string): Promise<{ text: string; old: boolean } | null> {
-  const l = await db.lesson.findUnique({ where: { id: lessonId }, select: { body: true, description: true } });
+  const l = await db.lesson.findUnique({ where: { id: lessonId }, select: { body: true, description: true, blocks: true } });
   if (!l) return null;
-  return l.body.trim() === "" && l.description?.trim() ? { text: l.description, old: true } : { text: l.body, old: false };
+  const old = hasOldText(l);
+  return { text: old ? l.description! : l.body, old };
 }
 
 async function readPractice(lessonId: string): Promise<PracticeData | null> {
@@ -143,9 +144,9 @@ export async function clearBlock(lessonId: string, kind: LessonBlockKind, actorI
   }
   if (kind === "QUIZ") return deleteQuiz(lessonId, actorId);
   const files = await db.$transaction(async (tx) => {
-    const lesson = await tx.lesson.findUnique({ where: { id: lessonId }, select: { files: { select: { id: true } } } });
+    const lesson = await tx.lesson.findUnique({ where: { id: lessonId }, select: { body: true, description: true, blocks: true, files: { select: { id: true } } } });
     if (!lesson) throw new CourseError("NOT_FOUND", "lesson not found");
-    if (kind === "TEXT") await tx.lesson.update({ where: { id: lessonId }, data: { body: "", description: null } });
+    if (kind === "TEXT") await tx.lesson.update({ where: { id: lessonId }, data: { body: "", ...(hasOldText(lesson) ? { description: null } : {}) } });
     if (kind === "PRACTICE") await tx.practice.deleteMany({ where: { lessonId } });
     if (kind === "LIVE") await tx.liveSession.updateMany({ where: { lessonId }, data: { lessonId: null } });
     if (kind === "FILE") await tx.lessonFile.deleteMany({ where: { lessonId } });

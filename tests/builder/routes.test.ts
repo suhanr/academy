@@ -10,9 +10,9 @@ import { env } from "@/lib/env";
 import { createSession } from "@/server/auth/session";
 import { lessonFileSize } from "@/server/files/storage";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
-import { useTempVideoDir } from "./helpers";
+import { withTempVideoDir } from "./helpers";
 
-useTempVideoDir();
+withTempVideoDir();
 const pdf = Buffer.from("%PDF-1.4 test");
 let lessonId: string;
 let courseId: string;

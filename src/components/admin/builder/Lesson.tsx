@@ -13,7 +13,7 @@ export type Grab = (d: Drag) => (e: PointerEvent) => void;
 
 /** One block of a lesson: solid when there is something in it, dashed while it is empty. */
 function Chip({ lesson, kind, onOpen }: { lesson: BuilderLesson; kind: LessonBlockKind; onOpen: () => void }) {
-  const { t } = useEnv();
+  const { t, num } = useEnv();
   const info = useBuilder((s) => s.course.info[lesson.id]) ?? EMPTY_INFO;
   const upload = useBuilder((s) => s.uploads.find((u) => u.lessonId === lesson.id && u.kind === kind));
   const video = kind === "VIDEO" ? info.video : null;
@@ -22,7 +22,7 @@ function Chip({ lesson, kind, onOpen }: { lesson: BuilderLesson; kind: LessonBlo
   const state = failed
     ? t("builder.chip.failed")
     : upload
-      ? upload.state === "waiting" ? t("builder.chip.waiting") : `${t("builder.percent", { n: upload.percent })}`
+      ? upload.state === "waiting" ? t("builder.chip.waiting") : `${num(upload.percent)}%`
       : video?.status === "PROCESSING"
         ? t("builder.chip.processing")
         : full
@@ -95,11 +95,11 @@ export const LessonRow = memo(function LessonRow({
           max={LIMITS.title}
           label={t("builder.lesson.name")}
           placeholder={t("builder.lesson.name")}
-          className="min-w-[11rem] self-center text-[17px]"
+          className="self-center text-[17px] tb:min-w-[10rem]"
           onChange={(title) => store.change(patchLesson(store.doc, lesson.id, { title }), `title:${lesson.id}`)}
           onEnter={fresh ? () => onNext(moduleId, lesson.id) : undefined}
         />
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-3 px-2 py-2 max-tb:w-full max-tb:pl-9 tb:px-3">
+        <div className="ml-auto flex flex-wrap items-center gap-x-1.5 gap-y-3 max-tb:order-last max-tb:w-full max-tb:pb-3 max-tb:pl-9 max-tb:pr-2 tb:justify-end tb:py-2 tb:pl-3">
           {lesson.blocks.map((k) => <Chip key={k} lesson={lesson} kind={k} onOpen={() => onOpen(lesson.id, k)} />)}
           {missing.length > 0 ? (
             <AddMenu
@@ -123,8 +123,10 @@ export const LessonRow = memo(function LessonRow({
           >
             {t(lesson.isFreePreview ? "builder.free.on" : "builder.free.off")}
           </button>
-          <Trash label={t("builder.lesson.delete", { name })} onClick={() => void deleteLesson(env, lesson.id)} className="-my-1.5" />
-          <button type="button" onClick={() => onOpen(lesson.id)} aria-label={t("builder.lesson.open", { name })} title={t("builder.lesson.open", { name })} className="-my-1.5 grid h-11 w-10 cursor-pointer place-items-center text-slate-500 hover:text-brand-600">
+        </div>
+        <div className="flex items-center pr-1 max-tb:pt-0.5">
+          <Trash label={t("builder.lesson.delete", { name })} onClick={() => void deleteLesson(env, lesson.id)} className="tb:w-8" />
+          <button type="button" onClick={() => onOpen(lesson.id)} aria-label={t("builder.lesson.open", { name })} title={t("builder.lesson.open", { name })} className="grid h-11 w-10 cursor-pointer tb:w-8 place-items-center text-slate-500 hover:text-brand-600">
             <Icon name="chevronRight" className="h-5 w-5" />
           </button>
         </div>

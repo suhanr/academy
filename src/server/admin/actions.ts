@@ -27,7 +27,6 @@ const INVALID = { ok: false, error: "admin.error.invalidInput" } as const;
 
 const idField = z.string().min(1).max(100);
 const shortText = z.string().max(1000);
-const longText = z.string().max(30_000);
 
 /** Accepts Bangla (and Arabic-Indic) digits as well as ASCII ones, because the trainer may type either. */
 function toAsciiDigits(value: string): string {

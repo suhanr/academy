@@ -11,7 +11,7 @@ import { FILE_ACCEPT } from "./uploads";
 
 export function FileEditor({ lessonId, files }: { lessonId: string; files: FileRow[] }) {
   const env = useEnv();
-  const { uploads, t } = env;
+  const { uploads, t, num } = env;
   const all = useBuilder((s) => s.uploads);
   const sending = all.filter((u) => u.lessonId === lessonId && u.kind === "FILE");
   return (
@@ -22,7 +22,7 @@ export function FileEditor({ lessonId, files }: { lessonId: string; files: FileR
           {sending.map((u) => (
             <li key={u.id} className="relative flex flex-wrap items-center gap-2 bg-white py-1 pl-4 pr-1">
               <span className="min-w-0 flex-1 break-words py-2 text-[16px]">{u.name}</span>
-              <span role={u.state === "failed" ? "alert" : "status"} className={`text-[15px] ${u.state === "failed" ? "text-rose-700" : "text-slate-600"}`}>{u.state === "failed" ? env.error(u.error!) : t("builder.percent", { n: u.percent })}</span>
+              <span role={u.state === "failed" ? "alert" : "status"} className={`text-[15px] ${u.state === "failed" ? "text-rose-700" : "text-slate-600"}`}>{u.state === "failed" ? env.error(u.error!) : `${num(u.percent)}%`}</span>
               {u.state === "failed" && u.error === "builder.upload.offline" ? <button type="button" onClick={() => uploads.retry(u.id)} className={QUIET}>{t("builder.retry")}</button> : null}
               <button type="button" aria-label={t("builder.file.cancel", { name: u.name })} onClick={() => uploads.cancel(u.id)} className="grid h-11 w-11 cursor-pointer place-items-center text-slate-500 hover:text-rose-600"><Icon name="close" className="h-4 w-4" /></button>
               <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-200"><span className="block h-full bg-brand-600" style={{ width: `${u.percent}%` }} /></span>

@@ -40,11 +40,11 @@ export function PracticeEditor({ lessonId, practice }: { lessonId: string; pract
   return (
     <div className="space-y-3">
       {students > 0 ? <p className="bg-white p-4 text-[15px] text-slate-700">{t("builder.keepsPass")}</p> : null}
-      <div role="radiogroup" aria-label={t("builder.practice.kind")} className="grid gap-2 tb:grid-cols-3">
+      <div role="group" aria-label={t("builder.practice.kind")} className="grid gap-2 tb:grid-cols-3">
         {PRACTICE_KINDS.map((k) => {
           const on = form.kind === k;
           return (
-            <button key={k} type="button" role="radio" aria-checked={on} onClick={() => change({ kind: k })} className={`flex cursor-pointer flex-col gap-1 p-4 text-left ${on ? "bg-ink text-white" : "bg-white hover:outline-2 hover:outline-brand-600"}`}>
+            <button key={k} type="button" aria-pressed={on} onClick={() => change({ kind: k })} className={`flex cursor-pointer flex-col gap-1 p-4 text-left ${on ? "bg-ink text-white" : "bg-white hover:outline-2 hover:outline-brand-600"}`}>
               <span className="flex items-center gap-2 text-[17px] font-medium"><Icon name={KINDS[k].icon} className={`h-4 w-4 ${on ? "text-sky" : "text-brand-600"}`} />{t(KINDS[k].title)}</span>
               <span className={`text-[15px] leading-snug ${on ? "text-white/75" : "text-slate-600"}`}>{t(KINDS[k].example)}</span>
             </button>
@@ -191,9 +191,9 @@ function SortFields({ form, change }: { form: PracticeForm; change: (patch: Part
                 <input value={x.text} maxLength={300} aria-label={t("builder.practice.item", { n: i + 1 })} placeholder={t("builder.practice.item", { n: i + 1 })} onChange={(e) => setItem(i, { text: e.target.value })} className={FIELD} />
                 {items.length > 2 ? <Trash label={t("builder.practice.itemRemove", { n: i + 1 })} onClick={() => change({ items: items.filter((_, k) => k !== i) })} /> : null}
               </div>
-              <div role="radiogroup" aria-label={t("builder.practice.itemGroup", { n: i + 1 })} className="mt-1.5 flex flex-wrap gap-1.5">
+              <div role="group" aria-label={t("builder.practice.itemGroup", { n: i + 1 })} className="mt-1.5 flex flex-wrap gap-1.5">
                 {groups.map((_, g) => (
-                  <button key={g} type="button" role="radio" aria-checked={x.group === g} onClick={() => setItem(i, { group: g })} className={`min-h-11 max-w-full cursor-pointer truncate px-3 text-[15px] font-medium ${x.group === g ? "bg-brand-600 text-white" : "bg-white text-slate-700 hover:text-brand-600"}`}>{groupName(g)}</button>
+                  <button key={g} type="button" aria-pressed={x.group === g} onClick={() => setItem(i, { group: g })} className={`min-h-11 max-w-full cursor-pointer truncate px-3 text-[15px] font-medium ${x.group === g ? "bg-brand-600 text-white" : "bg-white text-slate-700 hover:text-brand-600"}`}>{groupName(g)}</button>
                 ))}
               </div>
               <input value={x.why} maxLength={400} aria-label={t("builder.practice.why", { n: i + 1 })} placeholder={t("builder.practice.whyHint")} onChange={(e) => setItem(i, { why: e.target.value })} className="mt-1 h-11 w-full bg-transparent px-1 text-[15px] outline-none placeholder:text-slate-400 focus:underline focus:decoration-brand-600 focus:decoration-2 focus:underline-offset-8" />

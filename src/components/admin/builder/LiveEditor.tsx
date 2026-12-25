@@ -19,6 +19,7 @@ export function LiveEditor({ lessonId, sessions }: { lessonId: string; sessions:
   const env = useEnv();
   const { t, num, lang } = env;
   const [editing, setEditing] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
   const planned = sessions.filter((s) => s.status === "SCHEDULED");
   return (
     <div className="space-y-3">
@@ -30,7 +31,7 @@ export function LiveEditor({ lessonId, sessions }: { lessonId: string; sessions:
             <h3 className="text-[19px] font-medium">{s.title}</h3>
             <p className="mt-1 text-[16px]">{formatDateTime(at(s.startsAt), lang)} · {t("builder.live.length", { n: s.durationMin })}</p>
             <p className="mt-1 text-[15px] text-slate-600">{t("builder.live.booked", { n: s.booked, of: num(s.capacity) })}</p>
-            {at(s.startsAt).getTime() + s.durationMin * 60_000 < Date.now() ? <p className="mt-1 text-[15px] text-slate-600">{t("builder.live.over")}</p> : null}
+            {at(s.startsAt).getTime() + s.durationMin * 60_000 < now ? <p className="mt-1 text-[15px] text-slate-600">{t("builder.live.over")}</p> : null}
             <div className="mt-3 flex flex-wrap gap-1">
               <button type="button" onClick={() => setEditing(s.id)} className={QUIET}>{t("builder.live.edit")}</button>
               <Cancel lessonId={lessonId} session={s} />

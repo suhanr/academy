@@ -1,9 +1,10 @@
 import type { MessageKey } from "@/lib/i18n/en";
 import type { ContentInput, LessonData } from "@/server/builder/content";
 import type { SaveCourseInput } from "@/server/builder/course";
+import type { LessonBlockKind } from "@/lib/lesson-blocks";
 import {
-  EMPTY_INFO, forget, isPrecious, sameDoc, stepBack,
-  type BuilderCourse, type CourseDoc, type Facts, type LessonInfo,
+  EMPTY_INFO, forget, hasContent, isPrecious, sameDoc, stepBack,
+  type BuilderCourse, type CourseDoc, type Facts, type Gone, type LessonInfo,
 } from "@/server/builder/model";
 
 // Everything the builder knows, outside React: the course, what is not saved yet, and the way back.
@@ -48,7 +49,7 @@ const MAX_STEPS = 60;
 const STALE: readonly MessageKey[] = ["builder.error.conflict", "admin.error.notFound"];
 
 const SLOT = { TEXT: "text", QUIZ: "quiz", PRACTICE: "practice" } as const satisfies Record<ContentKind, keyof LessonData>;
-export const draftKey = (lessonId: string, kind: DraftKind) => `${lessonId}/${kind}`;
+export const draftKey = (lessonId: string, kind: LessonBlockKind) => `${lessonId}/${kind}`;
 
 /** A course without a name cannot be stored; until there is one the old name stays. */
 const storable = (doc: CourseDoc, base: CourseDoc): CourseDoc => (doc.facts.title.trim() ? doc : { ...doc, facts: { ...doc.facts, title: base.facts.title } });
@@ -99,9 +100,11 @@ export class BuilderStore {
   info(lessonId: string): LessonInfo {
     return this.state.course.info[lessonId] ?? EMPTY_INFO;
   }
-  /** True when a lesson has something that undo could not bring back, saved or not. */
-  holds = (lessonId: string): boolean =>
-    isPrecious(this.info(lessonId)) || Object.keys(this.state.drafts).some((k) => k.startsWith(`${lessonId}/`)) || this.state.uploads.some((u) => u.lessonId === lessonId);
+  /** True when a lesson (or one block of it) has something that undo could not bring back, saved or not. */
+  holds = (lessonId: string, kind?: LessonBlockKind): boolean =>
+    (kind ? hasContent(this.info(lessonId))[kind] : isPrecious(this.info(lessonId))) ||
+    Object.keys(this.state.drafts).some((k) => (kind ? k === `${lessonId}/${kind}` : k.startsWith(`${lessonId}/`))) ||
+    this.state.uploads.some((u) => u.lessonId === lessonId && (!kind || u.kind === kind));
 
   // ---------- Changing ----------
 
@@ -132,13 +135,22 @@ export class BuilderStore {
   remove(lessonIds: string[], moduleId?: string): void {
     const gone = { lessons: new Set(lessonIds), moduleId };
     for (const id of lessonIds) this.confirmed.add(id);
-    this.past = this.past.map((step) => forget(step, gone));
-    this.run = "";
     const mine = (key: string) => gone.lessons.has(key.split("/")[0]!);
     this.patch({
       drafts: Object.fromEntries(Object.entries(this.state.drafts).filter(([k]) => !mine(k))),
       lessons: Object.fromEntries(Object.entries(this.state.lessons).filter(([k]) => !mine(k))),
     });
+    this.forget(gone);
+  }
+
+  /** Takes a block off a lesson whose content is already deleted. */
+  removeBlock(lessonId: string, kind: LessonBlockKind): void {
+    this.forget({ block: { lessonId, kind } });
+  }
+
+  private forget(gone: Gone): void {
+    this.past = this.past.map((step) => forget(step, gone));
+    this.run = "";
     this.setDoc(forget(this.doc, gone));
     this.touch();
   }
@@ -196,9 +208,8 @@ export class BuilderStore {
   }
 
   /** Forgets what was not saved in one block (it is about to be deleted, or was put back). */
-  drop(lessonId: string, kind: DraftKind): void {
-    const { [draftKey(lessonId, kind)]: _gone, ...drafts } = this.state.drafts;
-    this.patch({ drafts });
+  drop(lessonId: string, kind: LessonBlockKind): void {
+    this.patch({ drafts: Object.fromEntries(Object.entries(this.state.drafts).filter(([key]) => key !== draftKey(lessonId, kind))) });
   }
 
   /** Files are stored one by one, outside the queue; this keeps the opened lesson and the list in step. */

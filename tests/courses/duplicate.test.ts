@@ -4,10 +4,10 @@ import { db } from "@/lib/db";
 import { addLessonFile } from "@/server/builder/content";
 import { duplicateCourse } from "@/server/courses/service";
 import { lessonFilePath, removeLessonFileData } from "@/server/files/storage";
-import { load, outline, useTempVideoDir } from "../builder/helpers";
+import { load, outline, withTempVideoDir } from "../builder/helpers";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
 
-useTempVideoDir();
+withTempVideoDir();
 let actorId: string;
 
 beforeEach(async () => {

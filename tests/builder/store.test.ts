@@ -4,7 +4,7 @@ import type { LessonData } from "@/server/builder/content";
 import type { SaveCourseInput } from "@/server/builder/course";
 import { EMPTY_INFO, moveLesson, patchLesson, type BuilderCourse, type CourseDoc } from "@/server/builder/model";
 
-const lesson = (id: string) => ({ id, title: id, blocks: [], isFreePreview: false });
+const lesson = (id: string) => ({ id, title: id, intro: "", blocks: [], isFreePreview: false });
 const doc: CourseDoc = {
   facts: { title: "Course", summary: "", priceBdt: 0 } as unknown as CourseDoc["facts"],
   modules: [
@@ -198,6 +198,22 @@ describe("undo", () => {
     expect(shape(store.doc)).toBe("a|");
     await vi.advanceTimersByTimeAsync(800);
     expect(server.calls[1]!.confirmed).toEqual([]);
+  });
+
+  it("a block whose content was deleted does not come back empty", () => {
+    store.change(patchLesson(store.doc, "a", { blocks: ["QUIZ"] }));
+    store.change(patchLesson(store.doc, "a", { title: "Renamed" }));
+    store.removeBlock("a", "QUIZ");
+    expect(store.doc.modules[0]!.lessons[0]!.blocks).toEqual([]);
+    store.undo();
+    expect(store.doc.modules[0]!.lessons[0]).toMatchObject({ title: "a", blocks: [] });
+  });
+
+  it("undo leaves a block in place that is being written", () => {
+    store.change(patchLesson(store.doc, "a", { blocks: ["QUIZ"] }));
+    store.edit("a", "QUIZ", { half: true }, null);
+    store.undo();
+    expect(store.doc.modules[0]!.lessons[0]!.blocks).toEqual(["QUIZ"]);
   });
 
   it("does not delete a lesson that got content since it was added", () => {

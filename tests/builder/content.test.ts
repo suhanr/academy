@@ -6,9 +6,9 @@ import {
 import { lessonFileSize } from "@/server/files/storage";
 import { createLiveSession, updateLiveSession } from "@/server/learning/live";
 import { makeCourse, makeUser, resetDb } from "../helpers/db";
-import { useTempVideoDir } from "./helpers";
+import { withTempVideoDir } from "./helpers";
 
-useTempVideoDir();
+withTempVideoDir();
 let actorId: string;
 let courseId: string;
 let lessonId: string;
@@ -42,6 +42,15 @@ describe("text", () => {
     expect(before.text.data).toBe("Old");
     await saveContent(lessonId, before.text.version, { kind: "TEXT", data: "Old and new" }, actorId);
     expect(await db.lesson.findUnique({ where: { id: lessonId }, select: { body: true, description: true } })).toEqual({ body: "Old and new", description: null });
+  });
+  it("leaves a lesson's short intro alone when the text is emptied or removed", async () => {
+    await db.lesson.update({ where: { id: lessonId }, data: { description: "Intro", body: "Text", blocks: ["TEXT"] } });
+    const before = await read();
+    expect(before.text.data).toBe("Text");
+    await saveContent(lessonId, before.text.version, { kind: "TEXT", data: "" }, actorId);
+    expect((await read()).text.data).toBe("");
+    await clearBlock(lessonId, "TEXT", actorId);
+    expect(await db.lesson.findUnique({ where: { id: lessonId }, select: { body: true, description: true } })).toEqual({ body: "", description: "Intro" });
   });
   it("refuses too long text and unknown lessons", async () => {
     const { version } = (await read()).text;

@@ -135,7 +135,7 @@ export async function publishCourse(courseId: string, actorId: string): Promise<
     if (!(await lockCourse(tx, courseId))) throw notFound("course");
     const draft = await tx.course.findUniqueOrThrow({
       where: { id: courseId },
-      select: { title: true, modules: { select: { id: true, title: true, subtitle: true, lessons: { select: { id: true, title: true, blocks: true, isFreePreview: true } } } } },
+      select: { title: true, modules: { select: { lessons: { select: { id: true, title: true } } } } },
     });
     const problems = publishProblems({ facts: draft, modules: draft.modules }, await courseInfo(courseId, tx));
     if (problems.noLessons) throw new CourseError("NO_LESSONS", "a course needs at least one lesson to be published");
@@ -209,7 +209,7 @@ export async function duplicateCourse(courseId: string, newTitle: string, actorI
     },
   });
   if (!source) throw notFound("course");
-  const { title: _title, summary, description, priceBdt } = source;
+  const { summary, description, priceBdt } = source;
   const copy = await createCourse({ title: newTitle.slice(0, LIMITS.title), summary, description, priceBdt }, actorId);
   const fileIds: Array<[from: string, to: string]> = [];
   await db.$transaction(

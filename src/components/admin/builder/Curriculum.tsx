@@ -55,7 +55,8 @@ const ModuleCard = memo(function ModuleCard({
   };
 
   return (
-    <li data-row="module" data-module={id} className={`relative bg-white ${dim ? "opacity-40" : ""}`}>
+    // A closed module also notices a block held over it, so that it can open.
+    <li data-row="module" {...(open ? {} : { "data-list": id, "data-accepts": "block" })} className={`relative bg-white ${dim ? "opacity-40" : ""}`}>
       {line ? <span className={`pointer-events-none absolute inset-x-0 z-10 h-[3px] bg-brand-600 ${line === "before" ? "-top-[8px]" : "-bottom-[8px]"}`} /> : null}
       <div data-list={id} data-accepts="lesson">
         <div className={`flex min-h-14 items-stretch ${held ? "bg-brand-100" : ""}`}>
@@ -72,7 +73,7 @@ const ModuleCard = memo(function ModuleCard({
               onChange={(title) => store.change(patchModule(store.doc, id, { title }), `title:${id}`)}
               onEnter={fresh.has(id) && lessons.length === 0 ? () => actions.onAdd(id) : undefined}
             />
-            {open || module.subtitle ? (
+            {open ? (
               <Name
                 id={`sub-${id}`}
                 value={module.subtitle}
@@ -143,26 +144,19 @@ export function Curriculum({ closed, setClosed, onOpen }: { closed: ReadonlySet<
       store.change(moveLesson(store.doc, d.id, to.list, folded ? (target?.lessons.length ?? 0) : to.index));
       reveal(to.list);
     }
-    if (d.kind === "block" && !placeBlock(env, to.list, d.id as LessonBlockKind)) env.toast({ text: t("builder.block.already", { what: d.label }) });
+    if (d.kind === "block" && findLesson(store.doc, to.list) && !placeBlock(env, to.list, d.id as LessonBlockKind)) env.toast({ text: t("builder.block.already", { what: d.label }) });
   };
   const { start, drag, over, ghost } = useDnd(drop);
   // `drop` reads everything from the store, so the first `start` stays right and the rows keep still.
   const [grab] = useState<Grab>(() => start);
 
-  // A drag that rests on a closed module opens it.
-  const [resting, setResting] = useState<string | null>(null);
-  const kind = drag?.kind;
   const x = drag?.x;
   const y = drag?.y;
   useEffect(() => {
-    if (x === undefined || y === undefined || kind === "module") return setResting(null);
-    pointer.current = { x, y };
-    const id = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-module]")?.dataset.module ?? null;
-    setResting(id && closed.has(id) ? id : null);
-  }, [kind, x, y, closed]);
-  useEffect(() => {
-    if (kind === "module" && x !== undefined && y !== undefined) pointer.current = { x, y };
-  }, [kind, x, y]);
+    if (x !== undefined && y !== undefined) pointer.current = { x, y };
+  }, [x, y]);
+  // A drag that rests on a closed module opens it.
+  const resting = over && closed.has(over.list) ? over.list : null;
   useEffect(() => {
     if (!resting) return;
     const timer = setTimeout(() => reveal(resting), SPRING_MS);

@@ -66,9 +66,9 @@ export function TryPractice({ title, hint, content, onAgain, onClose }: { title:
           {shown.items.map((item, i) => (
             <li key={i} className="bg-paper p-3">
               <p className="break-words text-[16px]">{item}</p>
-              <div role="radiogroup" aria-label={item} className="mt-2 flex flex-wrap gap-1.5">
+              <div role="group" aria-label={item} className="mt-2 flex flex-wrap gap-1.5">
                 {shown.groups.map((g, k) => (
-                  <button key={k} type="button" role="radio" aria-checked={groups[i] === k} onClick={() => { setResult(null); setGroups({ ...groups, [i]: k }); }} className={`min-h-11 cursor-pointer px-3 text-[15px] font-medium ${groups[i] === k ? "bg-brand-600 text-white" : "bg-white text-slate-700 hover:text-brand-600"}`}>{g}</button>
+                  <button key={k} type="button" aria-pressed={groups[i] === k} onClick={() => { setResult(null); setGroups({ ...groups, [i]: k }); }} className={`min-h-11 cursor-pointer px-3 text-[15px] font-medium ${groups[i] === k ? "bg-brand-600 text-white" : "bg-white text-slate-700 hover:text-brand-600"}`}>{g}</button>
                 ))}
               </div>
               {result?.why?.[i] ? <p className="mt-2 text-[15px] text-slate-700">{result.why[i]}</p> : null}

@@ -4,7 +4,7 @@ import {
   type BuilderModule, type CourseDoc, type LessonInfo,
 } from "@/server/builder/model";
 
-const lesson = (id: string, title = id) => ({ id, title, blocks: [], isFreePreview: false });
+const lesson = (id: string, title = id) => ({ id, title, intro: "", blocks: [], isFreePreview: false });
 const mod = (id: string, ...ids: string[]): BuilderModule => ({ id, title: id, subtitle: "", lessons: ids.map((i) => lesson(i)) });
 const doc = (...modules: BuilderModule[]): CourseDoc => ({ facts: { title: "Course" } as CourseDoc["facts"], modules });
 const shape = (d: CourseDoc) => d.modules.map((m) => `${m.id}:${m.lessons.map((l) => l.id).join("")}`).join(" ");
@@ -77,6 +77,17 @@ describe("undo", () => {
     const now = doc(mod("m1", "a", "b"), mod("m2", "c"));
     expect(shape(stepBack(before, now, () => false))).toBe("m1:a");
     expect(shape(stepBack(before, now, () => true))).toBe("m1:ab m2:c");
+  });
+  it("undoing 'add a video' keeps the video's place once something is in it", () => {
+    const now = patchLesson(patchLesson(doc(mod("m1", "a")), "a", { blocks: ["VIDEO"] }), "a", { title: "New" });
+    const blocks = (holds: (id: string, kind?: string) => boolean) => stepBack(doc(mod("m1", "a")), now, holds).modules[0]!.lessons[0]!.blocks;
+    expect(blocks(() => false)).toEqual([]);
+    expect(blocks((_, kind) => kind === "VIDEO")).toEqual(["VIDEO"]);
+  });
+  it("forgetting a block takes it out of the earlier steps", () => {
+    const before = patchLesson(doc(mod("m1", "a", "b")), "a", { blocks: ["VIDEO", "QUIZ"] });
+    const after = forget(before, { block: { lessonId: "a", kind: "QUIZ" } });
+    expect(after.modules[0]!.lessons.map((l) => l.blocks)).toEqual([["VIDEO"], []]);
   });
   it("knows what cannot be brought back", () => {
     expect(isPrecious(undefined)).toBe(false);

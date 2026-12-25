@@ -5,7 +5,7 @@ import { lessonBlocks, LESSON_BLOCKS } from "@/lib/lesson-blocks";
 import { recordAudit } from "@/server/audit";
 import { CourseError, factsSchema, lockCourse, parse, removeStoredFiles } from "@/server/courses/service";
 import { courseInfo } from "./info";
-import { EMPTY_INFO, hasContent, isPrecious, LIMITS, type BuilderCourse, type BuilderModule, type Facts } from "./model";
+import { EMPTY_INFO, hasContent, hasOldText, isPrecious, LIMITS, type BuilderCourse, type BuilderModule, type Facts } from "./model";
 
 // Loading and saving the course builder's document. These functions do NOT check roles: the
 // guarded actions do.
@@ -19,7 +19,7 @@ const structure = {
     title: true,
     subtitle: true,
     position: true,
-    lessons: { orderBy: [...byPosition], select: { id: true, title: true, blocks: true, isFreePreview: true, position: true } },
+    lessons: { orderBy: [...byPosition], select: { id: true, title: true, description: true, body: true, blocks: true, isFreePreview: true, position: true } },
   },
 } satisfies Prisma.Course$modulesArgs;
 
@@ -50,6 +50,7 @@ export async function getBuilderCourse(courseId: string): Promise<BuilderCourse 
         lessons: m.lessons.map((l) => ({
           id: l.id,
           title: l.title,
+          intro: hasOldText(l) ? "" : (l.description ?? ""),
           isFreePreview: l.isFreePreview,
           // Older lessons have content that nobody ever "placed": the builder shows it all the same.
           blocks: lessonBlocks(l.blocks, hasContent(info[l.id] ?? EMPTY_INFO)).map((b) => b.kind),
@@ -74,7 +75,7 @@ const saveSchema = z
             title: rowTitle,
             subtitle: rowTitle,
             lessons: z
-              .array(z.object({ id: rowId, title: rowTitle, blocks: z.array(z.enum(LESSON_BLOCKS)).max(LESSON_BLOCKS.length), isFreePreview: z.boolean() }).strict())
+              .array(z.object({ id: rowId, title: rowTitle, intro: z.string().trim().max(20_000), blocks: z.array(z.enum(LESSON_BLOCKS)).max(LESSON_BLOCKS.length), isFreePreview: z.boolean() }).strict())
               .max(LIMITS.lessons),
           })
           .strict(),
@@ -109,11 +110,11 @@ function diffStructure(old: OldModule[], next: BuilderModule[]) {
   const oldLessons = new Map(old.flatMap((m) => m.lessons.map((l) => [l.id, { ...l, moduleId: m.id }] as const)));
   const modules = next.map((m, position) => ({ id: m.id, was: oldModules.get(m.id), data: { title: m.title, subtitle: m.subtitle, position } }));
   const lessons = next.flatMap((m) =>
-    m.lessons.map((l, position) => ({
-      id: l.id,
-      was: oldLessons.get(l.id),
-      data: { moduleId: m.id, title: l.title, blocks: [...new Set(l.blocks)], isFreePreview: l.isFreePreview, position },
-    })),
+    m.lessons.map((l, position) => {
+      const was = oldLessons.get(l.id);
+      const oldText = was && hasOldText(was) ? { body: was.description! } : {};
+      return { id: l.id, was, data: { moduleId: m.id, title: l.title, description: l.intro || null, ...oldText, blocks: [...new Set(l.blocks)], isFreePreview: l.isFreePreview, position } };
+    }),
   );
   const same = (was: object, data: object) => Object.entries(data).every(([k, v]) => JSON.stringify((was as Record<string, unknown>)[k]) === JSON.stringify(v));
   const kept = new Set([...modules, ...lessons].map((x) => x.id));
@@ -206,7 +207,7 @@ async function auditSave(tx: Prisma.TransactionClient, courseId: string, actorId
       await log("lesson.add", "Lesson", l.id, { moduleId: l.data.moduleId, courseId });
       continue;
     }
-    const changed = (["title", "blocks"] as const).filter((k) => JSON.stringify(l.was![k]) !== JSON.stringify(l.data[k]));
+    const changed = (["title", "description", "blocks"] as const).filter((k) => JSON.stringify(l.was![k]) !== JSON.stringify(l.data[k]));
     if (changed.length > 0) await log("lesson.update", "Lesson", l.id, { fields: changed, courseId });
     if (l.was.isFreePreview !== l.data.isFreePreview) await log(l.data.isFreePreview ? "lesson.previewOn" : "lesson.previewOff", "Lesson", l.id);
   }
