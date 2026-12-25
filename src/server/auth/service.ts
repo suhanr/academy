@@ -6,9 +6,11 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { randomToken, sha256 } from "@/lib/tokens";
 import { logUnexpected } from "@/server/log";
-import { getMailer, MailDisabledError, type Mailer } from "@/server/mail/mailer";
+import { getMailer, mailEnabled, type Mailer } from "@/server/mail/mailer";
+import { rememberDevice, type SignInMeta } from "./devices";
 import { AuthError } from "./errors";
 import { createSession, type SessionUser } from "./session";
+import { openChallenge, passChallenge, resetTwoStepRateLimits } from "./two-step";
 
 export { AuthError } from "./errors";
 
@@ -48,10 +50,25 @@ function isUniqueViolation(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 }
 
+/** Both tokens go into cookies; only their sha256 is stored. */
+export type SignedIn = { sessionToken: string; deviceToken: string; user: SessionUser };
+
+/** The end of every way in: a fresh session, and the browser remembered. */
+async function signIn(user: SessionUser, meta: SignInMeta, deps: AuthDeps): Promise<SignedIn> {
+  const deviceToken = await rememberDevice(user, meta, deps.mailer, deps.now());
+  const sessionToken = await createSession(user.id, meta, deps.now());
+  return { sessionToken, deviceToken, user };
+}
+
+/**
+ * Opens a student account. With mail on, the person must follow the emailed link before the first
+ * login. While mail is off nobody could, so the account works at once and the person is signed in;
+ * it stays marked unverified and has to verify (or reset the password) once mail is switched on.
+ */
 export async function registerUser(
-  input: { name: string; email: string; password: string; ip?: string },
+  input: { name: string; email: string; password: string; ip?: string; userAgent?: string; deviceToken?: string },
   deps: AuthDeps = defaultAuthDeps(),
-): Promise<{ userId: string }> {
+): Promise<{ userId: string; signedIn: SignedIn | null }> {
   // Reserve a slot synchronously (no await before this line). Each registration runs bcrypt and
   // sends mail, so it is capped per client IP. The server action always passes the IP.
   if (input?.ip !== undefined && !limiters.register.hit(input.ip).allowed) throw new AuthError("RATE_LIMITED");
@@ -65,6 +82,7 @@ export async function registerUser(
   }
 
   const passwordHash = await hashPassword(input.password);
+  const withMail = mailEnabled(deps.mailer);
   const rawToken = randomToken();
   const now = deps.now();
 
@@ -75,13 +93,15 @@ export async function registerUser(
         email,
         name,
         passwordHash,
-        emailTokens: {
-          create: {
-            type: "VERIFY",
-            tokenHash: sha256(rawToken),
-            expiresAt: new Date(now.getTime() + VERIFY_TTL_MS),
-          },
-        },
+        emailTokens: withMail
+          ? {
+              create: {
+                type: "VERIFY",
+                tokenHash: sha256(rawToken),
+                expiresAt: new Date(now.getTime() + VERIFY_TTL_MS),
+              },
+            }
+          : undefined,
       },
       select: { id: true },
     });
@@ -90,6 +110,11 @@ export async function registerUser(
     // Lost a race with a concurrent registration of the same address.
     if (isUniqueViolation(e)) throw new AuthError("EMAIL_TAKEN");
     throw e;
+  }
+
+  if (!withMail) {
+    const meta = { ip: input.ip ?? "unknown", userAgent: input.userAgent, deviceToken: input.deviceToken };
+    return { userId, signedIn: await signIn({ id: userId, name, email, role: "STUDENT" }, meta, deps) };
   }
 
   try {
@@ -109,12 +134,10 @@ export async function registerUser(
     } catch (cleanupError) {
       logUnexpected("registerUser rollback", cleanupError);
     }
-    // Mail switched off: a clear, expected error instead of a 500.
-    if (mailError instanceof MailDisabledError) throw new AuthError("MAIL_UNAVAILABLE");
     throw mailError;
   }
 
-  return { userId };
+  return { userId, signedIn: null };
 }
 
 export async function verifyEmail(token: string, deps: AuthDeps = defaultAuthDeps()): Promise<void> {
@@ -156,9 +179,10 @@ function newLimiters() {
   };
 }
 let limiters = newLimiters();
-/** Forgets all auth rate-limit history (login, register, reset). Intended for tests. */
+/** Forgets all auth rate-limit history (login, register, reset, codes). Intended for tests. */
 export function resetAuthRateLimits(): void {
   limiters = newLimiters();
+  resetTwoStepRateLimits();
 }
 
 // A real bcrypt hash at the configured cost, compared against when the email is unknown so
@@ -169,10 +193,10 @@ function getDummyHash(): Promise<string> {
   return dummyHash;
 }
 
-export async function login(
-  input: { email: string; password: string; ip: string; userAgent?: string },
-  deps: AuthDeps = defaultAuthDeps(),
-): Promise<{ sessionToken: string; user: SessionUser }> {
+/** Signed in, or (two-step login) the token of the still open second step and no session yet. */
+export type LoginResult = SignedIn | { challengeToken: string };
+
+export async function login(input: { email: string; password: string } & SignInMeta, deps: AuthDeps = defaultAuthDeps()): Promise<LoginResult> {
   if (typeof input?.email !== "string" || typeof input.password !== "string") {
     throw new AuthError("INVALID_CREDENTIALS");
   }
@@ -193,17 +217,24 @@ export async function login(
   // The password was correct: clear the counter, including for the unverified case so that
   // repeated correct-password attempts never accumulate toward a block.
   limiters.login.reset(key);
-  // Only someone who proved they know the password learns the account is unverified.
-  if (!user.emailVerifiedAt) throw new AuthError("EMAIL_NOT_VERIFIED");
+  // Only someone who proved they know the password learns the account is unverified. While mail is
+  // off nobody can verify, so such an account works like any other.
+  if (!user.emailVerifiedAt && mailEnabled(deps.mailer)) throw new AuthError("EMAIL_NOT_VERIFIED");
 
-  const sessionToken = await createSession(user.id, { ip: input.ip, userAgent: input.userAgent }, deps.now());
-  return { sessionToken, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
+  if (user.totpEnabledAt) return { challengeToken: await openChallenge(user.id, deps.now()) };
+  return signIn({ id: user.id, name: user.name, email: user.email, role: user.role }, input, deps);
+}
+
+/** The second step: a code from the authenticator app, or a recovery code. */
+export async function finishLogin(challengeToken: string, code: string, meta: SignInMeta, deps: AuthDeps = defaultAuthDeps()): Promise<SignedIn> {
+  return signIn(await passChallenge(challengeToken, code, meta.ip, deps.now()), meta, deps);
 }
 
 /**
  * Emails a password-reset link if the account exists. Always resolves the same way, whether
  * the address is unknown, unverified, rate limited or the mail fails, so it cannot be used
- * to discover which emails have accounts.
+ * to discover which emails have accounts. With mail switched off no link can go out at all: that
+ * is said openly, before the address is even looked at.
  */
 export async function requestPasswordReset(
   email: string,
@@ -211,6 +242,7 @@ export async function requestPasswordReset(
   ip?: string,
 ): Promise<void> {
   if (typeof email !== "string") return;
+  if (!mailEnabled(deps.mailer)) throw new AuthError("MAIL_UNAVAILABLE");
   const normalized = normalizeEmail(email);
 
   // Reserve slots synchronously (no await before these lines), like login does. The per-IP
@@ -245,8 +277,7 @@ export async function requestPasswordReset(
     });
   } catch (mailError) {
     // Log only the message: never the link, token or mail body. Drop the unusable token.
-    // Mail being switched off is expected (and already noted by the mailer): same generic answer.
-    if (!(mailError instanceof MailDisabledError)) logUnexpected("requestPasswordReset mail", mailError);
+    logUnexpected("requestPasswordReset mail", mailError);
     try {
       await db.emailToken.deleteMany({ where: { id: row.id } });
     } catch (cleanupError) {
@@ -300,7 +331,9 @@ export async function resetPassword(
     await tx.user.updateMany({ where: { id: row.userId, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
     // Any other outstanding reset links for this user die with this one.
     await tx.emailToken.deleteMany({ where: { userId: row.userId, type: "RESET", usedAt: null } });
-    // Same effect as destroyAllSessions(userId), but atomic with the password change.
+    // Same effect as destroyAllSessions(userId), but atomic with the password change. A login that
+    // waits for its code was opened with the old password, so it ends too.
     await tx.session.deleteMany({ where: { userId: row.userId } });
+    await tx.loginChallenge.deleteMany({ where: { userId: row.userId } });
   });
 }

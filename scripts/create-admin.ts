@@ -13,6 +13,9 @@ const MESSAGES: Record<AuthError["code"], string> = {
   EMAIL_NOT_VERIFIED: "Unexpected verification error.",
   RATE_LIMITED: "Unexpected rate limit error.",
   MAIL_UNAVAILABLE: "Unexpected mail error.",
+  WRONG_PASSWORD: "Unexpected credentials error.",
+  WRONG_CODE: "Unexpected credentials error.",
+  CHALLENGE_EXPIRED: "Unexpected credentials error.",
 };
 
 async function main(): Promise<number> {
@@ -23,7 +26,7 @@ async function main(): Promise<number> {
   }
   try {
     const user = await createAdminUser({ name: input.name, email: input.email, password: input.password });
-    console.log(`Admin ready: ${user.email} (${user.name}). You can log in with the password you supplied.`);
+    console.log(`Admin ready: ${user.email} (${user.name}). You can log in with the password you supplied. Two-step login is off.`);
     return 0;
   } catch (e) {
     // Never print the password, the stack or raw driver errors.

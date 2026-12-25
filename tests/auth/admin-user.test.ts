@@ -6,6 +6,7 @@ import { login, resetAuthRateLimits, type AuthDeps } from "@/server/auth/service
 import { createSession } from "@/server/auth/session";
 import { makeUser, resetDb } from "../helpers/db";
 import { InMemoryMailer } from "../helpers/mailer";
+import { signedIn } from "./helpers";
 
 const deps: AuthDeps = { mailer: new InMemoryMailer(), now: () => new Date() };
 
@@ -23,7 +24,7 @@ describe("createAdminUser", () => {
     expect(user.name).toBe("Trainer");
     expect(user.passwordHash).not.toContain("s3cret-pass");
 
-    const res = await login({ email: "admin@example.com", password: "s3cret-pass", ip: "1.1.1.1" }, deps);
+    const res = signedIn(await login({ email: "admin@example.com", password: "s3cret-pass", ip: "1.1.1.1" }, deps));
     expect(res.user.role).toBe("ADMIN");
   });
 
@@ -50,7 +51,7 @@ describe("createAdminUser", () => {
     expect(await verifyPassword("new-password-2", admin.passwordHash)).toBe(true);
     expect(await verifyPassword("old-password-1", admin.passwordHash)).toBe(false);
 
-    const res = await login({ email: "alice@example.com", password: "new-password-2", ip: "1.1.1.1" }, deps);
+    const res = signedIn(await login({ email: "alice@example.com", password: "new-password-2", ip: "1.1.1.1" }, deps));
     expect(res.user.role).toBe("ADMIN");
   });
 
@@ -60,6 +61,18 @@ describe("createAdminUser", () => {
     expect(await db.session.count()).toBe(1);
     await createAdminUser({ name: "Alice", email: "alice@example.com", password: "new-password-2" });
     expect(await db.session.count()).toBe(0);
+  });
+
+  it("is the way back in after losing phone and recovery codes: two-step login goes off", async () => {
+    const boss = await makeUser({ email: "boss@example.com", role: "ADMIN" });
+    await db.user.update({ where: { id: boss.id }, data: { totpSecret: "JBSWY3DPEHPK3PXP", totpEnabledAt: new Date(), totpLastStep: 7, recoveryCodes: ["x"] } });
+    await db.loginChallenge.create({ data: { userId: boss.id, tokenHash: "h", expiresAt: new Date(Date.now() + 60_000) } });
+    const admin = await createAdminUser({ name: "Boss", email: "boss@example.com", password: "new-password-2" });
+    expect(admin).toMatchObject({ totpSecret: null, totpEnabledAt: null, totpLastStep: null, recoveryCodes: [] });
+    expect(await db.loginChallenge.count()).toBe(0);
+    signedIn(await login({ email: "boss@example.com", password: "new-password-2", ip: "1.1.1.1" }, deps));
+    expect(await db.securityEvent.findMany({ select: { kind: true, userId: true } })).toEqual([{ kind: "TWO_STEP_OFF", userId: boss.id }]);
+    expect(await db.auditLog.findMany({ select: { action: true, actorId: true, entityId: true } })).toEqual([{ action: "admin.create", actorId: null, entityId: boss.id }]);
   });
 
   it("rejects a weak password without touching the database", async () => {
