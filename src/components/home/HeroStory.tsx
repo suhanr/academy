@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, type FocusEvent, type ReactNode } from "react";
 import { HeroVortex } from "@/components/art/HeroVortex";
 
 /**
@@ -157,6 +157,7 @@ export function HeroStory({
         const v = clamp(1 - (cf - (count - 4)) / 0.6) * clamp(cp / 0.04);
         skip.current.style.opacity = v.toFixed(3);
         skip.current.style.pointerEvents = v > 0.5 ? "auto" : "none";
+        skip.current.tabIndex = v > 0.5 ? 0 : -1;
       }
     };
     const tick = (now: number) => {
@@ -215,12 +216,17 @@ export function HeroStory({
     return () => stageEl.removeEventListener("videocard-active", onActive);
   }, []);
 
-  const jumpToVideo = () => {
+  const travelTo = (share: number, behavior: ScrollBehavior) => {
     const el = track.current;
     if (!el) return;
     const travel = el.offsetHeight - (stage.current?.clientHeight ?? 0);
-    const y = el.getBoundingClientRect().top + window.scrollY + travel * (1 - TAIL * 0.5);
-    window.scrollTo({ top: y, behavior: "smooth" });
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + travel * share, behavior });
+  };
+  const END = 1 - TAIL * 0.5;
+  const jumpToVideo = () => travelTo(END, "smooth");
+  // Someone moving with the Tab key reaches buttons of a scene that is not on the stage: bring that scene on.
+  const showScene = (share: number) => (e: FocusEvent) => {
+    if (e.target.matches(":focus-visible") && Number(e.currentTarget instanceof HTMLElement ? e.currentTarget.style.opacity : 1) < 0.9) travelTo(share, "auto");
   };
 
   const itemClass = "story-item absolute inset-x-0 top-1/2 mx-auto w-full max-w-[40rem] px-page will-change-[transform,opacity] tb:max-w-[52rem]";
@@ -247,6 +253,7 @@ export function HeroStory({
           }}
           className={`${itemClass} ${textWidth}`}
           style={itemStyle(0)}
+          onFocus={showScene(0)}
         >
           <div className="lift-in text-center" style={{ animationDelay: "1.1s" }}>
             {headline}
@@ -305,6 +312,7 @@ export function HeroStory({
           }}
           className={`${itemClass} ${videoWidth}`}
           style={itemStyle(count - 1)}
+          onFocus={showScene(END)}
         >
           {video}
         </div>
@@ -323,6 +331,7 @@ export function HeroStory({
           ref={skip}
           type="button"
           onClick={jumpToVideo}
+          tabIndex={-1}
           className="story-fx label absolute bottom-5 right-5 border border-white/30 bg-ink/50 px-3 py-2 text-white/85 backdrop-blur-sm"
           style={{ opacity: 0, pointerEvents: "none" }}
         >
