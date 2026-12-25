@@ -8,15 +8,15 @@ export async function register(): Promise<void> {
   const { startBackupWorker } = await import("@/server/backup/worker");
   startBackupWorker();
 
-  // Demo courses for a brand-new site. On by default in production; DEMO_SEED=0 turns it off
-  // (tests do), and `npm run db:seed-demo` runs it by hand in development.
+  // The academy's flagship course, added once per database. On by default in production;
+  // DEMO_SEED=0 turns it off (tests do), and `npm run db:seed-demo` runs it by hand in development.
   if (process.env.NODE_ENV === "production" && process.env.DEMO_SEED !== "0") {
     try {
       const { seedDemoContent } = await import("@/server/demo/seed");
       const result = await seedDemoContent();
-      if (result === "seeded") console.log("[demo] demo courses added");
+      if (result === "seeded") console.log("[demo] flagship course added");
     } catch (e) {
-      console.error("[demo] could not add demo courses", e instanceof Error ? e.message : e);
+      console.error("[demo] could not add the flagship course", e instanceof Error ? e.message : e);
     }
   }
 }
