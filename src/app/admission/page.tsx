@@ -39,9 +39,10 @@ export default async function AdmissionPage({ searchParams }: { searchParams: Pr
   const t = getT(lang);
   const [course, contact, query] = await Promise.all([getPublishedLiveCourse(), getContact(), searchParams]);
   const slots = course ? await listOpenSlots(course.id) : [];
-  const wanted = typeof query.slot === "string" ? query.slot : undefined;
+  // A link to a slot that has filled up since chooses nothing.
+  const wanted = slots.find((s) => s.id === query.slot && s.seatsLeft > 0)?.id;
   const phone = user ? ((await db.user.findUnique({ where: { id: user.id }, select: { phone: true } }))?.phone ?? "") : "";
-  const loginHref = `/login?next=${encodeURIComponent(wanted && slots.some((s) => s.id === wanted) ? `/admission?slot=${encodeURIComponent(wanted)}` : "/admission")}`;
+  const loginHref = `/login?next=${encodeURIComponent(wanted ? `/admission?slot=${encodeURIComponent(wanted)}` : "/admission")}`;
   const step = (n: number, key: MessageKey) => (
     <h2 className="flex items-baseline gap-3 text-[24px] font-medium leading-snug">
       <span aria-hidden="true" className="label text-brand-600">{formatNumber(n, lang)}</span>

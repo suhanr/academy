@@ -77,11 +77,19 @@ Nothing gates a deploy except the image build itself (`next build` includes the 
 | `SSH_KNOWN_HOSTS` | deploy, ops | one line printed by the bootstrap (server ed25519 host key); host checking is strict |
 | `GHCR_USER` | provision | GitHub user that owns the token (`suhanr`) |
 | `GHCR_TOKEN` | provision | classic PAT with `read:packages` only |
-| `SMTP_URL` | provision (optional) | `smtp://LOGIN:KEY@smtp-relay.brevo.com:587`, special characters URL-encoded; no quote, backslash, backtick or `#`. Unset or empty: `.env` gets `MAIL_TRANSPORT=disabled` and no `SMTP_URL` |
+| `SMTP_URL` | provision (optional) | `smtps://resend:API_KEY@smtp.resend.com:465`, special characters URL-encoded; no quote, backslash, backtick or `#`. Unset or empty: `.env` gets `MAIL_TRANSPORT=disabled` and no `SMTP_URL` |
 | `MAIL_FROM` | provision (optional) | `Academy <no-reply@academy.suhanurrahman.com>` (this is also the default when unset) |
 | `ADMIN_PASSWORD` | create-admin | set just before the run, deleted right after; never a workflow input (inputs are visible in the run page) |
 
-`GITHUB_TOKEN` (automatic) pushes the images in `build`. `provision` rewrites `.env` on the server; the app only reads it at the next deploy (the app container is not restarted by provision). Mail: while the site is under development email is OFF (`SMTP_URL` secret unset, `.env` has `MAIL_TRANSPORT=disabled`). Registration works without mail: the account is created unverified and signed in at once, and unverified accounts may log in for as long as mail is off. Password reset answers that the site cannot send mail yet. Admins created by `create-admin` are verified. Once mail is on, an account that never confirmed its address must do so before its next login (open sessions stay); the link in the "forgot password" mail also confirms it. To turn email on: set up the provider (SPF, DKIM, DMARC for the sub-domain `academy.suhanurrahman.com`, DNS-only records), add the `SMTP_URL` and `MAIL_FROM` secrets, run Ops `provision`, then redeploy the current release (Ops `rollback` with `tag` = the current SHA from `status`, or the next normal Deploy) because the app only reads `.env` when its container is recreated.
+`GITHUB_TOKEN` (automatic) pushes the images in `build`. `provision` rewrites `.env` on the server; the app only reads it at the next deploy (the app container is not restarted by provision). Mail: while the site is under development email is OFF (`SMTP_URL` secret unset, `.env` has `MAIL_TRANSPORT=disabled`). Registration works without mail: the account is created unverified and signed in at once, and unverified accounts may log in for as long as mail is off. Password reset answers that the site cannot send mail yet. Admins created by `create-admin` are verified. Once mail is on, an account that never confirmed its address must do so before its next login (open sessions stay); the link in the "forgot password" mail also confirms it. To turn email on: follow `docs/email-guide-bn.md` (Resend for sending as `academy@suhanurrahman.com`, Cloudflare Email Routing for receiving), add the `SMTP_URL` and `MAIL_FROM` secrets, run Ops `provision`, then redeploy the current release (Ops `rollback` with `tag` = the current SHA from `status`, or the next normal Deploy) because the app only reads `.env` when its container is recreated.
+
+## Two sites behind one setting
+
+The same image serves two sites. `SiteSetting` `site.mode` decides what visitors get: `full` (Shikhi.AI, the video academy; also when the row is missing) or `live` (AI Academy, the live classes). The owner switches in `/admin/settings`; no deploy is needed and no data is removed. An admin can look at the other site alone through the cookie `academy_site`. Both sites use one database: live courses are `Course.kind = LIVE` and never appear in the video catalogue.
+
+If the admin panel cannot be reached, delete the `site.mode` row to go back to Shikhi.AI.
+
+Notices go out by email through the `OutboxMail` table, sent from inside the app with at most 90 letters a day (the free plan of the provider allows 100). While `MAIL_TRANSPORT=disabled` nothing is queued.
 
 ## Logs and status
 

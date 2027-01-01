@@ -88,6 +88,7 @@ export const classEn = {
   "class.how.then.title": "Look back",
   "class.how.then.body": "The teacher's notes and the files of each class stay in your portal.",
   "class.fee.once": "One payment for the whole course.",
+  "class.slot.justBegun": "Just started",
   "class.slot.running": "Already running, {n} classes held",
   "class.slot.starts": "Starts {date}",
   "class.slot.left": "{n} seats left",

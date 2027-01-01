@@ -71,7 +71,7 @@ export default async function AdmissionsPage({ searchParams }: { searchParams: P
               </p>
             </div>
             {a.status === "PENDING" ? (
-              <div className={`${TOOLS} tb:flex-col`}>
+              <div className={`${TOOLS} tb:max-w-[260px] tb:flex-col`}>
                 <ActionButton action={confirmPaymentAction.bind(null, a.orderId)} label={t("class.adm.confirm")} variant="primary" pendingLabel={t("admin.working")} errors={errors} confirmText={fill(t(a.trx ? "class.adm.confirmSure" : "class.adm.confirmNoTrx"), { name: a.name, amount: formatBdt(a.amountBdt, lang) })} confirmLabel={t("class.adm.confirmYes")} cancelLabel={t("admin.cancel")} ariaLabel={`${t("class.adm.confirm")}: ${a.name}`} />
                 {a.trx ? <ActionButton action={rejectPaymentAction.bind(null, a.orderId)} label={t("class.adm.reject")} pendingLabel={t("admin.working")} errors={errors} confirmText={t("class.adm.rejectSure")} confirmLabel={t("class.adm.rejectYes")} cancelLabel={t("admin.cancel")} ariaLabel={`${t("class.adm.reject")}: ${a.name}`} /> : null}
               </div>

@@ -49,6 +49,8 @@ export async function LiveHome() {
     ? [fill(t("class.home.factClasses"), { n: n(course.classCount) }), ...(perWeek ? [fill(t("class.home.factWeek"), { n: n(perWeek) })] : []), t("class.home.factMeet"), t("class.home.factLang")]
     : [];
   const fee = course ? (course.priceBdt > 0 ? formatBdt(course.priceBdt, lang) : t("home.tuition.free")) : "";
+  // The ones with a free seat first; the hero has room for four.
+  const onBoard = [...slots.filter((s) => s.seatsLeft > 0), ...slots.filter((s) => s.seatsLeft === 0)].slice(0, 4);
   const anySeat = slots.some((s) => s.seatsLeft > 0);
   let chapter = 0;
   const next = () => String(++chapter).padStart(2, "0");
@@ -78,11 +80,11 @@ export async function LiveHome() {
                 <span className="text-[16px] text-white/85">{t("class.home.zone")}</span>
               </div>
               <ul>
-                {slots.slice(0, 4).map((s) => (
+                {onBoard.map((s) => (
                   <li key={s.id} className="border-t border-slate-950/12 first:border-t-0">
-                    <Link href={admitHref(s)} className="group flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-brand-50 tb:px-6">
+                    <Link href={s.seatsLeft > 0 ? admitHref(s) : "#slots"} className="group flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-brand-50 tb:px-6">
                       <Days slot={s} lang={lang} />
-                      <span className="flex items-center gap-3 whitespace-nowrap text-right text-[16px] font-medium text-brand-700">
+                      <span className={`flex items-center gap-3 whitespace-nowrap text-right text-[16px] font-medium ${s.seatsLeft > 0 ? "text-brand-700" : "text-slate-600"}`}>
                         {slotSeats(s, lang, t)}
                         <Icon name="arrowRight" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                       </span>

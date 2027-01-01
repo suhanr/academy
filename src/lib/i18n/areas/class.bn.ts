@@ -89,6 +89,7 @@ export const classBn: Record<keyof typeof classEn, string> = {
   "class.how.then.title": "আবার দেখে নিন",
   "class.how.then.body": "প্রতিটা ক্লাসের নোট আর ফাইল পোর্টালে থেকে যায়।",
   "class.fee.once": "একবারই দিতে হয়, পুরো কোর্সের জন্য।",
+  "class.slot.justBegun": "এইমাত্র শুরু হয়েছে",
   "class.slot.running": "চলছে, {n}টা ক্লাস হয়ে গেছে",
   "class.slot.starts": "শুরু {date}",
   "class.slot.left": "{n}টা আসন খালি",

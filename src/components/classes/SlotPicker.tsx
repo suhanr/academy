@@ -9,7 +9,8 @@ type T = (key: MessageKey) => string;
 /** When a slot begins: the next class of one that is running, the first class of one that is not. */
 export function slotStart(slot: PublicSlot, lang: Lang, t: T, now: Date = new Date()): string {
   if (!slot.first) return "";
-  if (slot.held > 0 || slot.first <= now) return fill(t("class.slot.running"), { n: formatNumber(slot.held, lang) });
+  if (slot.held === 0 && slot.first <= now) return t("class.slot.justBegun");
+  if (slot.held > 0) return fill(t("class.slot.running"), { n: formatNumber(slot.held, lang) });
   return fill(t("class.slot.starts"), { date: formatDay(slot.first, lang) });
 }
 export const slotSeats = (slot: PublicSlot, lang: Lang, t: T): string => (slot.seatsLeft > 0 ? fill(t("class.slot.left"), { n: formatNumber(slot.seatsLeft, lang) }) : t("class.slot.full"));

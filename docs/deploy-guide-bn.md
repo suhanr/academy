@@ -44,13 +44,9 @@
 
 **পরে ইমেইল চালু করতে (যখন আপনি বলবেন):**
 
-1. Claude আপনাকে Brevo আর DNS-এর ধাপ দেবে। শেষে আপনি একটি `SMTP_URL` (যেমন `smtp://LOGIN:KEY@smtp-relay.brevo.com:587`) আর `MAIL_FROM` (`Academy <no-reply@academy.suhanurrahman.com>`) পাবেন।
-2. Settings → **Environments** → `production` → **Add environment secret** দিয়ে `SMTP_URL` আর `MAIL_FROM` যোগ করুন।
-3. **Actions** → **Ops** → **Run workflow**: `main` বেছে `action` = `provision` চালান। এটা সার্ভারের `.env` নতুন করে লেখে (`MAIL_TRANSPORT=smtp`)।
-4. অ্যাপ `.env` পড়ে শুধু নতুন করে চালু হওয়ার সময়। তাই এবার একই সংস্করণ আবার চালু করুন: **Ops** → `status` চালিয়ে `current image` এর শেষের কমিট কোড (SHA) দেখুন। তারপর **Ops** → `action` = `rollback`, `tag` = ওই কোড দিয়ে চালান। (নাম rollback, কিন্তু একই সংস্করণ দিলে শুধু অ্যাপ নতুন সেটিং নিয়ে আবার চালু হয়।) অথবা পরের যেকোনো নতুন `Deploy` এটা নিজেই করে দেবে।
-5. পরীক্ষা: https://academy.suhanurrahman.com/register এ নতুন অ্যাকাউন্ট খুলে দেখুন ইমেইল আসে কিনা।
+পুরো নিয়ম [email-guide-bn.md](email-guide-bn.md) এ ধাপে ধাপে লেখা আছে।
 
-আবার বন্ধ করতে চাইলে secrets দুটো মুছে `provision` চালান, তারপর উপরের ৪ নম্বর কাজ করুন।
+আবার বন্ধ করতে চাইলে secrets দুটো মুছে `provision` চালান, তারপর ওই গাইডের ধাপ ৩ এর ৪ নম্বর কাজ করুন।
 
 ✅ কীভাবে বুঝবেন: এই ধাপে কিছু করার নেই। ধাপ 6-এ provision-এর লগে `mail: DISABLED` দেখালে বুঝবেন ইমেইল বন্ধ আছে, আর সেটাই এখন ঠিক।
 
