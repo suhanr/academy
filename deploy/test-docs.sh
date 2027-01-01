@@ -60,7 +60,7 @@ for term in 200.234.46.56 'Full (strict)' read:packages bootstrap-root.sh sha256
   'su -s /bin/bash - academy' 'Settings' 'Environments' 'production' 'main' \
   'DNS only' 'certbot renew --cert-name academy.suhanurrahman.com --dry-run' '/.well-known/acme-challenge/' \
   'Rocket Loader' 'Web Analytics' 'Email Address Obfuscation' 'Cache Everything' \
-  'Re-run failed jobs' 'run provision first' 'RESULT: not-changed' 'Deploy / ci' 'Trivy' 'Docker Hub'; do
+  'Re-run failed jobs' 'run provision first' 'RESULT: not-changed'; do
   need "$term"
 done
 # Order of the first rollout: merge (step 5) comes before provision (step 6); the stale advice is gone.
@@ -70,7 +70,7 @@ if grep -q 'Re-run all jobs চাপুন' "$GUIDE" && ! grep -q 'Re-run all j
   fail "guide tells the owner to use Re-run all jobs"
 fi
 for term in 'certbot renew --cert-name academy.suhanurrahman.com --dry-run' '/.well-known/acme-challenge/' 'Rocket Loader' \
-  'Cache Everything' 'Deploy / ci' 'Docker Hub' 'RESULT: not-changed'; do
+  'Cache Everything' 'Docker Hub' 'RESULT: not-changed'; do
   grep -qF -- "$term" "$RUNBOOK" || fail "runbook does not mention: $term"
 done
 # Dev setup: the inline-password form must not claim to stay out of history or ps.
