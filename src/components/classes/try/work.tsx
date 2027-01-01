@@ -148,6 +148,8 @@ export function SpotErrors() {
 // ---------- Data ----------
 
 const MONTHS = ["জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+/** For a phone, where the full names run into each other. */
+const SHORT = ["জুলাই", "আগস্ট", "সেপ্টে", "অক্টো", "নভে", "ডিসে"];
 const SALES = [182, 174, 191, 205, 238, 264];
 const ITEMS: [string, number][] = [["চা", 412], ["বিস্কুট", 318], ["ডিম", 276], ["কলা", 148], ["কেক", 100]];
 const DAYS: [string, number][] = [["শনি", 41], ["রবি", 38], ["সোম", 37], ["মঙ্গল", 39], ["বুধ", 40], ["বৃহঃ", 52], ["শুক্র", 46]];
@@ -167,7 +169,7 @@ function SalesLine() {
         {SALES.map((_, i) => <rect key={i} x={x(i) - 54} y="0" width="108" height="250" fill="transparent" onPointerEnter={() => setAt(i)} onClick={() => setAt(i)} />)}
       </svg>
       <div className="-mt-3 grid grid-cols-6 text-center">
-        {MONTHS.map((m, i) => <button key={m} type="button" aria-pressed={i === at} onClick={() => setAt(i)} className={`min-h-11 cursor-pointer text-[13px] tb:text-[15px] ${i === at ? "font-medium text-brand-700" : "text-slate-600"}`}>{m}</button>)}
+        {MONTHS.map((m, i) => <button key={m} type="button" aria-label={m} aria-pressed={i === at} onClick={() => setAt(i)} className={`min-h-11 cursor-pointer text-[13px] tb:text-[15px] ${i === at ? "font-medium text-brand-700" : "text-slate-600"}`}><span className="tb:hidden">{SHORT[i]}</span><span className="max-tb:hidden">{m}</span></button>)}
       </div>
     </>
   );
