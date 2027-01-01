@@ -63,7 +63,7 @@ export async function LiveHome() {
         </div>
         <div className="grid items-end gap-12 dt:grid-cols-[7fr_5fr] dt:gap-16">
           <div className="max-dt:text-center">
-            <Letters text={t("home.hero.h1")} lang={lang} className={`jost font-bold! leading-[1.14] tb:font-medium! tb:text-[76px] min-[1600px]:text-[96px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />
+            <Letters text={t("class.hero.title")} lang={lang} className={`jost font-bold! leading-[1.14] tb:font-medium! tb:text-[76px] min-[1600px]:text-[96px] ${lang === "bn" ? "text-[min(calc((100vw-1.75rem)/8),64px)]" : "text-[42px]"}`} />
             <p className="mt-7 max-w-xl text-[19px] leading-[1.6] text-white/90 max-dt:mx-auto tb:text-[21px]">{course?.summary || t("class.site.tagline")}</p>
             <div className="mt-8 flex gap-3 max-dt:justify-center">
               <Link href="/admission" className="btn-light h-[54px] whitespace-nowrap">

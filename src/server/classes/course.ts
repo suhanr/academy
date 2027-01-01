@@ -15,7 +15,7 @@ import { relayCourse } from "./routine";
 
 const byPosition = [{ position: "asc" }, { id: "asc" }] as const;
 
-export type Topic = { id: string; number: number; title: string; description: string; files: Array<{ id: string; title: string; fileName: string; sizeBytes: number }> };
+export type Topic = { id: string; key: string; number: number; title: string; description: string; files: Array<{ id: string; title: string; fileName: string; sizeBytes: number }> };
 export type LiveModule = { id: string; title: string; subtitle: string; topics: Topic[] };
 export type LiveCourse = NonNullable<Awaited<ReturnType<typeof getLiveCourse>>>;
 
@@ -31,7 +31,7 @@ export const getLiveCourse = cache(async () => {
         orderBy: [...byPosition],
         select: {
           id: true, title: true, subtitle: true,
-          lessons: { orderBy: [...byPosition], select: { id: true, title: true, description: true, files: { orderBy: [...byPosition], select: { id: true, title: true, fileName: true, sizeBytes: true } } } },
+          lessons: { orderBy: [...byPosition], select: { id: true, key: true, title: true, description: true, files: { orderBy: [...byPosition], select: { id: true, title: true, fileName: true, sizeBytes: true } } } },
         },
       },
     },
@@ -55,7 +55,7 @@ export async function createLiveCourse(actorId: string): Promise<string> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('live-course'))`;
     const known = await tx.course.findFirst({ where: { kind: "LIVE" }, select: { id: true } });
     if (known) return known.id;
-    const { modules, slug, ...facts } = LIVE_COURSE;
+    const { stages, slug, ...facts } = LIVE_COURSE;
     // The trainer is the same person as in the course that is already there.
     const other = await tx.course.findFirst({ where: { instructorName: { not: "" } }, orderBy: { createdAt: "asc" }, select: { instructorName: true, instructorTitle: true, instructorBio: true, instructorImage: true } });
     const taken = await tx.course.findUnique({ where: { slug }, select: { id: true } });
@@ -63,13 +63,51 @@ export async function createLiveCourse(actorId: string): Promise<string> {
       data: {
         ...facts, ...other, kind: "LIVE", status: "DRAFT", sequential: false, coverTheme: 1,
         slug: taken ? `${slug}-${Date.now().toString(36)}` : slug,
-        modules: { create: modules.map((m, i) => ({ title: m.title, subtitle: m.subtitle, position: i, lessons: { create: m.topics.map((l, k) => ({ title: l.title, description: l.description, position: k })) } })) },
+        modules: { create: stages.map((m, i) => ({ title: m.title, subtitle: m.subtitle, position: i, lessons: { create: m.modules.map((l, k) => ({ key: l.key, title: l.title, description: l.description, position: k })) } })) },
       },
       select: { id: true },
     });
     await recordAudit({ actorId, action: "course.create", entityType: "Course", entityId: course.id, meta: { kind: "LIVE" } }, tx);
     return course.id;
   });
+}
+
+/** True when a live course still has an outline from before the fourteen modules. */
+export const hasOldOutline = (course: LiveCourse): boolean => !course.modules.some((m) => m.topics.some((x) => x.key));
+
+/**
+ * Puts the fourteen modules of src/content/live-course.ts in the place of the outline that is there.
+ * The fee, the teacher and the slots stay. The classes keep their rows, so dates, files and homework
+ * stay too; what hung on a class too many moves to the last one. Not once students
+ * have had a class: then their past would get other names.
+ */
+export async function placeSyllabus(courseId: string, actorId: string, now: Date = new Date()): Promise<void> {
+  await db.$transaction(async (tx) => {
+    if (!(await lockCourse(tx, courseId))) throw new ClassError("NOT_FOUND");
+    const course = await tx.course.findFirst({ where: { id: courseId, kind: "LIVE" }, select: { modules: { orderBy: [...byPosition], select: { id: true, lessons: { orderBy: [...byPosition], select: { id: true } } } } } });
+    if (!course) throw new ClassError("NOT_FOUND");
+    if ((await tx.classMeeting.count({ where: { lesson: { module: { courseId } }, startsAt: { lte: now }, cancelled: false, batch: { enrollments: { some: {} } } } })) > 0) throw new ClassError("BEGUN");
+    const old = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    let at = 0;
+    let last = "";
+    for (const [i, stage] of LIVE_COURSE.stages.entries()) {
+      const { id: moduleId } = await tx.module.create({ data: { courseId, title: stage.title, subtitle: stage.subtitle, position: i }, select: { id: true } });
+      for (const [position, m] of stage.modules.entries()) {
+        const data = { moduleId, position, key: m.key, title: m.title, description: m.description };
+        const id = old[at++];
+        last = (id ? await tx.lesson.update({ where: { id }, data, select: { id: true } }) : await tx.lesson.create({ data, select: { id: true } })).id;
+      }
+    }
+    const extra = old.slice(at);
+    await tx.lessonFile.updateMany({ where: { lessonId: { in: extra } }, data: { lessonId: last } });
+    await tx.assignment.updateMany({ where: { lessonId: { in: extra } }, data: { lessonId: last } });
+    await dropTopics(tx, courseId, extra, now);
+    await tx.module.deleteMany({ where: { id: { in: course.modules.map((m) => m.id) } } });
+    const { title, summary, description, outcomes, requirements } = LIVE_COURSE;
+    await tx.course.update({ where: { id: courseId }, data: { title, summary, description, outcomes, requirements } });
+    await relayCourse(tx, courseId, now);
+    await recordAudit({ actorId, action: "course.outline", entityType: "Course", entityId: courseId, meta: { do: "place" } }, tx);
+  }, { timeout: 20_000 });
 }
 
 export const liveFactsSchema = z.object({
