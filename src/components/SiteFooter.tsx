@@ -30,7 +30,8 @@ export async function SiteFooter() {
       <div className="grid gap-12 tb:grid-cols-2 dt:grid-cols-4">
         <div>
           <h2 className={head}>{brand}</h2>
-          <p className="max-w-xs text-[15px] leading-relaxed text-white/80">{t(live ? "class.site.footer" : "footer.tagline")}</p>
+          {live ? <p className="mb-2 max-w-xs text-[20px] font-medium leading-snug">{t("class.site.footer")}</p> : null}
+          <p className="max-w-xs text-[15px] leading-relaxed text-white/80">{t(live ? "class.site.footerMore" : "footer.tagline")}</p>
         </div>
         <nav aria-label={t("footer.explore")}>
           <h2 className={head}>{t("footer.explore")}</h2>

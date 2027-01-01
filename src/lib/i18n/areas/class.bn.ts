@@ -4,6 +4,7 @@ export const classBn: Record<keyof typeof classEn, string> = {
   // The public site
   "class.site.tagline": "বাংলায় লাইভ এআই ক্লাস, বেসিক থেকে এডভান্স।",
   "class.site.footer": "ভাববেন আপনি, খাটবে এআই।",
+  "class.site.footerMore": "প্রম্পট কপি-পেস্ট তো সবাই পারে। এখানে শিখবেন নিজের মাথা খাটিয়ে এআইকে দিয়ে কাজ করাতে। ক্লাস লাইভ, কাজ আপনার নিজের, বোরিং লেকচার বাদ।",
   "class.site.syllabus": "সিলেবাস",
   "class.site.slots": "ক্লাসের সময়",
   "class.nav.label": "শিক্ষার্থী পোর্টাল",

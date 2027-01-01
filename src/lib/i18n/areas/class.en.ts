@@ -3,6 +3,7 @@ export const classEn = {
   // The public site
   "class.site.tagline": "Live AI classes in Bangla, from basic to advanced.",
   "class.site.footer": "You think. AI does the legwork.",
+  "class.site.footerMore": "Anyone can copy-paste a prompt. Here you learn to use your own head and make AI do the work. Live classes, your own tasks, no boring lectures.",
   "class.site.syllabus": "Syllabus",
   "class.site.slots": "Class times",
   "class.nav.label": "Student portal",
