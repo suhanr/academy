@@ -1,21 +1,15 @@
 name: CI
 
+# Tests (unit + browser). PAUSED: they start only by hand (Actions -> CI -> Run workflow) until the
+# site goes to full production. To turn them back on for pull requests, add `pull_request:` under
+# `on:` here and in checks.yml.
 on:
-  # Tests only (unit + browser). The slower infrastructure and security checks are in checks.yml.
-  # No `push` trigger: a push to main only builds and deploys (deploy.yml). Tests run on pull
-  # requests and by hand.
-  pull_request:
-  # Manual run on any ref (e.g. the dev branch).
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
 
-# A newer push to the same ref supersedes a run that is still going. When deploy.yml calls this
-# workflow, github.workflow is the caller's ("Deploy"), so the group is ci-Deploy-refs/heads/main:
-# it never collides with a standalone CI run or with the deploy job's `deploy-production` group,
-# and a newer push to main cancels only the older push's CI (its build/deploy are then skipped).
+# A newer run on the same ref supersedes one that is still going.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

@@ -2,12 +2,10 @@ name: Checks
 
 # Infrastructure and security checks: deploy scripts, compose/nginx files, the production image,
 # the server scripts against local Docker, dependency audit, trivy and gitleaks.
-# Pull requests and manual runs get all of them. A push to main does not run them (deploy.yml
-# only builds and deploys).
+# PAUSED like ci.yml: they start only by hand (Actions -> Checks -> Run workflow) until the site
+# goes to full production. To turn them back on for pull requests, add `pull_request:` under `on:`.
 on:
-  pull_request:
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read

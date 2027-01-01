@@ -164,11 +164,10 @@
 ## ধাপ 5: `main`-এ merge করুন
 
 1. Claude যে কাজের শাখা (pull request) বানিয়েছে, GitHub-এ সেই **Pull request** খুলুন।
-2. নিচে checks দেখুন। সব check সবুজ না হওয়া পর্যন্ত অপেক্ষা করুন। লাল বা চলমান থাকলে merge করবেন না।
-3. **Merge pull request** → **Confirm merge** চাপুন।
-4. **merge করেই সঙ্গে সঙ্গে ধাপ 6-এ যান।** দেরি করবেন না।
+2. **Merge pull request** → **Confirm merge** চাপুন।
+3. **merge করেই সঙ্গে সঙ্গে ধাপ 6-এ যান।** দেরি করবেন না।
 
-কেন এই ক্রম: `Ops` তালিকায় `ops.yml` দেখা যায় না, যতক্ষণ না সেটা ডিফল্ট শাখা `main`-এ আসে। তাই merge-এর আগে provision চালানো যায় না। merge করলে `Deploy` নিজে থেকে শুরু হয়। এতে `ci` (পরীক্ষা, এটাই main-এর CI, রানে `Deploy / ci` নামে দেখায়), `build` (ইমেজ বানানো), `deploy` (সার্ভারে পাঠানো) আছে। প্রথম দুটোয় ১০ থেকে ২০ মিনিট লাগে। এর মধ্যে provision শেষ হলে প্রথম `deploy` সফল হবে।
+কেন এই ক্রম: `Ops` তালিকায় `ops.yml` দেখা যায় না, যতক্ষণ না সেটা ডিফল্ট শাখা `main`-এ আসে। তাই merge-এর আগে provision চালানো যায় না। merge করলে `Deploy` নিজে থেকে শুরু হয়। এটা একটাই কাজ: ইমেজ বানায়, তারপর সার্ভারে পাঠায়। কোনো টেস্ট চলে না। provision শেষ হওয়ার আগে Deploy সার্ভারে পৌঁছালে সেটা ফেল হবে। তখন কী করবেন তা ধাপ 6-এ আছে।
 
 ✅ কীভাবে বুঝবেন: PR merged দেখাচ্ছে, আর **Actions** → **Deploy**-এ নতুন রান চলছে।
 
@@ -184,11 +183,9 @@
 4. চলা লাইনে চাপুন এবং শেষ পর্যন্ত দেখুন।
 5. তারপর **Actions** → **Deploy** দেখুন। সব ধাপ সবুজ হতে হবে।
 
-**প্রথম `Deploy` ফেল হলে:** provision শেষ হওয়ার আগে `deploy` ধাপ সার্ভারে পৌঁছালে লগে `.env is missing (run provision first)` আসে। এটা নিরাপদ। কিছু বদলায়নি (`RESULT: not-changed`)। provision সবুজ হওয়ার পর ফেল হওয়া Deploy রানে **Re-run failed jobs** চাপুন। **Re-run all jobs** চাপবেন না। তাতে সব পরীক্ষা আর বিল্ড আবার চলে।
+**প্রথম `Deploy` ফেল হলে:** provision শেষ হওয়ার আগে `deploy` ধাপ সার্ভারে পৌঁছালে লগে `.env is missing (run provision first)` আসে। এটা নিরাপদ। কিছু বদলায়নি (`RESULT: not-changed`)। provision সবুজ হওয়ার পর ফেল হওয়া Deploy রানে **Re-run failed jobs** চাপুন।
 
-**Deploy ফেল হলে আরেকটা কারণ:** `ci`-র `security` কাজ (Trivy, npm audit, gitleaks) নতুন HIGH ঝুঁকি পেলে ডেপ্লয় আটকে দিতে পারে। এটা সাইট নষ্ট করে না। Claude-কে লগ দেখান। আর Docker Hub কখনো বেশি অনুরোধে আটকায়, তখন CI-র কোনো পরীক্ষা এলোমেলো ফেল হতে পারে। একবার **Re-run failed jobs** দিন।
-
-`Ops` দিয়ে rollback করতে CI লাগে না। CI লাল থাকলেও `Ops` → `rollback` চলে।
+**টেস্ট এখন বন্ধ রাখা আছে।** `CI` (টেস্ট) আর `Checks` (সার্ভার ও নিরাপত্তা পরীক্ষা) নিজে থেকে চলে না, ডেপ্লয়ও আটকায় না। দরকার হলে **Actions** → `CI` বা `Checks` → **Run workflow** চাপুন। নতুন ভার্সন চালু না হলে সার্ভার নিজেই আগের ভার্সনে ফিরে যায়।
 
 ✅ কীভাবে বুঝবেন: provision রান সবুজ, লগের শেষে `provision: done`। `Deploy` রানের সব ধাপ সবুজ, লগে `Deployed ghcr.io/suhanr/academy:...` আছে, আর ব্রাউজারে https://academy.suhanurrahman.com/api/health খুললে `{"status":"ok"}` আসে। `status` চালালে (action = `status`) সার্ভারের হাল দেখতে পাবেন।
 
@@ -260,7 +257,7 @@
 
 1. আপনার অ্যাকাউন্ট: Settings → **Password and authentication** → **Two-factor authentication** চালু।
 2. রিপো: Settings → **Branches** (বা **Rules** → **Rulesets**) → `main` এর জন্য নিয়ম:
-   - **Require a pull request before merging** এবং **Require status checks to pass** (`test` চেকটা বেছে নিন)।
+   - **Require status checks to pass** এখন চালু করবেন না। টেস্ট বন্ধ আছে, তাই merge আটকে যাবে। টেস্ট আবার চালু হলে `test` চেকটা বেছে নিন।
    - **Block force pushes** চালু। শাখা মোছা বন্ধ রাখুন।
 3. রিপো: Settings → **Code security** → **Secret scanning** (আর থাকলে **Push protection**) চালু। প্রাইভেট রিপোতে এটা পাওয়া নাও যেতে পারে।
 

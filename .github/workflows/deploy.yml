@@ -1,10 +1,10 @@
 name: Deploy
 
-# Push to main -> build the images -> deploy on the server. Nothing else runs on a push to main:
-# no tests, no infrastructure checks, so a change is live as fast as the image builds. Tests and
-# checks still run on pull requests and by hand (ci.yml, checks.yml). The safety net is on the
-# server: remote-deploy.sh health-checks the new version and rolls back to the previous one if it
-# is unhealthy. Database migrations are never reverted, so a bad migration needs a fix-forward.
+# Push to main -> build the two images -> update the server. One job, no tests and no checks: tests
+# are paused until the site goes to full production and only run by hand (ci.yml, checks.yml).
+# The safety net is on the server: remote-deploy.sh health-checks the new version and rolls back to
+# the previous one if it is unhealthy. Database migrations are never reverted, so a bad migration
+# needs a fix-forward.
 # The server side is deploy/remote-deploy.sh, reached through the forced command of the deploy key
 # (deploy/entry.sh): this workflow can only send `sync` and `deploy <image-ref>`, never a shell.
 on:
@@ -16,30 +16,32 @@ permissions:
   contents: read
 
 jobs:
-  # Pushing an image to the registry changes nothing on the server. Only the `deploy` job below
-  # touches it. The two images build side by side.
-  build:
+  deploy:
     # A manual run on another branch never builds or deploys.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://academy.suhanurrahman.com
+    # One deploy at a time; a running deploy is never cancelled. If several pushes wait, only the
+    # newest one runs next.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - target: runner
-            suffix: ""
-          - target: tools
-            suffix: "-tools"
+    env:
+      IMAGE: ghcr.io/suhanr/academy:${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          cleanup: false # the runner is thrown away anyway
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -47,36 +49,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push the ${{ matrix.target }} image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: ${{ matrix.target }}
-          push: true
-          tags: ghcr.io/suhanr/academy:${{ github.sha }}${{ matrix.suffix }}
-          cache-from: type=gha,scope=${{ matrix.target }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
-
-  deploy:
-    needs: [build]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment:
-      name: production
-      url: https://academy.suhanurrahman.com
-    # One deploy at a time; a running deploy is never cancelled.
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    permissions:
-      contents: read
-    env:
-      IMAGE: ghcr.io/suhanr/academy:${{ github.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Build and push the images
+        env:
+          SHA: ${{ github.sha }}
+        run: docker buildx bake -f .github/docker-bake.hcl --progress plain
 
       - name: Set up SSH (deploy key, pinned host key)
         env:
@@ -138,7 +114,7 @@ jobs:
           set -uo pipefail
           set +e # exit codes are handled below; the runner starts bash with -e
           if [[ ! $IMAGE =~ ^ghcr\.io/suhanr/academy:[0-9a-f]{40}$ ]]; then
-            echo "::error::unexpected image reference from the build job"
+            echo "::error::unexpected image reference"
             exit 1
           fi
           out="$RUNNER_TEMP/deploy-output.log"
@@ -190,23 +166,6 @@ jobs:
               exit 1
               ;;
           esac
-
-      # Advisory only (ruling R-G): Cloudflare may challenge GitHub runner addresses. The
-      # authoritative check is the server-local one inside remote-deploy.sh above.
-      - name: Public health check (advisory)
-        continue-on-error: true
-        run: |
-          code=000
-          for _ in $(seq 1 12); do
-            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://academy.suhanurrahman.com/api/health || true)"
-            if [ "$code" = 200 ]; then
-              echo "Public health check: 200"
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::warning title=Public health check::https://academy.suhanurrahman.com/api/health answered $code from the runner for 60 s. The server-local check passed; Cloudflare may be challenging GitHub's addresses, or the nginx/Cloudflare route is broken."
-          exit 1
 
       - name: Remove SSH key
         if: always()
