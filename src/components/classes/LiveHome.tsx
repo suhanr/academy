@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { HeroVortex } from "@/components/art/HeroVortex";
-import { TeacherArt } from "@/components/art/TeacherArt";
-import { slotSeats, slotStart } from "@/components/classes/SlotPicker";
+import { AdmitSteps } from "@/components/classes/AdmitSteps";
+import { FaqBoard } from "@/components/classes/FaqBoard";
+import { Jobs } from "@/components/classes/Jobs";
+import { JOBS } from "@/components/classes/jobs";
+import { SlotCards } from "@/components/classes/SlotCards";
+import { slotSeats } from "@/components/classes/SlotPicker";
 import { Syllabus } from "@/components/classes/Syllabus";
+import { Trainer } from "@/components/classes/Trainer";
 import { ContactLines } from "@/components/ContactLines";
-import { Faq } from "@/components/Faq";
-import { Lab } from "@/components/home/Lab";
-import { LAB_CASES } from "@/components/home/lab-cases";
 import { Letters } from "@/components/home/Letters";
-import { Professions } from "@/components/home/Professions";
 import { Head, TitleRow } from "@/components/home/Section";
 import { Icon } from "@/components/ui/Icon";
 import { fill } from "@/lib/fill";
@@ -46,7 +47,7 @@ export async function LiveHome() {
   // Said only when it is true of every slot.
   const perWeek = new Set(slots.map((s) => s.weekly.length)).size === 1 ? slots[0].weekly.length : null;
   const facts = course
-    ? [fill(t("class.home.factClasses"), { n: n(course.classCount) }), ...(perWeek ? [fill(t("class.home.factWeek"), { n: n(perWeek) })] : []), t("class.home.factMeet"), t("class.home.factLang")]
+    ? [fill(t("class.home.factClasses"), { n: n(course.classCount) }), ...(perWeek ? [fill(t("class.home.factWeek"), { n: n(perWeek) })] : [])]
     : [];
   const fee = course ? (course.priceBdt > 0 ? formatBdt(course.priceBdt, lang) : t("home.tuition.free")) : "";
   // The ones with a free seat first; the hero has room for four.
@@ -96,9 +97,9 @@ export async function LiveHome() {
           ) : null}
         </div>
         {facts.length > 0 ? (
-          <ul className="mt-14 grid border-t border-white/20 text-[18px] font-medium tb:grid-cols-4 tb:text-[20px]">
+          <ul className="mt-14 flex flex-wrap justify-center gap-x-10 border-t border-white/20 text-[18px] font-medium tb:gap-x-16 tb:text-[20px] dt:justify-start">
             {facts.map((x) => (
-              <li key={x} className="border-b border-white/20 py-4 tb:border-b-0 tb:pr-6">{x}</li>
+              <li key={x} className="py-4">{x}</li>
             ))}
           </ul>
         ) : null}
@@ -106,22 +107,8 @@ export async function LiveHome() {
 
       {course ? (
         <>
-          <section id="how" aria-labelledby="how-title" className="scroll-mt-16 bg-paper px-page pb-24 pt-20 text-slate-950 tb:pt-28">
-            <Head index={next()} title={t("class.site.how")} tone="light" />
-            <TitleRow id="how-title" title={t("class.how.title")} lead={t("class.how.lead")} tone="light" />
-            <ol className="mt-14 grid gap-px bg-slate-950/15 tb:grid-cols-2 dt:grid-cols-4">
-              {(["before", "during", "after", "then"] as const).map((k) => (
-                <li key={k} className="flex flex-col gap-4 bg-paper py-7 tb:p-7 tb:first:pl-0 dt:min-h-[320px]">
-                  <p className="text-[17px] font-medium text-brand-700">{t(`class.how.${k}.when`)}</p>
-                  <h3 className="jost text-[28px] leading-[1.3]! dt:mt-auto dt:text-[32px]">{t(`class.how.${k}.title`)}</h3>
-                  <p className="text-[17px] leading-[1.6] text-[#3f4654]">{t(`class.how.${k}.body`)}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
-
           <section id="syllabus" aria-labelledby="syllabus-title" className="scroll-mt-10 px-page pb-28 pt-24">
-            <Head index={next()} title={t("class.site.syllabus")} note={fill(t("class.home.size"), { m: n(modules.length), c: n(course.classCount) })} />
+            <Head index={next()} title={t("class.site.syllabus")} />
             <TitleRow id="syllabus-title" title={t("class.home.syllabusTitle")} lead={course.description} />
             <Syllabus modules={modules} lang={lang} t={t} />
             {course.outcomes ? (
@@ -149,33 +136,19 @@ export async function LiveHome() {
             ) : null}
           </section>
 
-          <section id="slots" aria-labelledby="slots-title" className="scroll-mt-10 bg-paper px-page pb-28 pt-24 text-slate-950">
+          <section id="slots" aria-labelledby="slots-title" className="scroll-mt-10 bg-paper px-page py-14 text-slate-950 tb:py-20">
             <Head index={next()} title={t("class.site.slots")} tone="light" />
-            <TitleRow id="slots-title" title={t("class.home.slotsTitle")} lead={t("class.home.slotsLead")} tone="light" />
+            <h2 id="slots-title" className="jost mt-5 text-[34px] leading-[1.25]! tb:text-[52px]">{t("class.home.slotsTitle")}</h2>
             {slots.length === 0 ? (
-              <div className="mt-12 max-w-2xl space-y-4 text-[19px] leading-relaxed">
+              <div className="mt-6 max-w-2xl space-y-4 text-[19px] leading-relaxed">
                 <p>{t("class.home.noSlots")}</p>
                 <ContactLines contact={contact} t={t} />
               </div>
             ) : (
-              <ul className="mt-12 border-b border-slate-950/16">
-                {slots.map((s) => (
-                  <li key={s.id} className="grid items-center gap-x-8 gap-y-4 border-t border-slate-950/16 py-6 dt:grid-cols-[4fr_4fr_2fr_auto]">
-                    <Days slot={s} lang={lang} />
-                    <p className="text-[17px] leading-[1.5] text-[#3f4654]">
-                      <span className="block font-medium text-slate-950">{s.name}</span>
-                      {slotStart(s, lang, t)}
-                    </p>
-                    <p className={`text-[18px] font-medium ${s.seatsLeft > 0 ? "text-brand-700" : "text-slate-600"}`}>{slotSeats(s, lang, t)}</p>
-                    {s.seatsLeft > 0 ? (
-                      <Link href={admitHref(s)} className="btn-gloss h-[50px] justify-between">
-                        {t("class.home.take")}
-                        <Icon name="arrowRight" className="h-4 w-4" />
-                      </Link>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <p className="mt-2 text-[18px] leading-[1.55] text-[#3f4654]">{t("class.home.slotsLead")}</p>
+                <SlotCards slots={slots} lang={lang} t={t} />
+              </>
             )}
           </section>
         </>
@@ -186,50 +159,20 @@ export async function LiveHome() {
         </div>
       )}
 
-      <Lab
-        index={next()}
-        cases={LAB_CASES[lang]}
-        lang={lang}
-        doneHref="/admission"
-        text={{
-          name: t("public.lab.name"),
-          meta: t("public.lab.meta"),
-          title: t("public.lab.title"),
-          lead: t("public.lab.lead"),
-          jobs: t("public.lab.jobs"),
-          prompt: t("home.hero.promptLabel"),
-          partsLabel: t("public.lab.partsLabel"),
-          parts: { role: t("home.demo.role"), ctx: t("home.demo.context"), task: t("home.demo.task"), fmt: t("home.demo.format") },
-          answer: t("public.lab.answer"),
-          said: t("public.lab.said"),
-          point: t("public.lab.point"),
-          none: t("public.lab.none"),
-          left: t("public.lab.left"),
-          sample: t("public.lab.sample"),
-          done: t("class.home.labDone"),
-        }}
-      />
-
-      <Professions index={next()} note={t("home.sec.whoMeta")} lead={t("class.home.whoLead")} t={t} />
+      <section aria-labelledby="who-title" className="px-page py-20 tb:py-28">
+        <Head index={next()} title={t("home.sec.who")} />
+        <h2 id="who-title" className="jost mt-5 text-[40px] leading-[1.25]! tb:text-[64px]">{t("home.who.title")}</h2>
+        <p className="mt-2 max-w-2xl text-[18px] leading-[1.55] text-white/80">{t("class.home.whoLead")}</p>
+        <Jobs
+          jobs={JOBS[lang]}
+          text={{ pick: t("class.jobs.pick"), desk: t("class.jobs.desk"), say: t("class.jobs.say"), go: t("class.jobs.go"), next: t("class.jobs.next"), tap: t("class.jobs.tap"), yours: t("class.jobs.yours"), note: t("class.jobs.note") }}
+        />
+      </section>
 
       {course?.instructorName ? (
-        <section aria-labelledby="teacher-title" className="px-page pb-28">
+        <section aria-labelledby="teacher-title" className="px-page pb-20 tb:pb-28">
           <Head index={next()} title={t("home.sec.instructor")} />
-          <div className="mt-10 grid items-end gap-8 tb:grid-cols-[2fr_3fr] dt:gap-14">
-            <div className="relative aspect-[0.8] max-w-[460px] overflow-hidden rounded-[20px] bg-brand-600">
-              {course.instructorImage.startsWith("/media/") ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={course.instructorImage} alt={course.instructorName} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-              ) : (
-                <TeacherArt initial={course.instructorName.trim().charAt(0)} />
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[18px] font-medium text-sky">{course.instructorTitle || t("home.sec.instructor")}</p>
-              <h2 id="teacher-title" className="jost mt-3 break-words text-[44px] dt:text-[72px]">{course.instructorName}</h2>
-              {course.instructorBio ? <p className="mt-6 max-w-xl whitespace-pre-line break-words text-[18px] leading-[1.65] text-white/80">{course.instructorBio}</p> : null}
-            </div>
-          </div>
+          <Trainer person={course} lang={lang} t={t} />
         </section>
       ) : null}
 
@@ -248,14 +191,7 @@ export async function LiveHome() {
             </div>
             <div>
               <h3 className="jost text-[32px] leading-[1.3]! tb:text-[44px]">{t("class.home.stepsTitle")}</h3>
-              <ol className="mt-7 border-b border-slate-950/16">
-                {(course.priceBdt > 0 ? (["1", "2", "3", "4"] as const) : (["1", "4"] as const)).map((k, i) => (
-                  <li key={k} className="flex gap-5 border-t border-slate-950/16 py-5">
-                    <span aria-hidden="true" className="jost w-8 shrink-0 text-[28px] leading-[1.2]! text-brand-600">{n(i + 1)}</span>
-                    <p className="text-[18px] leading-[1.6]">{t(`class.home.step${k}`)}</p>
-                  </li>
-                ))}
-              </ol>
+              <AdmitSteps free={course.priceBdt <= 0} n={n} t={t} />
               {course.priceBdt > 0 ? <Link href="/refund" className="mt-4 inline-flex min-h-11 items-center text-[17px] font-medium text-brand-700 underline underline-offset-4">{t("nav.refund")}</Link> : null}
             </div>
           </div>
@@ -264,15 +200,16 @@ export async function LiveHome() {
 
       <section id="faq" aria-labelledby="faq-title" className="scroll-mt-10 bg-paper px-page pb-28 pt-4 text-slate-950">
         <Head index={next()} title={t("home.sec.faq")} tone="light" />
-        <div className="mt-12 flex flex-col gap-12 dt:flex-row dt:gap-5">
-          <h2 id="faq-title" className="jost t-faq dt:flex-[5]">{t("home.faq.title")}</h2>
-          <div className="dt:flex-[7]"><Faq t={t} area="class" limit={7} /></div>
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+          <h2 id="faq-title" className="jost text-[40px] leading-[1.25]! tb:text-[64px]">{t("home.faq.title")}</h2>
+          <Link href="/faq" className="inline-flex min-h-11 items-center gap-2 text-[18px] font-medium text-brand-700 underline underline-offset-4">{t("class.home.faqAll")}</Link>
         </div>
+        <FaqBoard t={t} count={7} />
       </section>
 
       <section aria-labelledby="apply-title" className="bg-brand-600 px-page py-24 tb:py-28">
         <div className="flex flex-col gap-10 dt:flex-row dt:items-end dt:justify-between">
-          <h2 id="apply-title" className="jost t-faq max-w-4xl">{t(anySeat ? "class.home.last" : "class.home.lastNoSeat")}</h2>
+          <h2 id="apply-title" className="jost max-w-4xl text-[40px] leading-[1.25]! tb:text-[56px] dt:text-[68px]">{t(anySeat ? "class.home.last" : "class.home.lastNoSeat")}</h2>
           <Link href="/admission" className="flex h-[60px] w-full items-center justify-between gap-6 bg-white px-6 text-lg font-medium text-brand-600 transition-colors hover:bg-slate-50 dt:w-[420px]">
             {t("class.cta.admit")}
             <Icon name="arrowRight" className="h-5 w-5" />

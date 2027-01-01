@@ -24,7 +24,6 @@ export async function SiteHeader() {
       ? [
           { href: "/#syllabus", label: t("class.site.syllabus") },
           { href: "/#slots", label: t("class.site.slots") },
-          { href: "/#how", label: t("class.site.how") },
           { href: "/#faq", label: t("nav.faq") },
           { href: "/about", label: t("nav.about") },
         ]

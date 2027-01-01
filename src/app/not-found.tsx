@@ -15,7 +15,7 @@ export default async function NotFound() {
       <div aria-hidden="true" className="absolute inset-0 opacity-70 [mask-image:linear-gradient(#000_40%,transparent)]">
         <HeroMotion />
       </div>
-      <div className="relative">
+      <div className="page-head relative">
         <Head index={formatNumber(404, lang)} title={t("public.notFound.label")} />
         <h1 className="jost mt-16 max-w-5xl text-[min(44px,12vw)] font-medium! leading-[1.14]! tb:mt-24 tb:text-[80px] dt:text-[104px]">{t("notFound.title")}</h1>
         <p className="mt-6 max-w-xl text-[18px] leading-[1.6] text-white/85 tb:text-[19px]">{t("notFound.body")}</p>
