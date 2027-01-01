@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { ownSlot } from "@/server/classes/scope";
 
 // What the trainer sent back to a student: it is news on the dashboard for a few weeks.
 const NEWS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -42,7 +43,7 @@ export type OpenAssignment = { id: string; title: string; dueAt: Date | null };
 /** The assignment without an answer that is due first. */
 export async function nextOpenAssignment(userId: string): Promise<OpenAssignment | null> {
   return db.assignment.findFirst({
-    where: { course: { enrollments: { some: { userId } } }, submissions: { none: { userId } } },
+    where: { ...ownSlot(userId), submissions: { none: { userId } } },
     orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
     select: { id: true, title: true, dueAt: true },
   });

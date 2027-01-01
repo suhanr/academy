@@ -7,6 +7,9 @@ export async function register(): Promise<void> {
   // The nightly encrypted backup (does nothing until the owner has set a backup password).
   const { startBackupWorker } = await import("@/server/backup/worker");
   startBackupWorker();
+  // Notices and confirmations by email, a limited number a day.
+  const { startOutboxWorker } = await import("@/server/mail/outbox");
+  startOutboxWorker();
 
   // The academy's flagship course, added once per database. On by default in production;
   // DEMO_SEED=0 turns it off (tests do), and `npm run db:seed-demo` runs it by hand in development.

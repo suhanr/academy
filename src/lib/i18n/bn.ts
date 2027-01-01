@@ -5,6 +5,7 @@ import { videoBn } from "./areas/video.bn";
 import { classroomBn } from "./areas/classroom.bn";
 import { builderBn } from "./areas/builder.bn";
 import { portalBn } from "./areas/portal.bn";
+import { classBn } from "./areas/class.bn";
 
 // Every key added here must also be added to en.ts (tests enforce identical key sets).
 export const bn: Record<MessageKey, string> = {
@@ -14,6 +15,7 @@ export const bn: Record<MessageKey, string> = {
   ...classroomBn,
   ...builderBn,
   ...portalBn,
+  ...classBn,
   "brand.name": "Shikhi.AI",
   "nav.home": "হোম",
   "nav.courses": "কোর্সসমূহ",

@@ -25,7 +25,7 @@ export function AdminField({
   rows,
   options,
   kind = "text",
-}: Common & { kind?: "text" | "email" | "textarea" | "number" | "url" | "datetime" | "select" }) {
+}: Common & { kind?: "text" | "email" | "textarea" | "number" | "url" | "datetime" | "date" | "time" | "select" }) {
   const hintId = hint ? `${id}-hint` : undefined;
   const value = defaultValue === null || defaultValue === undefined ? undefined : String(defaultValue);
   return (
@@ -57,7 +57,7 @@ export function AdminField({
           id={id}
           name={name}
           // Prices and minutes are text so that Bangla digits can be typed; the server converts them.
-          type={kind === "email" ? "email" : kind === "datetime" ? "datetime-local" : "text"}
+          type={kind === "email" ? "email" : kind === "datetime" ? "datetime-local" : kind === "date" || kind === "time" ? kind : "text"}
           inputMode={kind === "number" ? "numeric" : kind === "email" ? "email" : kind === "url" ? "url" : undefined}
           pattern={kind === "number" ? "[0-9০-৯]*" : undefined}
           autoComplete="off"

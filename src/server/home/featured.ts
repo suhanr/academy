@@ -11,11 +11,11 @@ import { getSetting } from "@/server/settings/service";
 export const getFeaturedSlug = cache(async (): Promise<string | null> => {
   const picked = await getSetting("home.featuredCourse");
   if (picked) {
-    const row = await db.course.findFirst({ where: { id: picked, status: "PUBLISHED" }, select: { slug: true } });
+    const row = await db.course.findFirst({ where: { id: picked, status: "PUBLISHED", kind: "VIDEO" }, select: { slug: true } });
     if (row) return row.slug;
   }
   const row = await db.course.findFirst({
-    where: { status: "PUBLISHED" },
+    where: { status: "PUBLISHED", kind: "VIDEO" },
     orderBy: [{ isDemo: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     select: { slug: true },
   });

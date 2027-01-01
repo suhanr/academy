@@ -31,6 +31,7 @@ import {
   type SignedIn,
 } from "./service";
 import { logUnexpected } from "@/server/log";
+import { getPublicSite } from "@/server/site/mode";
 import { destroySession } from "./session";
 import { CHALLENGE_TTL_SEC, dropChallenge } from "./two-step";
 
@@ -82,7 +83,7 @@ async function signInMeta(): Promise<SignInMeta> {
 /** Sets the cookies and leaves for `next` or the person's own start page. Never returns. */
 async function enter(signedIn: SignedIn, next: string | null): Promise<never> {
   await setSignInCookies(signedIn);
-  redirect(next ?? (signedIn.user.role === "ADMIN" ? "/admin" : "/dashboard"));
+  redirect(next ?? (signedIn.user.role === "ADMIN" ? "/admin" : (await getPublicSite()) === "live" ? "/portal" : "/dashboard"));
 }
 
 export async function registerAction(form: FormData): Promise<ActionResult> {

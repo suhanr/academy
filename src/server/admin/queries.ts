@@ -32,7 +32,7 @@ export type AdminTodo = { orders: number; grading: number; questions: number; re
 /** What is waiting for the trainer right now. */
 export async function getAdminTodo(): Promise<AdminTodo> {
   const [orders, grading, questions, reports, requests, alerts] = await Promise.all([
-    db.order.count({ where: { status: "PENDING" } }),
+    db.order.count({ where: { status: "PENDING", course: { kind: "VIDEO" } } }),
     countPendingSubmissions(),
     countOpenQuestions(),
     countOpenReports(),
@@ -57,6 +57,7 @@ export type AdminCourseRow = {
 
 export async function listAdminCourses(): Promise<AdminCourseRow[]> {
   const rows = await db.course.findMany({
+    where: { kind: "VIDEO" },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     select: {
       id: true,
@@ -115,6 +116,7 @@ function toOrder({ user, course, coupon, ...order }: Prisma.OrderGetPayload<{ se
 export async function listOrders({ status, q, page = 1 }: { status?: OrderStatusValue; q?: string; page?: number } = {}): Promise<{ rows: AdminOrderRow[]; total: number }> {
   const text = contains(q);
   const where: Prisma.OrderWhereInput = {
+    course: { kind: "VIDEO" },
     ...(status ? { status } : {}),
     ...(text ? { OR: [{ user: { name: text } }, { user: { email: text } }, { course: { title: text } }, { coupon: { code: text } }] } : {}),
   };
@@ -262,6 +264,7 @@ export async function listLatestEnrollments(limit = 6): Promise<LatestEnrollment
   return rows.map(({ userId, user, course, ...r }) => ({ ...r, studentId: userId, studentName: user.name, courseTitle: course.title }));
 }
 
-export async function listCourseOptions(): Promise<Array<{ id: string; title: string; status: CourseStatusValue }>> {
-  return db.course.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, title: true, status: true } });
+/** Courses of the video academy; `kind: "LIVE"` for the live one. */
+export async function listCourseOptions(kind: "VIDEO" | "LIVE" = "VIDEO"): Promise<Array<{ id: string; title: string; status: CourseStatusValue }>> {
+  return db.course.findMany({ where: { kind }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, title: true, status: true } });
 }

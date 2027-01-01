@@ -6,23 +6,36 @@ import { getLang, getT } from "@/lib/i18n";
 import { logoutAction, setLanguageAction } from "@/server/auth/actions";
 import { getCurrentUser } from "@/server/auth/guards";
 import { getFeaturedSlug } from "@/server/home/featured";
+import { getBrand, getSite } from "@/server/site/mode";
 
 // Logo on the left, "Menu" in the middle, the two account buttons on the right. Square plates,
 // no borders: the bar reads as part of the page under it.
 export async function SiteHeader() {
   const lang = await getLang();
   const t = getT(lang);
-  const [user, featured] = await Promise.all([getCurrentUser(), getFeaturedSlug()]);
+  const site = await getSite();
+  const live = site === "live";
+  const [user, featured, brand] = await Promise.all([getCurrentUser(), live ? null : getFeaturedSlug(), getBrand(lang)]);
   const otherLang = lang === "bn" ? "en" : "bn";
   const courseHref = featured ? `/courses/${featured}` : "/courses";
   const num = new Intl.NumberFormat(lang === "bn" ? "bn-BD" : "en-US", { minimumIntegerDigits: 2 });
-  const nav = [
-    { href: courseHref, label: t("nav.course"), num: num.format(1) },
-    { href: "/#method", label: t("nav.method"), num: num.format(2) },
-    { href: "/#faq", label: t("nav.faq"), num: num.format(3) },
-    { href: "/about", label: t("nav.about"), num: num.format(4) },
-    { href: "/live", label: t("nav.live"), num: num.format(5) },
-  ];
+  const nav = (
+    live
+      ? [
+          { href: "/#syllabus", label: t("class.site.syllabus") },
+          { href: "/#slots", label: t("class.site.slots") },
+          { href: "/#how", label: t("class.site.how") },
+          { href: "/#faq", label: t("nav.faq") },
+          { href: "/about", label: t("nav.about") },
+        ]
+      : [
+          { href: courseHref, label: t("nav.course") },
+          { href: "/#method", label: t("nav.method") },
+          { href: "/#faq", label: t("nav.faq") },
+          { href: "/about", label: t("nav.about") },
+          { href: "/live", label: t("nav.live") },
+        ]
+  ).map((item, i) => ({ ...item, num: num.format(i + 1) }));
   const menuItem = "flex min-h-11 w-full items-center gap-3 px-3 text-left text-[15px] text-white/85 transition-colors hover:bg-white/10 hover:text-white";
   const initial = user ? (user.name.trim().charAt(0) || "?").toUpperCase() : "";
 
@@ -42,7 +55,7 @@ export async function SiteHeader() {
           <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center bg-[rgb(114,114,114)] font-[family-name:var(--font-display)] text-xl leading-none text-white">
             \
           </span>
-          <span className="truncate text-base font-medium tracking-[-0.01em] max-[340px]:hidden sm:text-xl">{t("brand.name")}</span>
+          <span className="truncate text-base font-medium tracking-[-0.01em] max-[340px]:hidden sm:text-xl">{brand}</span>
         </Link>
 
         <MenuPanel items={nav} menuLabel={t("nav.menu")} closeLabel={t("nav.menuClose")}>
@@ -71,9 +84,9 @@ export async function SiteHeader() {
                   <p className="truncate text-xs text-white/60">{user.email}</p>
                 </div>
                 <div className="pt-1.5">
-                  <Link href="/dashboard" className={menuItem}>
+                  <Link href={live ? "/portal" : "/dashboard"} className={menuItem}>
                     <Icon name="dashboard" className="h-4 w-4" />
-                    {t("nav.myLearning")}
+                    {t(live ? "class.nav.label" : "nav.myLearning")}
                   </Link>
                   {user.role === "ADMIN" ? (
                     <Link href="/admin" className={menuItem}>
@@ -96,8 +109,8 @@ export async function SiteHeader() {
                 <Icon name="user" className="h-4 w-4" />
                 {t("nav.student")}
               </Link>
-              <Link href="/register" className="btn-light px-3! text-sm! sm:px-5! sm:text-base!">
-                {t("nav.register")}
+              <Link href={live ? "/admission" : "/register"} className="btn-light px-3! text-sm! sm:px-5! sm:text-base!">
+                {t(live ? "class.cta.admit" : "nav.register")}
               </Link>
             </>
           )}

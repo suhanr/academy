@@ -99,7 +99,7 @@ function toCard({ modules, ...card }: Row): CourseCard {
 
 export async function listPublishedCourses(filters: CatalogFilters = {}): Promise<CourseCard[]> {
   const f = normalizeFilters(filters);
-  const where: Prisma.CourseWhereInput = { status: "PUBLISHED" };
+  const where: Prisma.CourseWhereInput = { status: "PUBLISHED", kind: "VIDEO" };
   if (f.q) {
     // Prisma passes the text to LIKE as is: escape the wildcards so "%" and "_" search for themselves.
     const q = f.q.replace(/[\\%_]/g, "\\$&");
@@ -125,7 +125,7 @@ export async function listPublishedCourses(filters: CatalogFilters = {}): Promis
 
 /** Per-category counts of published courses (home page chips and filter labels). */
 export async function countByCategory(): Promise<Map<string, number>> {
-  const rows = await db.course.groupBy({ by: ["category"], where: { status: "PUBLISHED" }, _count: { _all: true } });
+  const rows = await db.course.groupBy({ by: ["category"], where: { status: "PUBLISHED", kind: "VIDEO" }, _count: { _all: true } });
   return new Map(rows.map((r) => [r.category, r._count._all]));
 }
 
@@ -133,7 +133,7 @@ export async function countByCategory(): Promise<Map<string, number>> {
 export async function getPublishedCourseBySlug(slug: string): Promise<CourseDetail | null> {
   if (typeof slug !== "string" || slug === "") return null;
   const course = await db.course.findFirst({
-    where: { slug, status: "PUBLISHED" },
+    where: { slug, status: "PUBLISHED", kind: "VIDEO" },
     select: {
       ...cardSelect,
       description: true,

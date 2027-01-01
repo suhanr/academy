@@ -20,6 +20,10 @@ export const AUDIT_ACTIONS = [
   "assignment.create", "assignment.delete", "submission.grade",
   "report.resolve", "report.delete", "courseRequest.status", "courseRequest.delete",
   "settings.contact", "admin.create", "twoStep.on", "twoStep.off", "twoStep.codes",
+  "site.switch", "course.outline",
+  "slot.create", "slot.update", "slot.delete",
+  "class.move", "class.postpone", "class.cancel", "class.restore", "class.add", "class.delete", "class.note", "class.attendance",
+  "order.reject", "learner.move", "learner.remove", "settings.payment",
   "backup.password", "backup.start", "backup.download",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -61,6 +65,12 @@ const LOOKUPS: Record<string, Lookup> = {
     ]),
   LiveSession: async (ids) =>
     (await db.liveSession.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, course: { select: { title: true } } } })).map((r) => [r.id, { what: r.title, course: r.course.title }]),
+  Batch: async (ids) => (await db.batch.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((r) => [r.id, { what: r.name }]),
+  ClassMeeting: async (ids) =>
+    (await db.classMeeting.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, lesson: { select: { title: true } }, batch: { select: { name: true } } } })).map((r) => [
+      r.id,
+      { what: r.lesson?.title ?? r.title, course: r.batch.name },
+    ]),
   Assignment: async (ids) =>
     (await db.assignment.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, course: { select: { title: true } } } })).map((r) => [r.id, { what: r.title, course: r.course.title }]),
   AssignmentSubmission: async (ids) =>

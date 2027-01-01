@@ -1,10 +1,11 @@
 import { db } from "@/lib/db";
+import { ownSlot } from "@/server/classes/scope";
 import { progressByCourse } from "@/server/learning/progress";
 
 /** Assignments in the student's courses that have no answer yet (the sidebar badge). */
 export async function countOpenAssignments(userId: string): Promise<number> {
   return db.assignment.count({
-    where: { course: { enrollments: { some: { userId } } }, submissions: { none: { userId } } },
+    where: { ...ownSlot(userId), submissions: { none: { userId } } },
   });
 }
 
@@ -45,7 +46,7 @@ export type CourseCertificate = { courseId: string; slug: string; title: string;
  */
 export async function listCertificates(userId: string): Promise<CourseCertificate[]> {
   const [enrollments, given] = await Promise.all([
-    db.enrollment.findMany({ where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { course: { select: { id: true, slug: true, title: true } } } }),
+    db.enrollment.findMany({ where: { userId, course: { kind: "VIDEO" } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { course: { select: { id: true, slug: true, title: true } } } }),
     db.certificate.findMany({ where: { userId }, select: { courseId: true, code: true, issuedAt: true } }),
   ]);
   const progress = await progressByCourse(userId, enrollments.map((e) => e.course.id));

@@ -42,6 +42,12 @@ export function formatDate(date: Date, lang: Lang): string {
   return new Intl.DateTimeFormat(LOCALES[lang], { dateStyle: "medium", timeZone: "Asia/Dhaka" }).format(date);
 }
 
+/** "শনিবার, ২ জানুয়ারি" in Bangladesh time: the day of a class. */
+export function formatDay(date: Date, lang: Lang): string {
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALES[lang], { ...o, timeZone: "Asia/Dhaka" }).format(date);
+  return `${part({ weekday: "long" })}, ${part({ day: "numeric", month: "long" })}`;
+}
+
 /** Total course length such as "2h 30m" (en) or "২ ঘণ্টা ৩০ মিনিট" (bn); empty string when unknown. */
 export function formatTotalDuration(totalSec: number, lang: Lang): string {
   if (totalSec <= 0) return "";

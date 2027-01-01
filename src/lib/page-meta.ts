@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import type { Lang } from "@/lib/i18n";
 import { env } from "@/lib/env";
+import { SITE_NAMES, type Site } from "@/lib/site";
+import liveShare from "./live-og.jpg";
 
-export const SITE_NAME = "Shikhi.AI";
+export const SITE_NAME = SITE_NAMES.full.en;
 /** src/app/opengraph-image.jpg, a drawn picture: the kind Next can generate does not shape Bangla. */
-const SHARE_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "Shikhi.AI: আগে কমন সেন্স, তারপর এআই" };
+const SHARE_IMAGE: Record<Site, { url: string; width: number; height: number; alt: string }> = {
+  full: { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "Shikhi.AI: আগে কমন সেন্স, তারপর এআই" },
+  live: { url: liveShare.src, width: 1200, height: 630, alt: "এআই একাডেমি: আগে কমন সেন্স, তারপর এআই" },
+};
 
 /** Title, description, canonical address and share card of one public page. */
 export function pageMeta({
@@ -14,6 +19,7 @@ export function pageMeta({
   lang,
   image,
   absoluteTitle = false,
+  site = "full",
 }: {
   title: string;
   description: string;
@@ -24,8 +30,11 @@ export function pageMeta({
   image?: string | null;
   /** The title already names the site. */
   absoluteTitle?: boolean;
+  /** Which of the two sites the page is shown on. */
+  site?: Site;
 }): Metadata {
-  const shareTitle = absoluteTitle ? title : `${title} · ${SITE_NAME}`;
+  const name = SITE_NAMES[site][lang];
+  const shareTitle = absoluteTitle ? title : `${title} · ${name}`;
   return {
     metadataBase: new URL(env.APP_URL),
     title: absoluteTitle ? { absolute: title } : title,
@@ -35,10 +44,10 @@ export function pageMeta({
       title: shareTitle,
       description,
       url: path,
-      siteName: SITE_NAME,
+      siteName: name,
       locale: lang === "bn" ? "bn_BD" : "en_US",
       type: "website",
-      images: [image?.startsWith("/media/") ? { url: image, alt: title } : SHARE_IMAGE],
+      images: [image?.startsWith("/media/") ? { url: image, alt: title } : SHARE_IMAGE[site]],
     },
     twitter: { card: "summary_large_image", title: shareTitle, description },
   };

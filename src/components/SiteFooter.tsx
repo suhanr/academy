@@ -3,30 +3,43 @@ import { FitText } from "@/components/home/FitText";
 import { getLang, getT } from "@/lib/i18n";
 import { getFeaturedSlug } from "@/server/home/featured";
 import { getContact } from "@/server/settings/contact";
+import { getBrand, getSite } from "@/server/site/mode";
 
 export async function SiteFooter() {
-  const t = getT(await getLang());
-  const [featured, contact] = await Promise.all([getFeaturedSlug(), getContact()]);
+  const lang = await getLang();
+  const t = getT(lang);
+  const live = (await getSite()) === "live";
+  const [featured, contact, brand] = await Promise.all([live ? null : getFeaturedSlug(), getContact(), getBrand(lang)]);
+  const explore = live
+    ? [
+        { href: "/#syllabus", label: t("class.site.syllabus") },
+        { href: "/#slots", label: t("class.site.slots") },
+        { href: "/admission", label: t("class.cta.admit") },
+        { href: "/portal", label: t("class.nav.label") },
+      ]
+    : [
+        { href: featured ? `/courses/${featured}` : "/courses", label: t("nav.course") },
+        { href: "/dashboard", label: t("nav.dashboard") },
+        { href: "/live", label: t("nav.live") },
+        { href: "/verify", label: t("verify.title") },
+      ];
   const head = "label mb-5 text-white/60";
   const list = "space-y-2.5 text-[15px]";
   return (
     <footer className="no-print overflow-hidden bg-ink px-page pb-5 pt-24 text-white">
       <div className="grid gap-12 tb:grid-cols-2 dt:grid-cols-4">
         <div>
-          <h2 className={head}>{t("brand.name")}</h2>
-          <p className="max-w-xs text-[15px] leading-relaxed text-white/80">{t("footer.tagline")}</p>
+          <h2 className={head}>{brand}</h2>
+          <p className="max-w-xs text-[15px] leading-relaxed text-white/80">{t(live ? "class.site.tagline" : "footer.tagline")}</p>
         </div>
         <nav aria-label={t("footer.explore")}>
           <h2 className={head}>{t("footer.explore")}</h2>
           <ul className={list}>
-            <li><Link className="f-link" href={featured ? `/courses/${featured}` : "/courses"}>{t("nav.course")}</Link></li>
-            <li><Link className="f-link" href="/dashboard">{t("nav.dashboard")}</Link></li>
-            <li><Link className="f-link" href="/live">{t("nav.live")}</Link></li>
-            <li><Link className="f-link" href="/verify">{t("verify.title")}</Link></li>
+            {explore.map((x) => <li key={x.href}><Link className="f-link" href={x.href}>{x.label}</Link></li>)}
           </ul>
         </nav>
-        <nav aria-label={t("footer.company")}>
-          <h2 className={head}>{t("footer.company")}</h2>
+        <nav aria-label={live ? brand : t("footer.company")}>
+          <h2 className={head}>{live ? brand : t("footer.company")}</h2>
           <ul className={list}>
             <li><Link className="f-link" href="/about">{t("nav.about")}</Link></li>
             <li><Link className="f-link" href="/faq">{t("nav.faq")}</Link></li>
@@ -44,11 +57,11 @@ export async function SiteFooter() {
         </nav>
       </div>
       <div className="rise-up pb-7 pt-[120px]">
-        <FitText text={t("brand.name")} className="jost leading-[0.8] tracking-[-0.02em] text-white" />
+        <FitText text={brand} className={`jost tracking-[-0.02em] text-white ${live && lang === "bn" ? "pt-2 leading-[1.25]" : "leading-[0.8]"}`} />
       </div>
       <div className="label flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/16 pt-4 text-white/70">
         <p>
-          © {new Date().getFullYear()} {t("brand.name")}. {t("footer.rights")}
+          © {new Date().getFullYear()} {brand}. {t("footer.rights")}
         </p>
         <p className="normal-case">{t("footer.fontCredit")}</p>
         <a href="#main" className="f-link">
@@ -61,12 +74,14 @@ export async function SiteFooter() {
 
 /** One quiet line under the portals and the classroom, in place of the big public footer. */
 export async function SlimFooter() {
-  const t = getT(await getLang());
+  const lang = await getLang();
+  const t = getT(lang);
+  const brand = await getBrand(lang);
   return (
     <footer className="no-print border-t border-slate-200 bg-paper px-page py-4 text-slate-600">
       <div className="label flex flex-wrap justify-between gap-3">
         <span>
-          © {new Date().getFullYear()} {t("brand.name")}
+          © {new Date().getFullYear()} {brand}
         </span>
         <Link href="/faq" className="hover:text-brand-600">{t("public.slimHelp")}</Link>
       </div>

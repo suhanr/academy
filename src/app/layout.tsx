@@ -5,15 +5,17 @@ import { ScrollToTop } from "@/components/ScrollToTop";
 import { SiteHeader } from "@/components/SiteHeader";
 import { env } from "@/lib/env";
 import { getLang, getT } from "@/lib/i18n";
-import { SITE_NAME } from "@/lib/page-meta";
+import { getBrand, getSite } from "@/server/site/mode";
 import "./globals.css";
 
 /** What a page without a description or share picture of its own falls back to. */
 export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getLang();
+  const [name, site] = await Promise.all([getBrand(lang), getSite()]);
   return {
     metadataBase: new URL(env.APP_URL),
-    title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
-    description: getT(await getLang())("footer.tagline"),
+    title: { default: name, template: `%s · ${name}` },
+    description: getT(lang)(site === "live" ? "class.site.tagline" : "footer.tagline"),
   };
 }
 
