@@ -10,7 +10,8 @@ import type { Lang } from "@/lib/i18n";
 
 export type LabText = {
   name: string;
-  meta: string;
+  /** The bracketed note on the right; the live site has none. */
+  meta?: string;
   title: string;
   lead: string;
   jobs: string;

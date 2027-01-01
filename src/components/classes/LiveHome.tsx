@@ -109,11 +109,11 @@ export async function LiveHome() {
           <section id="how" aria-labelledby="how-title" className="scroll-mt-16 bg-paper px-page pb-24 pt-20 text-slate-950 tb:pt-28">
             <Head index={next()} title={t("class.site.how")} tone="light" />
             <TitleRow id="how-title" title={t("class.how.title")} lead={t("class.how.lead")} tone="light" />
-            <ol className="mt-14 grid gap-px bg-slate-950/15 tb:grid-cols-2 dt:grid-cols-4">
+            <ol className="mt-14 grid gap-px bg-slate-950/15 tb:grid-cols-2 dt:grid-cols-4 dt:grid-rows-[auto_auto_1fr]">
               {(["before", "during", "after", "then"] as const).map((k) => (
-                <li key={k} className="flex flex-col gap-4 bg-paper py-7 tb:p-7 tb:first:pl-0 dt:min-h-[320px]">
+                <li key={k} className="flex flex-col gap-4 bg-paper py-7 tb:p-7 tb:max-dt:odd:pl-0 dt:first:pl-0 dt:row-span-3 dt:grid dt:grid-rows-subgrid dt:gap-5">
                   <p className="text-[17px] font-medium text-brand-700">{t(`class.how.${k}.when`)}</p>
-                  <h3 className="jost text-[28px] leading-[1.3]! dt:mt-auto dt:text-[32px]">{t(`class.how.${k}.title`)}</h3>
+                  <h3 className="jost text-[28px] leading-[1.3]! dt:text-[32px]">{t(`class.how.${k}.title`)}</h3>
                   <p className="text-[17px] leading-[1.6] text-[#3f4654]">{t(`class.how.${k}.body`)}</p>
                 </li>
               ))}
@@ -121,7 +121,7 @@ export async function LiveHome() {
           </section>
 
           <section id="syllabus" aria-labelledby="syllabus-title" className="scroll-mt-10 px-page pb-28 pt-24">
-            <Head index={next()} title={t("class.site.syllabus")} note={fill(t("class.home.size"), { m: n(modules.length), c: n(course.classCount) })} />
+            <Head index={next()} title={t("class.site.syllabus")} />
             <TitleRow id="syllabus-title" title={t("class.home.syllabusTitle")} lead={course.description} />
             <Syllabus modules={modules} lang={lang} t={t} />
             {course.outcomes ? (
@@ -193,7 +193,6 @@ export async function LiveHome() {
         doneHref="/admission"
         text={{
           name: t("public.lab.name"),
-          meta: t("public.lab.meta"),
           title: t("public.lab.title"),
           lead: t("public.lab.lead"),
           jobs: t("public.lab.jobs"),
@@ -210,7 +209,7 @@ export async function LiveHome() {
         }}
       />
 
-      <Professions index={next()} note={t("home.sec.whoMeta")} lead={t("class.home.whoLead")} t={t} />
+      <Professions index={next()} lead={t("class.home.whoLead")} t={t} />
 
       {course?.instructorName ? (
         <section aria-labelledby="teacher-title" className="px-page pb-28">

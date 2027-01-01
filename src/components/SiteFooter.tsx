@@ -65,7 +65,7 @@ export async function SiteFooter() {
         </p>
         <p className="normal-case">{t("footer.fontCredit")}</p>
         <a href="#main" className="f-link">
-          [ {t("footer.top")} ]
+          {t("footer.top")}
         </a>
       </div>
     </footer>
