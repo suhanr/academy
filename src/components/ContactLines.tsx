@@ -20,6 +20,9 @@ export function ContactLines({ contact, t, className = "" }: { contact: Contact;
           <a href={`mailto:${contact.email}`} className={`${link} min-w-0`}>{contact.email}</a>
         </span>
       ) : null}
+      {contact.email ? (
+        <span className="w-full">{t("public.contact.quick")}</span>
+      ) : null}
     </p>
   );
 }

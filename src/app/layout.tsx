@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const lang = await getLang();
   const t = getT(lang);
   return (
-    <html data-scroll-behavior="smooth" lang={lang}>
+    <html data-scroll-behavior="smooth" data-site={await getSite()} lang={lang}>
       <body className="flex min-h-dvh flex-col bg-slate-50 font-sans text-slate-900 antialiased">
         <a
           href="#main"

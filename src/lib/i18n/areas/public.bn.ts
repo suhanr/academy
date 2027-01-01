@@ -124,6 +124,7 @@ export const publicBn: Record<keyof typeof publicEn, string> = {
   "public.contact.title": "যোগাযোগ",
   "public.contact.phone": "ফোন",
   "public.contact.email": "ইমেইল",
+  "public.contact.quick": "ইমেইল করেই দেখুন, আমরা দ্রুত রেসপন্স করি।",
   "public.contact.pay": "টাকা যেভাবে পাঠাবেন",
   "public.contact.amount": "পাঠাতে হবে",
   "public.contact.set.title": "যোগাযোগ আর পেমেন্ট",

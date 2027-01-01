@@ -30,7 +30,7 @@ export async function SiteFooter() {
       <div className="grid gap-12 tb:grid-cols-2 dt:grid-cols-4">
         <div>
           <h2 className={head}>{brand}</h2>
-          <p className="max-w-xs text-[15px] leading-relaxed text-white/80">{t(live ? "class.site.tagline" : "footer.tagline")}</p>
+          <p className="max-w-xs text-[15px] leading-relaxed text-white/80">{t(live ? "class.site.footer" : "footer.tagline")}</p>
         </div>
         <nav aria-label={t("footer.explore")}>
           <h2 className={head}>{t("footer.explore")}</h2>
@@ -44,7 +44,7 @@ export async function SiteFooter() {
             <li><Link className="f-link" href="/about">{t("nav.about")}</Link></li>
             <li><Link className="f-link" href="/faq">{t("nav.faq")}</Link></li>
             {contact.phone ? <li><a className="f-link" href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`}>{contact.phone}</a></li> : null}
-            {contact.email ? <li><a className="f-link break-all" href={`mailto:${contact.email}`}>{contact.email}</a></li> : null}
+            {contact.email ? <li><a className="f-link break-all" href={`mailto:${contact.email}`}>{contact.email}</a><span className="mt-1 block max-w-[260px] text-white/70">{t("public.contact.quick")}</span></li> : null}
           </ul>
         </nav>
         <nav aria-label={t("footer.legal")}>

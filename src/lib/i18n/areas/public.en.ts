@@ -129,6 +129,7 @@ export const publicEn = {
   "public.contact.title": "Contact",
   "public.contact.phone": "Phone",
   "public.contact.email": "Email",
+  "public.contact.quick": "Just send an email, we respond fast.",
   "public.contact.pay": "How to send the money",
   "public.contact.amount": "Amount to send",
   "public.contact.set.title": "Contact and payment",
