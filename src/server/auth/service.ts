@@ -60,13 +60,18 @@ async function signIn(user: SessionUser, meta: SignInMeta, deps: AuthDeps): Prom
   return { sessionToken, deviceToken, user };
 }
 
+/** Given when the account is opened by admission to a live course. */
+export type AdmissionDetails = { phone: string; occupation: string; district: string };
+
 /**
  * Opens a student account. With mail on, the person must follow the emailed link before the first
  * login. While mail is off nobody could, so the account works at once and the person is signed in;
  * it stays marked unverified and has to verify (or reset the password) once mail is switched on.
+ * An account opened by admission never waits for a mail: the owner knows that person by their phone
+ * number and payment.
  */
 export async function registerUser(
-  input: { name: string; email: string; password: string; ip?: string; userAgent?: string; deviceToken?: string },
+  input: { name: string; email: string; password: string; ip?: string; userAgent?: string; deviceToken?: string; admission?: AdmissionDetails },
   deps: AuthDeps = defaultAuthDeps(),
 ): Promise<{ userId: string; signedIn: SignedIn | null }> {
   const parsed = registerSchema.safeParse({ name: input?.name, email: input?.email });
@@ -83,7 +88,7 @@ export async function registerUser(
   }
 
   const passwordHash = await hashPassword(input.password);
-  const withMail = mailEnabled(deps.mailer);
+  const withMail = mailEnabled(deps.mailer) && !input.admission;
   const rawToken = randomToken();
   const now = deps.now();
 
@@ -94,6 +99,7 @@ export async function registerUser(
         email,
         name,
         passwordHash,
+        ...input.admission,
         emailTokens: withMail
           ? {
               create: {
@@ -222,8 +228,8 @@ export async function login(input: { email: string; password: string } & SignInM
   // repeated correct-password attempts never accumulate toward a block.
   limiters.login.reset(key);
   // Only someone who proved they know the password learns the account is unverified. While mail is
-  // off nobody can verify, so such an account works like any other.
-  if (!user.emailVerifiedAt && mailEnabled(deps.mailer)) throw new AuthError("EMAIL_NOT_VERIFIED");
+  // off nobody can verify, so such an account works like any other. A phone number means admission.
+  if (!user.emailVerifiedAt && !user.phone && mailEnabled(deps.mailer)) throw new AuthError("EMAIL_NOT_VERIFIED");
 
   if (user.totpEnabledAt) return { challengeToken: await openChallenge(user.id, deps.now()) };
   return signIn({ id: user.id, name: user.name, email: user.email, role: user.role }, input, deps);

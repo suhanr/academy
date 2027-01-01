@@ -21,6 +21,12 @@ enum CourseStatus {
   PUBLISHED
 }
 
+/// VIDEO: a course of Shikhi.AI. LIVE: taught in classes; each of its lessons is the topic of one class.
+enum CourseKind {
+  VIDEO
+  LIVE
+}
+
 enum OrderStatus {
   PENDING
   PAID
@@ -127,6 +133,12 @@ model User {
   knownDevices     KnownDevice[]
   loginChallenges  LoginChallenge[]
   securityEvents   SecurityEvent[]
+  // Given at admission to a live course.
+  phone            String?
+  occupation       String                 @default("")
+  district         String                 @default("")
+  attendances      Attendance[]
+  outboxMails      OutboxMail[]
 }
 
 model Session {
@@ -179,6 +191,8 @@ model Course {
   // Lessons open one after another: a lesson unlocks when every lesson before it is done.
   sequential      Boolean       @default(true)
   status          CourseStatus  @default(DRAFT)
+  kind            CourseKind    @default(VIDEO)
+  batches         Batch[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   modules         Module[]
@@ -236,6 +250,8 @@ model Lesson {
   files         LessonFile[]
   questions     LessonQuestion[]
   liveSessions  LiveSession[]
+  meetings      ClassMeeting[]
+  assignments   Assignment[]
 
   @@index([moduleId, position])
 }
@@ -255,6 +271,16 @@ model Order {
   coupon      Coupon?      @relation(fields: [couponId], references: [id], onDelete: SetNull)
   discountBdt Int          @default(0)
   paidAt      DateTime?
+  // A place in a live course: the slot, until when the seat is kept without a payment, and what the
+  // student wrote about the payment (gatewayRef holds the TrxID).
+  batchId     String?
+  batch       Batch?       @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  heldUntil   DateTime?
+  payMethod   String?
+  payFrom     String?
+  submittedAt DateTime?
+  // Set when the owner could not find the payment; cleared by the next TrxID.
+  rejectedAt  DateTime?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   enrollments Enrollment[]
@@ -265,6 +291,7 @@ model Order {
   @@index([userId, courseId, status])
   @@index([gatewayRef])
   @@index([couponId])
+  @@index([batchId, status])
 }
 
 model Enrollment {
@@ -276,10 +303,13 @@ model Enrollment {
   source    EnrollmentSource
   orderId   String?
   order     Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  batchId   String?
+  batch     Batch?           @relation(fields: [batchId], references: [id], onDelete: Restrict)
   createdAt DateTime         @default(now())
 
   @@unique([userId, courseId])
   @@index([courseId])
+  @@index([batchId])
 }
 
 model AuditLog {
@@ -471,16 +501,100 @@ model LearningDay {
   @@unique([userId, day])
 }
 
+// A slot of a live course: the same days and times every week, with its own seats and Meet link.
+model Batch {
+  id          String         @id @default(cuid())
+  courseId    String
+  course      Course         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  name        String
+  // Weekly class times, each as day * 1440 + minute of the day (day 0 = Sunday, Bangladesh time).
+  weekly      Int[]
+  startsOn    DateTime       @db.Date
+  durationMin Int
+  seats       Int
+  meetingUrl  String         @default("")
+  // Open for admission.
+  open        Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  meetings    ClassMeeting[]
+  orders      Order[]
+  enrollments Enrollment[]
+  notices     Notice[]
+  assignments Assignment[]
+
+  @@index([courseId])
+}
+
+// One dated class of a slot. lessonId null = an extra class, named by `title` (also what a held class
+// keeps when its topic is deleted later).
+model ClassMeeting {
+  id          String       @id @default(cuid())
+  batchId     String
+  batch       Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  lessonId    String?
+  lesson      Lesson?      @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  title       String       @default("")
+  startsAt    DateTime
+  durationMin Int
+  // What the trainer writes for the students: a summary, links.
+  note        String       @default("")
+  cancelled   Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  attendances Attendance[]
+
+  @@unique([batchId, lessonId])
+  @@index([batchId, startsAt])
+  @@index([startsAt])
+  @@index([lessonId])
+}
+
+// The student was in the class. No row = absent.
+model Attendance {
+  id        String       @id @default(cuid())
+  meetingId String
+  meeting   ClassMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([meetingId, userId])
+  @@index([userId])
+}
+
+// Mail that goes out in the background, a limited number a day (src/server/mail/outbox.ts).
+model OutboxMail {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  noticeId  String?
+  notice    Notice?   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  subject   String
+  text      String
+  tries     Int       @default(0)
+  nextTryAt DateTime  @default(now())
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([sentAt, nextTryAt])
+  @@index([noticeId])
+}
+
 // An announcement from the trainer. courseId null = every student sees it.
 model Notice {
-  id          String     @id @default(cuid())
+  id          String       @id @default(cuid())
   title       String
-  body        String     @default("")
-  kind        NoticeKind @default(GENERAL)
+  body        String       @default("")
+  kind        NoticeKind   @default(GENERAL)
   courseId    String?
-  course      Course?    @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  publishedAt DateTime   @default(now())
-  createdAt   DateTime   @default(now())
+  course      Course?      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Only the students of this slot.
+  batchId     String?
+  batch       Batch?       @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  mails       OutboxMail[]
+  publishedAt DateTime     @default(now())
+  createdAt   DateTime     @default(now())
 
   @@index([publishedAt])
 }
@@ -489,6 +603,11 @@ model Assignment {
   id           String                 @id @default(cuid())
   courseId     String
   course       Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Only for this slot (null = the whole course), and the class topic it belongs to.
+  batchId      String?
+  batch        Batch?                 @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  lessonId     String?
+  lesson       Lesson?                @relation(fields: [lessonId], references: [id], onDelete: SetNull)
   title        String
   instructions String                 @default("")
   maxScore     Int                    @default(100)

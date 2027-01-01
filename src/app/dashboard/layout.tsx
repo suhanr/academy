@@ -6,12 +6,14 @@ import { requireUser } from "@/server/auth/guards";
 import { listMyCourses } from "@/server/portal/map";
 import { countOpenAssignments } from "@/server/portal/overview";
 import { lastSevenDays, learningStreak } from "@/server/portal/time";
+import { onlyOn } from "@/server/site/mode";
 
 // Per-user pages: never cached or indexed.
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
+  await onlyOn("full", "/portal");
   const user = await requireUser();
   const lang = await getLang();
   const t = getT(lang);

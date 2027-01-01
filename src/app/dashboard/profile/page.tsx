@@ -13,6 +13,7 @@ import { describeUserAgent, listDevices, MAX_DEVICES } from "@/server/auth/sessi
 import { learnErrors } from "@/server/learning/error-key";
 import { changePasswordAction, revokeDeviceAction, updateProfileAction } from "@/server/portal/actions";
 import { listStudentOrders } from "@/server/portal/overview";
+import { getSite } from "@/server/site/mode";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: getT(await getLang())("portal.profile.title") };
@@ -40,7 +41,7 @@ export default async function ProfilePage() {
               </label>
               <input id="name" name="name" required maxLength={100} defaultValue={user.name} autoComplete="name" aria-describedby="name-hint" className={input} />
               <p id="name-hint" className="mt-1.5 text-[15px] text-slate-600">
-                {t("portal2.profile.nameHint")}
+                {t((await getSite()) === "live" ? "class.profile.nameHint" : "portal2.profile.nameHint")}
               </p>
             </div>
             <div>

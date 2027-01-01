@@ -30,7 +30,7 @@ export type LoginText = {
  * Login and new account on one screen. The two tabs are links to the two pages; pressing one only
  * changes the address, so the background keeps moving and what was typed stays.
  */
-export function LoginScreen({ next, notice, loginAction, registerAction, text }: { next: string | null; notice: string | null; loginAction: Action; registerAction: Action; text: LoginText }) {
+export function LoginScreen({ admit, next, notice, loginAction, registerAction, text }: { /** On the live site nobody opens an account here: that happens with the admission. */ admit: { ask: string; label: string } | null; next: string | null; notice: string | null; loginAction: Action; registerAction: Action; text: LoginText }) {
   const isNew = usePathname() === "/register";
   const [kept, setKept] = useState({ name: "", email: "" });
   const query = next ? `?next=${encodeURIComponent(next)}` : "";
@@ -53,7 +53,7 @@ export function LoginScreen({ next, notice, loginAction, registerAction, text }:
 
   return (
     <AuthShell title={page.title}>
-      <nav aria-label={text.tabs} className="grid grid-cols-2 bg-paper p-1">
+      {admit ? null : <nav aria-label={text.tabs} className="grid grid-cols-2 bg-paper p-1">
         {(["login", "register"] as const).map((k) => {
           const here = (k === "register") === isNew;
           return (
@@ -68,8 +68,8 @@ export function LoginScreen({ next, notice, loginAction, registerAction, text }:
             </Link>
           );
         })}
-      </nav>
-      <div onChange={keep} className="mt-8 space-y-6">
+      </nav>}
+      <div onChange={keep} className={`space-y-6 ${admit ? "" : "mt-8"}`}>
         {notice && !isNew ? <FormNotice tone="done">{notice}</FormNotice> : null}
         {isNew ? (
           <AuthForm key="register" action={registerAction} submitLabel={text.register.submit} pendingLabel={text.wait} errors={text.errors} successTitle={text.register.sentTitle} successMessage={text.register.sent}>
@@ -91,6 +91,12 @@ export function LoginScreen({ next, notice, loginAction, registerAction, text }:
           {text.forgot}
         </Link>
       )}
+      {admit ? (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[16px]">
+          {admit.ask}
+          <Link href="/admission" className="inline-flex min-h-11 items-center font-medium text-brand-600 underline underline-offset-4">{admit.label}</Link>
+        </p>
+      ) : null}
       <p className={`flex gap-3 border-t border-slate-950/15 pt-5 text-[15px] leading-snug text-[#3f4654] ${isNew ? "mt-8" : "mt-4"}`}>
         <Icon name="shield" className="h-5 w-5 text-brand-600" />
         {text.safety}

@@ -7,6 +7,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { parseDhakaLocal } from "@/lib/dhaka-input";
+import { toAsciiDigits } from "@/lib/phone";
 import { requireAdmin } from "@/server/auth/guards";
 import { createCourse, deleteCourse } from "@/server/courses/service";
 import { enrollManually } from "@/server/enrollment/service";
@@ -16,7 +18,8 @@ import { setSetting } from "@/server/settings/service";
 import { deleteMedia, updateMedia } from "@/server/media/service";
 import { cancelOrder, markOrderPaid } from "@/server/payments/orders";
 import { createCoupon, deleteCoupon, setCouponActive } from "@/server/payments/coupons";
-import { createNotice, deleteNotice, NOTICE_KINDS } from "@/server/portal/notices";
+import { postNotice } from "@/server/classes/notify";
+import { deleteNotice, NOTICE_KINDS } from "@/server/portal/notices";
 import { createAssignment, deleteAssignment, gradeSubmission } from "@/server/portal/assignments";
 import { parseCardText, saveDeck } from "@/server/study/flashcards";
 import { deleteReport, resolveReport } from "@/server/study/reports";
@@ -29,14 +32,6 @@ const INVALID = { ok: false, error: "admin.error.invalidInput" } as const;
 
 const idField = z.string().min(1).max(100);
 const shortText = z.string().max(1000);
-
-/** Accepts Bangla (and Arabic-Indic) digits as well as ASCII ones, because the trainer may type either. */
-function toAsciiDigits(value: string): string {
-  return value
-    .trim()
-    .replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6))
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
-}
 
 const wholeNumber = z
   .string()
@@ -146,13 +141,6 @@ export async function setStudentPasswordAction(studentId: string): Promise<Admin
   return runAdminAction("setStudentPasswordAction", async () => ({ ok: true as const, password: await setTemporaryPassword(studentId, admin.id) }));
 }
 
-/** "2026-03-02T19:30" typed by the trainer is Bangladesh time (UTC+6, no daylight saving). */
-function parseDhakaLocal(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
-  const date = new Date(`${value}:00+06:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
 export async function createLiveSessionAction(courseId: string, form: FormData): Promise<AdminResult> {
   const admin = await requireAdmin();
   const id = idField.safeParse(courseId);
@@ -244,15 +232,16 @@ const noticeForm = z.object({
   body: z.string().max(3000).default(""),
   kind: z.enum(NOTICE_KINDS),
   courseId: optionalId.default(""),
+  batchId: optionalId.default(""),
 });
 
 /** Posts a notice to the student dashboards. An empty course means every student sees it. */
 export async function createNoticeAction(form: FormData): Promise<AdminResult> {
   const admin = await requireAdmin();
-  const parsed = noticeForm.safeParse(pick(form, ["title", "body", "kind", "courseId"]));
+  const parsed = noticeForm.safeParse(pick(form, ["title", "body", "kind", "courseId", "batchId"]));
   if (!parsed.success || parsed.data.title.trim() === "") return INVALID;
   return runAdminAction("createNoticeAction", async () => {
-    await createNotice(parsed.data, admin.id);
+    await postNotice(parsed.data, admin.id);
     refreshAdmin();
     revalidatePath("/dashboard", "layout");
     return { ok: true as const };
@@ -277,17 +266,19 @@ const assignmentForm = z.object({
   instructions: z.string().max(10_000).default(""),
   maxScore: wholeNumber.default(100),
   dueAt: z.string().max(20).default(""),
+  batchId: optionalId.default(""),
+  lessonId: optionalId.default(""),
 });
 
 export async function createAssignmentAction(form: FormData): Promise<AdminResult> {
   const admin = await requireAdmin();
-  const parsed = assignmentForm.safeParse(pick(form, ["courseId", "title", "instructions", "maxScore", "dueAt"]));
+  const parsed = assignmentForm.safeParse(pick(form, ["courseId", "title", "instructions", "maxScore", "dueAt", "batchId", "lessonId"]));
   if (!parsed.success || parsed.data.title.trim() === "") return INVALID;
   const dueAt = parsed.data.dueAt ? parseDhakaLocal(parsed.data.dueAt) : null;
   if (parsed.data.dueAt && !dueAt) return INVALID;
-  const { courseId, title, instructions, maxScore } = parsed.data;
+  const { courseId, title, instructions, maxScore, batchId, lessonId } = parsed.data;
   return runAdminAction("createAssignmentAction", async () => {
-    await createAssignment(courseId, { title, instructions, maxScore, dueAt }, admin.id);
+    await createAssignment(courseId, { title, instructions, maxScore, dueAt, batchId, lessonId }, admin.id);
     refreshAdmin();
     revalidatePath("/dashboard", "layout");
     return { ok: true as const };

@@ -42,6 +42,7 @@ export async function submitAssignmentAction(assignmentId: string, form: FormDat
   try {
     await submitAssignment(user, assignmentId, typeof body === "string" ? body : "");
     revalidatePath("/dashboard", "layout");
+    revalidatePath("/portal", "layout");
     return { ok: true };
   } catch (e) {
     return fail("submitAssignmentAction", e);
@@ -84,6 +85,7 @@ export async function revokeDeviceAction(sessionId: string): Promise<PortalResul
   try {
     if (!(await revokeDevice(user.id, sessionId))) return { ok: false, error: "learn.error.notFound" };
     revalidatePath("/dashboard/profile");
+    revalidatePath("/portal/profile");
     return { ok: true };
   } catch (e) {
     return fail("revokeDeviceAction", e);

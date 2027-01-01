@@ -122,7 +122,7 @@ export type MyCourse = { id: string; slug: string; title: string };
 export async function listMyCourses(userId: string): Promise<MyCourse[]> {
   const [rows, touched] = await Promise.all([
     db.enrollment.findMany({
-      where: { userId },
+      where: { userId, course: { kind: "VIDEO" } },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       select: { course: { select: { id: true, slug: true, title: true } } },
     }),

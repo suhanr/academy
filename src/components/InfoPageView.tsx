@@ -2,22 +2,25 @@ import Link from "next/link";
 import { ContactLines } from "@/components/ContactLines";
 import { PageHead } from "@/components/home/Section";
 import { Icon } from "@/components/ui/Icon";
+import { LIVE_PAGES } from "@/content/live-pages";
 import { PAGES, type PageKey } from "@/content/pages";
 import { getLang, getT } from "@/lib/i18n";
-import { pageMeta, SITE_NAME } from "@/lib/page-meta";
+import { sitePageMeta } from "@/lib/site-meta";
 import { getContact } from "@/server/settings/contact";
+import { getBrand, getSite } from "@/server/site/mode";
 
 export async function infoPageMeta(key: PageKey) {
   const lang = await getLang();
-  const { title, intro } = PAGES[key][lang];
-  return pageMeta({ title, description: intro, path: `/${key}`, lang, absoluteTitle: title.includes(SITE_NAME) });
+  const { title, intro } = ((await getSite()) === "live" ? LIVE_PAGES : PAGES)[key][lang];
+  return sitePageMeta({ title, description: intro, path: `/${key}`, absoluteTitle: title.includes(await getBrand(lang)) });
 }
 
 /** The information pages: a list of the parts, then plain text under numbered headings. */
 export async function InfoPageView({ page: key }: { page: PageKey }) {
   const lang = await getLang();
   const t = getT(lang);
-  const page = PAGES[key][lang];
+  const live = (await getSite()) === "live";
+  const page = (live ? LIVE_PAGES : PAGES)[key][lang];
   const contact = await getContact();
   const number = new Intl.NumberFormat(lang === "bn" ? "bn-BD" : "en-US", { minimumIntegerDigits: 2, useGrouping: false });
   const parts = page.sections.map((s, i) => ({ ...s, id: `part-${i + 1}`, num: number.format(i + 1) }));
@@ -62,8 +65,8 @@ export async function InfoPageView({ page: key }: { page: PageKey }) {
             </section>
           ) : null}
           {key === "about" ? (
-            <Link href="/courses" className="flex min-h-[60px] w-full items-center justify-between gap-4 bg-ink px-6 text-lg font-medium text-white transition-colors hover:bg-brand-600 tb:w-[400px]">
-              {t("public.faq.look")}
+            <Link href={live ? "/admission" : "/courses"} className="flex min-h-[60px] w-full items-center justify-between gap-4 bg-ink px-6 text-lg font-medium text-white transition-colors hover:bg-brand-600 tb:w-[400px]">
+              {t(live ? "class.cta.admit" : "public.faq.look")}
               <Icon name="arrowRight" className="h-5 w-5" />
             </Link>
           ) : null}

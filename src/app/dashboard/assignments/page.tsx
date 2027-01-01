@@ -9,9 +9,10 @@ import { learnErrors } from "@/server/learning/error-key";
 import { submitAssignmentAction } from "@/server/portal/actions";
 import { listAssignmentsForStudent, type StudentAssignment } from "@/server/portal/assignments";
 import { friendlyTime } from "@/server/portal/when";
+import { getSite } from "@/server/site/mode";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: getT(await getLang())("portal.assignments.title") };
+  return { title: getT(await getLang())((await getSite()) === "live" ? "class.nav.homework" : "portal.assignments.title") };
 }
 
 type Status = "open" | "SUBMITTED" | "GRADED";
@@ -37,13 +38,14 @@ export default async function AssignmentsPage() {
   const user = await requireUser();
   const lang = await getLang();
   const t = getT(lang);
+  const live = (await getSite()) === "live";
   // Still to write first, then waiting for the trainer, then marked.
   const list = (await listAssignmentsForStudent(user.id)).sort((a, b) => ORDER.indexOf(statusOf(a)) - ORDER.indexOf(statusOf(b)));
   const errors = { ...learnErrors(t), "portal.error.graded": t("portal.error.graded") };
   const n = (v: number) => formatNumber(v, lang);
   return (
     <main className="space-y-6">
-      <PageHead title={t("portal.assignments.title")} intro={t("portal.assignments.intro")} />
+      <PageHead title={t(live ? "class.nav.homework" : "portal.assignments.title")} intro={t("portal.assignments.intro")} />
       {list.length === 0 ? <Empty>{t("portal.assignments.empty")}</Empty> : null}
       <ul className="space-y-5">
         {list.map((a) => {
@@ -51,7 +53,7 @@ export default async function AssignmentsPage() {
           return (
             <li key={a.id} id={`a-${a.id}`} className="scroll-mt-24 bg-white p-5 tb:p-6">
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                <p className="text-[15px] text-slate-600">{a.courseTitle}</p>
+                {live ? null : <p className="text-[15px] text-slate-600">{a.courseTitle}</p>}
                 <p className={`inline-flex items-center gap-2 text-[16px] font-medium ${TONE[status]}`}>
                   <Icon name={ICON[status]} className="h-4 w-4" />
                   {t(`portal.assignments.status.${status}` as MessageKey)}

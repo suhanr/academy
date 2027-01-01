@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { graphForCourse } from "@/components/art/graph-labels";
-import { ProfessionArt } from "@/components/art/ProfessionArt";
 import { ThinkingGraph, type GraphLabels } from "@/components/art/ThinkingGraph";
 import { Faq } from "@/components/Faq";
 import { Curriculum, previewHref } from "@/components/home/Curriculum";
-import { DragRail } from "@/components/home/DragRail";
 import { FitText } from "@/components/home/FitText";
 import { HeroStory } from "@/components/home/HeroStory";
 import { getIntro, IntroVideo } from "@/components/home/IntroVideo";
 import { Lab } from "@/components/home/Lab";
 import { LAB_CASES } from "@/components/home/lab-cases";
 import { Letters } from "@/components/home/Letters";
+import { LiveHome } from "@/components/classes/LiveHome";
 import { Plan, type PlanProps } from "@/components/home/Plan";
+import { Professions } from "@/components/home/Professions";
 import { Head, RevealWords, TitleRow } from "@/components/home/Section";
 import { isSignature, sentenceSize, splitLead } from "@/components/home/story";
 import { StackCards } from "@/components/home/StackCards";
@@ -21,13 +21,11 @@ import { Teacher } from "@/components/home/Teacher";
 import { Icon } from "@/components/ui/Icon";
 import { formatBdt, formatNumber } from "@/lib/format";
 import { getLang, getT, type MessageKey } from "@/lib/i18n";
-import { pageMeta } from "@/lib/page-meta";
+import { sitePageMeta } from "@/lib/site-meta";
 import type { CourseDetail } from "@/server/courses/catalog";
 import { getFeaturedCourse } from "@/server/home/featured";
 import { getCourseOutline, type CourseOutline } from "@/server/home/outline";
-
-// Codes for the profession cards, in the style of a course catalogue.
-const PROFESSIONS = ["STU\\101", "JOB\\102", "GOV\\103", "BNK\\104", "BCS\\105", "MED\\106", "RES\\107", "ENT\\108"] as const;
+import { getSite } from "@/server/site/mode";
 
 // Method cards: navy, steel, blue, white, stacked as you scroll.
 const CARD_TONES = [
@@ -40,12 +38,13 @@ const CARD_TONES = [
 const NO_OUTLINE: CourseOutline = { modules: [], lessonCount: 0, practiceCount: 0, free: [] };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const lang = await getLang();
-  const t = getT(lang);
-  return pageMeta({ title: t("public.meta.homeTitle"), description: t("public.meta.homeBody"), path: "/", lang, absoluteTitle: true });
+  const t = getT(await getLang());
+  const live = (await getSite()) === "live";
+  return sitePageMeta({ title: t(live ? "class.home.metaTitle" : "public.meta.homeTitle"), description: t(live ? "class.home.metaBody" : "public.meta.homeBody"), path: "/", absoluteTitle: true });
 }
 
 export default async function HomePage() {
+  if ((await getSite()) === "live") return <LiveHome />;
   const lang = await getLang();
   const t = getT(lang);
   const tk = (key: string) => t(key as MessageKey);
@@ -206,29 +205,7 @@ export default async function HomePage() {
         </StackCards>
       </section>
 
-      <section aria-labelledby="who-title" className="py-28">
-        <div className="px-page">
-          <Head index={next()} title={t("home.sec.who")} note={course ? t("home.sec.whoMeta") : undefined} />
-          <TitleRow id="who-title" title={t("home.who.title")} lead={t("home.who.lead")} />
-        </div>
-        <DragRail label={t("home.who.title")} className="mt-12 px-page">
-          <ul className="flex w-max gap-5 pr-5">
-            {PROFESSIONS.map((code, k) => (
-              <li key={code} className="w-[270px] tb:w-[340px]">
-                <div className={`relative flex aspect-[0.8] flex-col justify-between overflow-hidden rounded-[20px] p-6 ${k % 3 === 0 ? "bg-brand-600" : k % 3 === 1 ? "bg-steel" : "bg-[#172033]"}`}>
-                  <span aria-hidden="true" className="label absolute right-5 top-5 text-white/40">{code}</span>
-                  <ProfessionArt index={k} className="-mx-2 mt-4 w-[calc(100%+1rem)]" />
-                  <span className="block bg-white p-4 text-[15px] leading-snug text-slate-950 shadow-[0_20px_40px_rgba(1,9,22,.3)]">
-                    <span className="label mb-2 block text-brand-600">{t("home.hero.promptLabel")}</span>
-                    {tk(`home.who.${k + 1}.task`)}
-                  </span>
-                </div>
-                <h3 className="jost mt-5 text-[28px] leading-[1.15]!">{tk(`home.who.${k + 1}`)}</h3>
-              </li>
-            ))}
-          </ul>
-        </DragRail>
-      </section>
+      <Professions index={next()} note={course ? t("home.sec.whoMeta") : undefined} lead={t("home.who.lead")} t={t} />
 
       {course?.instructorName ? <Teacher index={next()} course={course} t={t} /> : null}
 

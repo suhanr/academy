@@ -7,13 +7,17 @@ import { GradeForm } from "@/components/portal/GradeForm";
 import { FORM, TOOLS } from "@/components/portal/list-style";
 import { PageHead, Panel } from "@/components/portal/Shell";
 import { Icon } from "@/components/ui/Icon";
+import { fill } from "@/lib/fill";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { getLang, getT } from "@/lib/i18n";
 import { createAssignmentAction, deleteAssignmentAction } from "@/server/admin/actions";
 import { adminErrors } from "@/server/admin/form-messages";
 import { requireAdminPage } from "@/server/admin/page-guard";
 import { listCourseOptions } from "@/server/admin/queries";
+import { getLiveCourse } from "@/server/classes/course";
+import { listSlots } from "@/server/classes/slots";
 import { getSubmission, listAssignmentsForAdmin, listSubmissions } from "@/server/portal/assignments";
+import { getSite } from "@/server/site/mode";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: getT(await getLang())("admin.asg.title") };
@@ -27,11 +31,15 @@ export default async function AdminAssignmentsPage({ searchParams }: { searchPar
   const lang = await getLang();
   const t = getT(lang);
   const wanted = (await searchParams).s;
+  const live = (await getSite()) === "live";
+  const kind = live ? "LIVE" : "VIDEO";
+  const course = live ? await getLiveCourse() : null;
+  const slots = course ? await listSlots(course.id) : [];
   const [queue, graded, assignments, courses, asked] = await Promise.all([
-    listSubmissions("SUBMITTED"),
-    listSubmissions("GRADED", 10),
-    listAssignmentsForAdmin(),
-    listCourseOptions(),
+    listSubmissions("SUBMITTED", 200, kind),
+    listSubmissions("GRADED", 10, kind),
+    listAssignmentsForAdmin(kind),
+    listCourseOptions(kind),
     typeof wanted === "string" ? getSubmission(wanted) : null,
   ]);
   const errors = adminErrors(t);
@@ -43,7 +51,7 @@ export default async function AdminAssignmentsPage({ searchParams }: { searchPar
 
   return (
     <main className="space-y-5">
-      <PageHead title={t("admin.asg.title")} />
+      <PageHead title={t(live ? "class.nav.homework" : "admin.asg.title")} />
 
       {current ? (
         <section aria-labelledby="mark-title" className="bg-white p-5 tb:p-7">
@@ -122,12 +130,26 @@ export default async function AdminAssignmentsPage({ searchParams }: { searchPar
       ) : null}
 
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        <Panel id="new" title={t("admin.asg.new")}>
+        <Panel id="new" title={t(live ? "class.adm.newTask" : "admin.asg.new")}>
           {courses.length === 0 ? (
-            <p className="text-[16px] text-slate-700">{t("admin.asg.noCourse")}</p>
+            <p className="text-[16px] text-slate-700">{t(live ? "class.adm.courseFirst" : "admin.asg.noCourse")}</p>
           ) : (
-            <AdminForm action={createAssignmentAction} submitLabel={t("admin.asg.create")} pendingLabel={t("admin.asg.creating")} successMessage={t("admin.asg.created")} errors={errors} resetOnSuccess className={FORM}>
-              <AdminField id="a-course" name="courseId" label={t("admin.asg.fCourse")} kind="select" defaultValue={courses[0].id} options={courses.map((c) => ({ value: c.id, label: c.title }))} />
+            <AdminForm action={createAssignmentAction} submitLabel={t(live ? "class.adm.newTask" : "admin.asg.create")} pendingLabel={t("admin.asg.creating")} successMessage={t(live ? "class.adm.taskGiven" : "admin.asg.created")} errors={errors} resetOnSuccess className={FORM}>
+              {course ? (
+                <>
+                  <input type="hidden" name="courseId" value={course.id} />
+                  <AdminField id="a-slot" name="batchId" label={t("class.adm.forWhom")} kind="select" defaultValue="" options={[{ value: "", label: t("class.adm.allStudents") }, ...slots.map((s) => ({ value: s.id, label: s.name }))]} />
+                  <AdminField
+                    id="a-topic"
+                    name="lessonId"
+                    label={t("class.adm.ofClass")}
+                    kind="select"
+                    defaultValue=""
+                    options={[{ value: "", label: t("class.adm.noClass") }, ...course.modules.flatMap((m) => m.topics).map((x) => ({ value: x.id, label: `${fill(t("class.number"), { n: n(x.number) })}: ${x.title}` }))]}
+                  />
+                </>
+              ) : null}
+              {course ? null : <AdminField id="a-course" name="courseId" label={t("admin.asg.fCourse")} kind="select" defaultValue={courses[0].id} options={courses.map((c) => ({ value: c.id, label: c.title }))} />}
               <AdminField id="a-title" name="title" label={t("admin.asg.fTitle")} required maxLength={200} />
               <AdminField id="a-ins" name="instructions" label={t("admin.asg.fInstructions")} kind="textarea" rows={5} maxLength={10000} />
               <div className="grid gap-4 sm:grid-cols-2">
@@ -137,15 +159,15 @@ export default async function AdminAssignmentsPage({ searchParams }: { searchPar
             </AdminForm>
           )}
         </Panel>
-        <Panel title={t("admin.asg.list")}>
-          {assignments.length === 0 ? <p className="text-[16px] text-slate-700">{t("admin.asg.empty")}</p> : null}
+        <Panel title={t(live ? "class.adm.tasks" : "admin.asg.list")}>
+          {assignments.length === 0 ? <p className="text-[16px] text-slate-700">{t(live ? "class.adm.noTasks" : "admin.asg.empty")}</p> : null}
           <ul className="divide-y divide-slate-200">
             {assignments.map((a) => (
               <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="text-[17px] font-medium leading-snug">{a.title}</p>
                   <p className="mt-0.5 text-[15px] leading-relaxed text-slate-600">
-                    {a.courseTitle}
+                    {live ? [a.slotName ?? t("class.adm.allStudents"), a.topic].filter(Boolean).join(", ") : a.courseTitle}
                     <br />
                     {t("admin.asg.submitted")}: {n(a.submitted)}
                     {a.pending > 0 ? `, ${t("admin.asg.pending")}: ${n(a.pending)}` : ""}

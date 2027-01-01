@@ -38,9 +38,10 @@ export async function createOrder(userId: string, courseId: string, couponCode?:
 
     const course = await tx.course.findUnique({
       where: { id: courseId },
-      select: { id: true, status: true, priceBdt: true },
+      select: { id: true, kind: true, status: true, priceBdt: true },
     });
-    if (!course || course.status !== "PUBLISHED") throw new OrderError("COURSE_UNAVAILABLE");
+    // A live course is entered by admission to a slot, never from here.
+    if (!course || course.kind !== "VIDEO" || course.status !== "PUBLISHED") throw new OrderError("COURSE_UNAVAILABLE");
 
     const enrolled = await tx.enrollment.findUnique({
       where: { userId_courseId: { userId, courseId } },
@@ -133,10 +134,10 @@ export async function markOrderPaid(orderId: string, actorId: string | null, gat
     });
     if (!existing) {
       await tx.enrollment.create({
-        data: { userId: order.userId, courseId: order.courseId, source: "PAID", orderId },
+        data: { userId: order.userId, courseId: order.courseId, source: "PAID", orderId, batchId: order.batchId },
       });
     } else if (existing.orderId === null) {
-      await tx.enrollment.update({ where: { id: existing.id }, data: { orderId } });
+      await tx.enrollment.update({ where: { id: existing.id }, data: { orderId, ...(order.batchId ? { batchId: order.batchId } : {}) } });
     }
 
     if (actorId !== null) {

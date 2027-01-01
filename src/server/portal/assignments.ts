@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/server/audit";
+import { ownSlot } from "@/server/classes/scope";
 import { requireCourseAccess, type Viewer } from "@/server/learning/access";
 import { LearnError } from "@/server/learning/errors";
 
@@ -10,6 +11,9 @@ const assignmentSchema = z.object({
   instructions: z.string().trim().max(10_000),
   maxScore: z.number().int().min(1).max(1000),
   dueAt: z.date().nullable(),
+  /** Live course: only this slot, and the class topic it belongs to. */
+  batchId: z.string().max(64).nullable().default(null),
+  lessonId: z.string().max(64).nullable().default(null),
 });
 export type AssignmentInput = z.input<typeof assignmentSchema>;
 
@@ -18,6 +22,9 @@ export async function createAssignment(courseId: string, input: AssignmentInput,
   if (!data.success) throw new LearnError("INVALID_INPUT");
   const course = await db.course.findUnique({ where: { id: courseId }, select: { id: true } });
   if (!course) throw new LearnError("NOT_FOUND", "course not found");
+  const { batchId, lessonId } = data.data;
+  if (batchId && !(await db.batch.findFirst({ where: { id: batchId, courseId }, select: { id: true } }))) throw new LearnError("NOT_FOUND", "slot not found");
+  if (lessonId && !(await db.lesson.findFirst({ where: { id: lessonId, module: { courseId } }, select: { id: true } }))) throw new LearnError("NOT_FOUND", "lesson not found");
   const row = await db.assignment.create({ data: { ...data.data, courseId } });
   await recordAudit({ actorId, action: "assignment.create", entityType: "Assignment", entityId: row.id, meta: { courseId } });
   return row.id;
@@ -34,12 +41,17 @@ export type AdminAssignmentRow = {
   courseTitle: string;
   maxScore: number;
   dueAt: Date | null;
+  slotName: string | null;
+  topic: string | null;
   submitted: number;
   pending: number;
 };
 
-export async function listAssignmentsForAdmin(): Promise<AdminAssignmentRow[]> {
+type Kind = "VIDEO" | "LIVE";
+
+export async function listAssignmentsForAdmin(kind: Kind = "VIDEO"): Promise<AdminAssignmentRow[]> {
   const rows = await db.assignment.findMany({
+    where: { course: { kind } },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     select: {
       id: true,
@@ -47,6 +59,8 @@ export async function listAssignmentsForAdmin(): Promise<AdminAssignmentRow[]> {
       maxScore: true,
       dueAt: true,
       course: { select: { title: true } },
+      batch: { select: { name: true } },
+      lesson: { select: { title: true } },
       submissions: { select: { status: true } },
     },
   });
@@ -56,6 +70,8 @@ export async function listAssignmentsForAdmin(): Promise<AdminAssignmentRow[]> {
     courseTitle: r.course.title,
     maxScore: r.maxScore,
     dueAt: r.dueAt,
+    slotName: r.batch?.name ?? null,
+    topic: r.lesson?.title ?? null,
     submitted: r.submissions.length,
     pending: r.submissions.filter((s) => s.status === "SUBMITTED").length,
   }));
@@ -88,9 +104,9 @@ function toSubmission({ user, assignment: { course, ...assignment }, ...r }: Pri
 }
 
 /** Waiting answers oldest first (they have waited longest), marked ones newest first. */
-export async function listSubmissions(status?: "SUBMITTED" | "GRADED", limit = 200): Promise<AdminSubmissionRow[]> {
+export async function listSubmissions(status?: "SUBMITTED" | "GRADED", limit = 200, kind: Kind = "VIDEO"): Promise<AdminSubmissionRow[]> {
   const rows = await db.assignmentSubmission.findMany({
-    where: status ? { status } : {},
+    where: { ...(status ? { status } : {}), assignment: { course: { kind } } },
     orderBy: [status === "GRADED" ? { gradedAt: "desc" } : { submittedAt: "asc" }, { id: "asc" }],
     take: limit,
     select: submissionSelect,
@@ -103,8 +119,8 @@ export async function getSubmission(id: string): Promise<AdminSubmissionRow | nu
   return row && toSubmission(row);
 }
 
-export async function countPendingSubmissions(): Promise<number> {
-  return db.assignmentSubmission.count({ where: { status: "SUBMITTED" } });
+export async function countPendingSubmissions(kind: Kind = "VIDEO"): Promise<number> {
+  return db.assignmentSubmission.count({ where: { status: "SUBMITTED", assignment: { course: { kind } } } });
 }
 
 /** Grades (or re-grades) a submission. The score must lie between 0 and the assignment's maximum. */
@@ -129,7 +145,7 @@ export type StudentAssignment = {
 /** Assignments of every course the student is enrolled in, soonest due first. */
 export async function listAssignmentsForStudent(userId: string): Promise<StudentAssignment[]> {
   const rows = await db.assignment.findMany({
-    where: { course: { enrollments: { some: { userId } } } },
+    where: ownSlot(userId),
     orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
@@ -148,9 +164,12 @@ export async function listAssignmentsForStudent(userId: string): Promise<Student
 export async function submitAssignment(viewer: Viewer, assignmentId: string, body: string): Promise<void> {
   const text = typeof body === "string" ? body.trim() : "";
   if (text.length === 0 || text.length > 20_000) throw new LearnError("INVALID_INPUT");
-  const assignment = await db.assignment.findUnique({ where: { id: assignmentId }, select: { id: true, courseId: true } });
+  const assignment = await db.assignment.findUnique({ where: { id: assignmentId }, select: { id: true, courseId: true, batchId: true } });
   if (!assignment) throw new LearnError("NOT_FOUND", "assignment not found");
   await requireCourseAccess(viewer, assignment.courseId);
+  if (viewer.role !== "ADMIN" && assignment.batchId && !(await db.enrollment.findFirst({ where: { userId: viewer.id, batchId: assignment.batchId }, select: { id: true } }))) {
+    throw new LearnError("NOT_FOUND", "assignment not found");
+  }
   const existing = await db.assignmentSubmission.findUnique({
     where: { assignmentId_userId: { assignmentId, userId: viewer.id } },
     select: { status: true },

@@ -12,6 +12,7 @@ import { requireAdminPage } from "@/server/admin/page-guard";
 import { listCourseOptions } from "@/server/admin/queries";
 import { listCoupons } from "@/server/payments/coupons";
 import { isPast } from "@/server/portal/when";
+import { getSite } from "@/server/site/mode";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: getT(await getLang())("admin.cp.title") };
@@ -31,12 +32,13 @@ export default async function AdminCouponsPage() {
   await requireAdminPage();
   const lang = await getLang();
   const t = getT(lang);
-  const [coupons, courses] = await Promise.all([listCoupons(), listCourseOptions()]);
+  const live = (await getSite()) === "live";
+  const [coupons, courses] = await Promise.all([listCoupons(), listCourseOptions(live ? "LIVE" : "VIDEO")]);
   const errors = adminErrors(t);
   const n = (v: number) => formatNumber(v, lang);
   return (
     <main className="space-y-5">
-      <PageHead title={t("admin.cp.title")} intro={t("admin.cp.intro")} />
+      <PageHead title={t("admin.cp.title")} intro={t(live ? "class.adm.couponIntro" : "admin.cp.intro")} />
       <div className="grid items-start gap-5 xl:grid-cols-[2fr_3fr]">
         <Panel title={t("admin.cp.new")}>
           <AdminForm action={createCouponAction} submitLabel={t("admin.cp.create")} pendingLabel={t("admin.cp.creating")} successMessage={t("admin.cp.created")} errors={errors} resetOnSuccess className={FORM}>

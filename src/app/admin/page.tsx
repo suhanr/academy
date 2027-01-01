@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LiveToday } from "@/components/classes/LiveToday";
 import { WeekBars, type WeekBar } from "@/components/portal/Charts";
 import { Panel } from "@/components/portal/Shell";
 import { Icon, type IconName } from "@/components/ui/Icon";
@@ -8,9 +9,10 @@ import { getLang, getT, type MessageKey } from "@/lib/i18n";
 import { requireAdminPage } from "@/server/admin/page-guard";
 import { getAdminTodo, getAdminTotals, getWeeklyFigures, listLatestEnrollments, listTopCourses, type AdminTodo } from "@/server/admin/queries";
 import { friendlyAgo } from "@/server/portal/when";
+import { getSite } from "@/server/site/mode";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: getT(await getLang())("admin.nav.dashboard") };
+  return { title: getT(await getLang())((await getSite()) === "live" ? "class.adm.today" : "admin.nav.dashboard") };
 }
 
 // In the order a trainer should take them: money first, then students who wait, then the rest.
@@ -32,6 +34,7 @@ const QUICK: { key: MessageKey; href: string; icon: IconName }[] = [
 
 export default async function AdminDashboardPage() {
   await requireAdminPage();
+  if ((await getSite()) === "live") return <LiveToday />;
   const lang = await getLang();
   const t = getT(lang);
   const [todo, totals, weeks, top, latest] = await Promise.all([getAdminTodo(), getAdminTotals(), getWeeklyFigures(8), listTopCourses(5), listLatestEnrollments(6)]);
