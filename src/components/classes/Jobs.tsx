@@ -61,11 +61,12 @@ export function Jobs({ jobs, lang, text }: { jobs: JobsCopy; lang: Lang; text: J
       </div>
 
       <div ref={stage} tabIndex={-1} role="region" aria-label={job.name} className="mt-2 grid scroll-mt-20 text-slate-950 outline-none dt:grid-cols-[5fr_7fr]">
-        <div className="relative aspect-[4/3] overflow-hidden bg-ink dt:aspect-auto">
-          <Clip file={CLIPS[at]} label={job.name} className="absolute inset-0 h-full w-full object-cover" />
-          <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-ink via-ink/80 to-transparent px-5 pb-5 pt-16 text-white dt:px-8 dt:pb-8 dt:pt-28">
-            <p className="text-[16px] font-medium text-sky-200">{text.say}</p>
-            <p className="mt-1 text-[19px] font-medium leading-snug dt:text-[27px]">{job.ask}</p>
+        {/* On a wide screen the whole scene shows, with the words below it; on a phone they lie over it. */}
+        <div className="relative overflow-hidden bg-ink dt:flex dt:flex-col dt:bg-brand-600">
+          <Clip file={CLIPS[at]} label={job.name} className="block aspect-[4/3] w-full object-cover" />
+          <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-ink via-ink/80 to-transparent px-5 pb-5 pt-16 text-white dt:static dt:flex dt:flex-1 dt:flex-col dt:justify-center dt:bg-none dt:p-8">
+            <p className="text-[16px] font-medium text-sky-200 dt:text-[18px] dt:text-white">{text.say}</p>
+            <p className="mt-1 text-[19px] font-medium leading-snug dt:mt-3 dt:text-[32px]">{job.ask}</p>
           </div>
         </div>
         <div className="flex min-w-0 flex-col bg-white p-4 tb:p-7 dt:min-h-[700px] dt:p-8">
