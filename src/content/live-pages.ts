@@ -9,13 +9,13 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
   about: {
     en: {
       title: "About AI Academy",
-      intro: "Live classes in Bangla. We do not drill tools: you learn how AI thinks, and how to tell it clearly what you need.",
+      intro: "Live classes in Bangla. You learn to connect your own thinking with AI, and then to do your real work with it.",
       sections: [
         {
           heading: "Why we do not start with tools",
           paragraphs: [
             "New AI tools keep coming, and the button you learn today may look different tomorrow. How you explain a job to an AI does not change: who is asking, what the situation is, what exactly you want, and what the answer should look like.",
-            "That is what we call common sense: connecting your own thinking to the way AI thinks. Once you have it, any tool becomes easier.",
+            "So we start with the pattern of thinking: how AI works, and how you put what is in your head into words it can use. Once you have that, any tool becomes easier.",
           ],
         },
         {
@@ -32,7 +32,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
         {
           heading: "How the course runs",
           paragraphs: [
-            "The course has modules, and each topic is one class. In the first class of a module we understand the idea, in the second we use it.",
+            "The course has 14 modules from basic to advanced, and each module is one class: first we understand the idea with examples, then you use it on your own work.",
             "Classes are on Google Meet. Everything around them is on this site: the routine, the button to enter, homework, files and notices.",
           ],
         },
@@ -40,13 +40,13 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
     },
     bn: {
       title: "এআই একাডেমি সম্পর্কে",
-      intro: "বাংলায় সরাসরি ক্লাস। টুল মুখস্থ করাই না, শেখাই এআই কীভাবে ভাবে, আর তাকে কীভাবে পরিষ্কার করে কাজ বুঝিয়ে দিতে হয়।",
+      intro: "বাংলায় সরাসরি ক্লাস। এখানে শিখবেন নিজের চিন্তাটা এআইয়ের সাথে জোড়া লাগাতে, তারপর নিজের আসল কাজগুলো তাকে দিয়ে করাতে।",
       sections: [
         {
           heading: "টুল দিয়ে শুরু করি না কেন",
           paragraphs: [
             "নতুন এআই টুল আসতেই থাকে। আজ যে বাটন চিনবেন, কাল সেটা বদলে যেতে পারে। কিন্তু এআইকে কাজ বোঝানোর নিয়মটা বদলায় না: কে বলছেন, অবস্থাটা কী, ঠিক কী চান, আর উত্তরটা কেমন চান।",
-            "এটাকেই আমরা বলি কমনসেন্স: এআইয়ের চিন্তার ধরনের সাথে নিজের চিন্তাকে মেলাতে পারা। এটা এসে গেলে যেকোনো টুল সহজ হয়ে যায়।",
+            "তাই আমরা শুরু করি চিন্তার ধরনটা দিয়ে: এআই কীভাবে কাজ করে, আর আপনার মাথায় যা আছে সেটা তাকে কীভাবে বলবেন। এটা এসে গেলে যেকোনো টুল সহজ হয়ে যায়।",
           ],
         },
         {
@@ -63,7 +63,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
         {
           heading: "কোর্স যেভাবে চলে",
           paragraphs: [
-            "কোর্সে কয়েকটা মডিউল আছে, আর প্রতিটা বিষয় মানে একটা ক্লাস। মডিউলের প্রথম ক্লাসে বিষয়টা বুঝি, দ্বিতীয় ক্লাসে সেটা কাজে লাগাই।",
+            "কোর্সে বেসিক থেকে এডভান্স ১৪টা মডিউল, আর প্রতিটা মডিউল মানে একটা ক্লাস। আগে উদাহরণ দিয়ে বিষয়টা বোঝা, তারপর নিজের কাজে সেটা করে দেখা।",
             "ক্লাস হয় গুগল মিটে। বাকি সবকিছু এই সাইটে: রুটিন, ক্লাসে ঢোকার বাটন, বাড়ির কাজ, ফাইল আর নোটিশ।",
           ],
         },

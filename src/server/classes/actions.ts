@@ -14,7 +14,7 @@ import { runAdminAction } from "@/server/admin/run";
 import { markOrderPaid } from "@/server/payments/orders";
 import { savePayTo } from "@/server/settings/pay-to";
 import { moveLearner, rejectPayment, removeLearner } from "./admission";
-import { createLiveCourse, editOutline, saveLiveFacts, setLivePublished, type OutlineOp } from "./course";
+import { createLiveCourse, editOutline, placeSyllabus, saveLiveFacts, setLivePublished, type OutlineOp } from "./course";
 import { announceChange, mailAdmitted, mailRejected } from "./notify";
 import { addMeeting, createSlot, deleteMeeting, deleteSlot, moveMeeting, postponeFrom, saveNote, setAttendance, setCancelled, updateSlot, type Change, type SlotInput } from "./slots";
 
@@ -63,6 +63,12 @@ export async function setLivePublishedAction(courseId: string, published: boolea
   const admin = await requireAdmin();
   if (!isId(courseId) || typeof published !== "boolean") return INVALID;
   return run("setLivePublishedAction", () => setLivePublished(courseId, published, admin.id));
+}
+
+export async function placeSyllabusAction(courseId: string): Promise<AdminResult> {
+  const admin = await requireAdmin();
+  if (!isId(courseId)) return INVALID;
+  return run("placeSyllabusAction", () => placeSyllabus(courseId, admin.id));
 }
 
 export async function outlineAction(courseId: string, op: OutlineOp): Promise<AdminResult> {

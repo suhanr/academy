@@ -14,8 +14,8 @@ import { getLang, getT } from "@/lib/i18n";
 import { adminErrors } from "@/server/admin/form-messages";
 import { mediaLabels } from "@/server/admin/media-labels";
 import { requireAdminPage } from "@/server/admin/page-guard";
-import { createLiveCourseAction, outlineAction, outlineFormAction, saveLiveFactsAction, setLivePublishedAction } from "@/server/classes/actions";
-import { getLiveCourse } from "@/server/classes/course";
+import { createLiveCourseAction, outlineAction, outlineFormAction, placeSyllabusAction, saveLiveFactsAction, setLivePublishedAction } from "@/server/classes/actions";
+import { getLiveCourse, hasOldOutline } from "@/server/classes/course";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: getT(await getLang())("class.adm.course") };
@@ -61,6 +61,13 @@ export default async function SyllabusPage() {
           {...ask}
         />
       </PageHead>
+
+      {hasOldOutline(course) ? (
+        <Panel title={t("class.adm.newTitle")}>
+          <p className="mb-5 max-w-2xl text-[17px] leading-relaxed text-slate-700">{t("class.adm.newIntro")}</p>
+          <ActionButton action={placeSyllabusAction.bind(null, course.id)} label={t("class.adm.newPut")} variant="primary" confirmText={t("class.adm.newSure")} {...ask} confirmLabel={t("class.adm.newYes")} />
+        </Panel>
+      ) : null}
 
       <Panel title={t("class.adm.fee")}>
         <AdminForm action={saveLiveFactsAction.bind(null, course.id)} {...save} className={`${FORM} max-w-sm`}>

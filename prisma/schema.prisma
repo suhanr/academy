@@ -229,6 +229,8 @@ model Lesson {
   id            String           @id @default(cuid())
   moduleId      String
   module        Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  // Ties a class of the live course to its pictures and figures in src/content/live-course.ts.
+  key           String           @default("")
   title         String
   description   String?
   // The reading text, in the small markup of src/lib/lesson-text.ts.

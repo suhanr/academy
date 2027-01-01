@@ -17,7 +17,7 @@ export function phaseOf(m: Timed, now: Date): Phase {
 }
 
 export type Meeting = {
-  id: string; title: string; description: string; number: number | null; module: string | null; startsAt: Date; durationMin: number;
+  id: string; key: string; title: string; description: string; number: number | null; module: string | null; startsAt: Date; durationMin: number;
   note: string; cancelled: boolean; phase: Phase; attended: boolean; lessonId: string | null; fileCount: number;
 };
 export type PortalOrder = {
@@ -36,7 +36,7 @@ export type Portal = {
 
 const meetingSelect = (userId: string) => ({
   id: true, title: true, startsAt: true, durationMin: true, note: true, cancelled: true, lessonId: true,
-  lesson: { select: { title: true, description: true, module: { select: { title: true } }, _count: { select: { files: true } } } },
+  lesson: { select: { key: true, title: true, description: true, module: { select: { title: true } }, _count: { select: { files: true } } } },
   attendances: { where: { userId }, select: { id: true } },
 }) satisfies Prisma.ClassMeetingSelect;
 
@@ -76,6 +76,7 @@ export async function getPortal(userId: string, now: Date = new Date()): Promise
   const numbers = await topicNumbers(batch.courseId);
   const meetings: Meeting[] = batch.meetings.map(({ lesson, attendances, ...m }) => ({
     ...m,
+    key: lesson?.key ?? "",
     title: lesson?.title ?? m.title,
     description: lesson?.description ?? "",
     module: lesson?.module.title ?? null,

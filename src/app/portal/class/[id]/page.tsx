@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LinkText } from "@/components/classes/LinkText";
+import { ModuleBody } from "@/components/classes/ModuleBody";
 import { NextClass } from "@/components/classes/NextClass";
 import { Panel } from "@/components/portal/Shell";
 import { Icon } from "@/components/ui/Icon";
+import { moduleByKey } from "@/content/live-course";
 import { fill } from "@/lib/fill";
 import { formatClock, formatDay, formatNumber } from "@/lib/format";
 import { getLang, getT, type MessageKey } from "@/lib/i18n";
@@ -28,6 +30,8 @@ export default async function ClassPage({ params, searchParams }: Props) {
   const [found, portal, { door }] = await Promise.all([getClass(user.id, (await params).id), getPortal(user.id), searchParams]);
   if (!found || !portal.slot) notFound();
   const { meeting: m, files, tasks, before, after } = found;
+  const more = moduleByKey(m.key);
+  const numbers = Object.fromEntries(portal.meetings.filter((x) => x.key && x.number).map((x) => [x.key, x.number!]));
   const note = typeof door === "string" && door in DOOR ? t(DOOR[door]) : null;
   const size = (bytes: number) => (bytes < 1024 * 1024 ? `${formatNumber(Math.max(1, Math.round(bytes / 1024)), lang)} KB` : `${formatNumber(Math.round(bytes / 104_857.6) / 10, lang)} MB`);
   const side = "flex min-h-14 min-w-0 flex-1 items-center gap-3 bg-white px-4 py-2 text-[16px] leading-snug transition-colors hover:text-brand-700";
@@ -49,7 +53,11 @@ export default async function ClassPage({ params, searchParams }: Props) {
           </p>
         </section>
       )}
-      {m.description ? (
+      {more ? (
+        <Panel title={t("class.about")}>
+          <ModuleBody module={more} description={m.description} numbers={numbers} t={t} tone="light" />
+        </Panel>
+      ) : m.description ? (
         <Panel title={t("class.about")}>
           <LinkText text={m.description} className="max-w-3xl text-[17px] leading-relaxed" />
         </Panel>
