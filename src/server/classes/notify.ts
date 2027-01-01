@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { payMethodKey } from "@/lib/pay";
 import { env } from "@/lib/env";
 import { fill } from "@/lib/fill";
 import { formatBdt, formatDateTime } from "@/lib/format";
@@ -83,8 +84,7 @@ export async function mailPaymentToCheck(userId: string): Promise<void> {
   const o = order && (await admissionFacts(order.id));
   if (!o?.batch) return;
   const admins = await db.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
-  const method = o.payMethod === "nagad" ? t("class.pay.nagad") : t("class.pay.bkash");
-  const text = fill(t("class.mail.checkBody"), { name: o.user.name, phone: o.user.phone ?? "", slot: o.batch.name, amount: formatBdt(o.amountBdt, "bn"), method, trx: o.gatewayRef ?? "" });
+  const text = fill(t("class.mail.checkBody"), { name: o.user.name, phone: o.user.phone ?? "", slot: o.batch.name, amount: formatBdt(o.amountBdt, "bn"), method: t(payMethodKey(o.payMethod)), trx: o.gatewayRef ?? "" });
   await queueMails(admins.map((a) => ({ userId: a.id, subject: fill(t("class.mail.checkTitle"), { name: o.user.name }), text: text + sign("/admin/admissions") })));
   kickOutbox();
 }

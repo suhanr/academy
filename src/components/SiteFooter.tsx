@@ -57,18 +57,14 @@ export async function SiteFooter() {
           </ul>
         </nav>
       </div>
-      <div className="rise-up pb-7 pt-[120px]">
-        <FitText text={brand} className={`jost tracking-[-0.02em] text-white ${live && lang === "bn" ? "pt-2 leading-[1.25]" : "leading-[0.8]"}`} />
-      </div>
-      <div className="label flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/16 pt-4 text-white/70">
-        <p>
-          © {new Date().getFullYear()} {brand}. {t("footer.rights")}
-        </p>
-        <p className="normal-case">{t("footer.fontCredit")}</p>
-        <a href="#main" className="f-link">
-          {t("footer.top")}
-        </a>
-      </div>
+      {live ? null : (
+        <div className="rise-up pb-7 pt-[120px]">
+          <FitText text={brand} className="jost leading-[0.8] tracking-[-0.02em] text-white" />
+        </div>
+      )}
+      <p className={`label border-t border-white/16 pt-4 text-white/70 ${live ? "mt-14" : ""}`}>
+        © {new Date().getFullYear()} {brand}. {t("footer.rights")}
+      </p>
     </footer>
   );
 }

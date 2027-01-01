@@ -27,10 +27,10 @@ const SCENES: Record<"1" | "2" | "3" | "4", (t: (key: MessageKey) => string) => 
 export function AdmitSteps({ free, n, t }: { free: boolean; n: (v: number) => string; t: (key: MessageKey) => string }) {
   const steps = free ? (["1", "4"] as const) : (["1", "2", "3", "4"] as const);
   return (
-    <ol className="mt-6 grid gap-2 tb:grid-cols-2">
+    <ol className={`mt-6 grid gap-2 tb:grid-cols-2 ${free ? "" : "dt:grid-cols-4"}`}>
       {steps.map((k, i) => (
         <li key={k} className="flex bg-white tb:flex-col">
-          <span aria-hidden="true" className="relative flex w-[148px] shrink-0 items-center justify-center overflow-hidden bg-brand-600 p-2 text-white tb:h-[132px] tb:w-auto">{SCENES[k](t)}</span>
+          <span aria-hidden="true" className="relative flex w-[148px] shrink-0 items-center justify-center overflow-hidden bg-brand-600 p-2 text-white tb:h-[132px] tb:w-auto dt:h-[184px]">{SCENES[k](t)}</span>
           <div className="min-w-0 p-4 tb:p-5">
             <h4 className="text-[20px] font-medium leading-snug tb:text-[22px]"><span className="text-brand-600">{n(i + 1)}.</span> {t(`class.home.step${k}Name`)}</h4>
             <p className="mt-1 text-[16px] leading-[1.5] text-[#3f4654] tb:text-[17px]">{t(`class.home.step${k}`)}</p>

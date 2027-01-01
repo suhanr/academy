@@ -25,7 +25,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
         {
           heading: "Who it is for",
           paragraphs: [
-            "Students, office workers, bankers, doctors, government officers, researchers, business owners: whatever work you do. You do not need to know programming.",
+            "Students, office workers, bankers, doctors, government officers, researchers, business owners: whatever work you do. You do not need to know programming, but you do need a computer with internet, a good hand at using it, and a paid Claude subscription. The course is not for people who only have a phone.",
             "In class you practise on a task of your own: a letter, a report, a sum, something you study.",
           ],
         },
@@ -56,7 +56,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
         {
           heading: "কার জন্য",
           paragraphs: [
-            "শিক্ষার্থী, চাকরিজীবী, ব্যাংকার, ডাক্তার, সরকারি কর্মকর্তা, গবেষক, উদ্যোক্তা, আপনি যে কাজই করুন। প্রোগ্রামিং জানতে হয় না।",
+            "শিক্ষার্থী, চাকরিজীবী, ব্যাংকার, ডাক্তার, সরকারি কর্মকর্তা, গবেষক, উদ্যোক্তা, আপনি যে কাজই করুন। প্রোগ্রামিং জানতে হয় না। তবে ইন্টারনেটসহ কম্পিউটার, সেটা ভালো চালাতে জানা আর Claude-এর পেইড সাবস্ক্রিপশন লাগবে। শুধু মোবাইল থাকলে এই কোর্স আপনার জন্য না।",
             "ক্লাসে নিজের কাজ নিয়েই অনুশীলন করবেন: একটা চিঠি, একটা রিপোর্ট, একটা হিসাব, পরীক্ষার পড়া।",
           ],
         },
@@ -84,7 +84,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
           paragraphs: [
             "When you apply, a seat is held for you for 24 hours. In that time you send the fee and write the transaction ID on the site. We check it by hand, and then your seat is confirmed.",
             "If no payment details arrive within 24 hours, the seat can go to somebody else. Do not send money for a seat the site says is gone.",
-            "The refund policy says when you can get your money back. Please read it before you pay.",
+            "The course fee does not include the paid Claude subscription you need for the classes. You buy that yourself. The refund policy says when you can get your money back. Please read it before you pay.",
           ],
         },
         {
@@ -118,7 +118,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
           paragraphs: [
             "আবেদন করলে ২৪ ঘণ্টা আপনার জন্য একটা আসন ধরা থাকে। এর মধ্যে ফি পাঠিয়ে সাইটে ট্রানজেকশন আইডি লিখে দেবেন। আমরা হাতে মিলিয়ে দেখি, তারপর ভর্তি কনফার্ম হয়।",
             "২৪ ঘণ্টার মধ্যে পেমেন্টের তথ্য না পেলে আসনটা অন্য কেউ নিতে পারেন। আসন আর খালি নেই লেখা দেখলে টাকা পাঠাবেন না।",
-            "কখন টাকা ফেরত পাওয়া যায়, রিফান্ড নীতিতে লেখা আছে। টাকা দেওয়ার আগে একবার পড়ে নিন।",
+            "ক্লাসের জন্য Claude-এর পেইড সাবস্ক্রিপশন লাগে। এর টাকা কোর্স ফির মধ্যে নেই, ওটা আপনি নিজে কিনবেন। কখন টাকা ফেরত পাওয়া যায়, রিফান্ড নীতিতে লেখা আছে। টাকা দেওয়ার আগে একবার পড়ে নিন।",
           ],
         },
         {
@@ -150,7 +150,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
           paragraphs: [
             "Your name, email and mobile number, and your occupation and district if you give them. Your password is kept as a one-way hash: nobody can read it, not even we.",
             "Your class time, your attendance, your homework and our answers to it.",
-            "For the payment: the amount, whether it was bKash or Nagad, the number you sent it from and the transaction ID. We never ask for your bKash or Nagad PIN, a code from an SMS, or a card number.",
+            "For the payment: the amount, whether it was bKash, Nagad, Rocket or a bank, the number or account you sent it from and the transaction ID. We never ask for your bKash, Nagad or Rocket PIN, your bank password, a code from an SMS, or a card number.",
           ],
         },
         {
@@ -184,7 +184,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
           paragraphs: [
             "আপনার নাম, ইমেইল আর মোবাইল নম্বর। পেশা আর জেলা দিলে সেটাও। পাসওয়ার্ড রাখি এমনভাবে বদলে, যা থেকে আসলটা কেউ পড়তে পারে না, আমরাও না।",
             "আপনার ক্লাসের সময়, হাজিরা, বাড়ির কাজ আর তাতে আমাদের উত্তর।",
-            "পেমেন্টের জন্য: কত টাকা, বিকাশ না নগদ, কোন নম্বর থেকে পাঠালেন আর ট্রানজেকশন আইডি। বিকাশ বা নগদের পিন, এসএমএসে আসা কোড বা কার্ডের নম্বর আমরা কখনো চাই না।",
+            "পেমেন্টের জন্য: কত টাকা, বিকাশ, নগদ, রকেট না ব্যাংক, কোন নম্বর বা অ্যাকাউন্ট থেকে পাঠালেন আর ট্রানজেকশন আইডি। বিকাশ, নগদ বা রকেটের পিন, ব্যাংকের পাসওয়ার্ড, এসএমএসে আসা কোড বা কার্ডের নম্বর আমরা কখনো চাই না।",
           ],
         },
         {
@@ -219,7 +219,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
           heading: "After your admission",
           paragraphs: [
             "If the course is not what you expected, contact us within 7 days of your admission and we will review your request. Requests are judged case by case, for example on how many classes you were in.",
-            "Approved refunds are returned through the same way you paid: bKash or Nagad.",
+            "Approved refunds are returned through the same way you paid: bKash, Nagad, Rocket or bank transfer.",
           ],
         },
         { heading: "If you could not be admitted", paragraphs: ["If you paid but we cannot give you a seat, because every slot is full for example, you get your money back or a seat in the next slot, whichever you prefer."] },
@@ -234,7 +234,7 @@ export const LIVE_PAGES: Record<PageKey, Record<Lang, InfoPage>> = {
           heading: "ভর্তির পরে",
           paragraphs: [
             "কোর্সটা যেমন ভেবেছিলেন তেমন না হলে, ভর্তির ৭ দিনের মধ্যে আমাদের জানান। আমরা আপনার অনুরোধ দেখব। প্রতিটা অনুরোধ আলাদা করে দেখা হয়, যেমন আপনি কয়টা ক্লাসে ছিলেন।",
-            "ফেরত মঞ্জুর হলে যেভাবে টাকা দিয়েছিলেন, সেভাবেই ফেরত যাবে: বিকাশ বা নগদে।",
+            "ফেরত মঞ্জুর হলে যেভাবে টাকা দিয়েছিলেন, সেভাবেই ফেরত যাবে: বিকাশ, নগদ, রকেট বা ব্যাংকে।",
           ],
         },
         { heading: "ভর্তি করা না গেলে", paragraphs: ["টাকা দেওয়ার পরও আসন দিতে না পারলে, যেমন সব স্লট ভরে গেলে, টাকা ফেরত পাবেন, বা চাইলে পরের স্লটে আসন নিতে পারবেন।"] },

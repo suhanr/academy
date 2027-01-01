@@ -168,7 +168,7 @@ export const securityEn = {
   "security.audit.order.reject": "could not find the payment for “{what}”.",
   "security.audit.learner.move": "moved “{what}” to another slot.",
   "security.audit.learner.remove": "took away the seat of “{what}”.",
-  "security.audit.settings.payment": "changed the bKash or Nagad number.",
+  "security.audit.settings.payment": "changed the bKash, Nagad, Rocket or bank details.",
   "security.field.title": "name",
   "security.field.summary": "short introduction",
   "security.field.description": "description",

@@ -15,8 +15,26 @@ export function normalizePhone(value: string): string | null {
   return /^\+(?!880)\d{8,15}$/.test(abroad) ? abroad : null;
 }
 
-/** A TrxID as bKash and Nagad print it: letters and digits, upper case. Null when it cannot be one. */
+/** A TrxID as bKash, Nagad and Rocket print it: letters and digits, upper case. Null when it cannot be one. */
 export function normalizeTrx(value: string): string | null {
   const id = toAsciiDigits(value).replace(/\s+/g, "").toUpperCase();
   return /^[A-Z0-9]{6,30}$/.test(id) ? id : null;
+}
+
+/** A Rocket account: the mobile number, often with one check digit after it. */
+export function normalizeRocket(value: string): string | null {
+  const digits = toAsciiDigits(value).replace(/[\s().-]/g, "").replace(/^(\+|00)?88(?=01)/, "");
+  return /^01[3-9]\d{8,9}$/.test(digits) ? digits : null;
+}
+
+/** A bank account, or only the last digits of it. */
+export function normalizeAccount(value: string): string | null {
+  const digits = toAsciiDigits(value).replace(/[\s.-]/g, "");
+  return /^\d{4,20}$/.test(digits) ? digits : null;
+}
+
+/** The reference a bank prints on a transfer: like a TrxID, but it may hold - and /. */
+export function normalizeReference(value: string): string | null {
+  const id = toAsciiDigits(value).replace(/\s+/g, "").toUpperCase();
+  return /^[A-Z0-9][A-Z0-9/-]{5,29}$/.test(id) ? id : null;
 }

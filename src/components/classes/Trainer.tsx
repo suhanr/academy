@@ -26,6 +26,24 @@ export function Trainer({ person, lang, t }: { person: Person; lang: Lang; t: (k
         <h2 id="teacher-title" className="jost break-words text-[42px] leading-[1.2]! tb:text-[52px] dt:text-[72px]">{person.instructorName}</h2>
         {person.instructorTitle ? <p className="mt-2 text-[18px] font-medium leading-snug text-sky tb:text-[20px]">{person.instructorTitle}</p> : null}
         {person.instructorBio ? <p className="mt-5 max-w-xl whitespace-pre-line break-words text-[18px] leading-[1.65] text-white/85">{person.instructorBio}</p> : null}
+        {known ? (
+          <>
+            <h3 className="mt-7 text-[18px] font-medium">{t("class.trainer.built")}</h3>
+            <ul className="mt-3 grid gap-2 dt:grid-cols-2">
+              {known.built.map((b) => (
+                <li key={b.href}>
+                  <a href={b.href} target="_blank" rel="noopener noreferrer" className="group flex h-full min-h-[72px] items-center justify-between gap-4 bg-white/8 px-4 py-3 transition-colors hover:bg-brand-600">
+                    <span className="min-w-0">
+                      <span className="block text-[19px] font-medium leading-snug">{b.name}</span>
+                      <span className="block text-[16px] leading-snug text-white/85">{t(b.about)}</span>
+                    </span>
+                    <Icon name="arrowRight" className="h-5 w-5 shrink-0 -rotate-45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
         {links.length ? (
           <ul className="mt-7 flex flex-wrap gap-2">
             {links.map(([label, href, icon]) => (

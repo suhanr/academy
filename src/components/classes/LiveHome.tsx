@@ -3,7 +3,7 @@ import { HeroVortex } from "@/components/art/HeroVortex";
 import { AdmitSteps } from "@/components/classes/AdmitSteps";
 import { FaqBoard } from "@/components/classes/FaqBoard";
 import { Jobs } from "@/components/classes/Jobs";
-import { JOBS } from "@/components/classes/jobs";
+import { JOBS } from "@/components/classes/jobs/texts";
 import { SlotCards } from "@/components/classes/SlotCards";
 import { slotSeats } from "@/components/classes/SlotPicker";
 import { Syllabus } from "@/components/classes/Syllabus";
@@ -58,8 +58,8 @@ export async function LiveHome() {
 
   return (
     <main className="bg-ink text-white">
-      <section id="hero" className="relative isolate overflow-hidden bg-[linear-gradient(#0a4a9e_0%,#07306a_55%,#010916_100%)] px-page pb-16 pt-28 tb:pb-24 tb:pt-36">
-        <div aria-hidden="true" className="absolute inset-0 -z-10 opacity-60 [mask-image:linear-gradient(#000_30%,transparent_85%)]">
+      <section id="hero" className="relative isolate overflow-hidden bg-[linear-gradient(#0a4a9e_0%,#07306a_55%,#010916_100%)] max-dt:bg-[linear-gradient(#062c62_0%,#041c40_55%,#010916_100%)] px-page pb-16 pt-28 tb:pb-24 tb:pt-36">
+        <div aria-hidden="true" className="absolute inset-0 -z-10 opacity-60 max-dt:opacity-25 [mask-image:linear-gradient(#000_30%,transparent_85%)]">
           <HeroVortex />
         </div>
         <div className="grid items-end gap-12 dt:grid-cols-[7fr_5fr] dt:gap-16">
@@ -138,17 +138,17 @@ export async function LiveHome() {
 
           <section id="slots" aria-labelledby="slots-title" className="scroll-mt-10 bg-paper px-page py-14 text-slate-950 tb:py-20">
             <Head index={next()} title={t("class.site.slots")} tone="light" />
-            <h2 id="slots-title" className="jost mt-5 text-[34px] leading-[1.25]! tb:text-[52px]">{t("class.home.slotsTitle")}</h2>
+            <div className="mt-5 dt:flex dt:items-end dt:justify-between dt:gap-12">
+              <h2 id="slots-title" className="jost text-[34px] leading-[1.25]! tb:text-[52px]">{t("class.home.slotsTitle")}</h2>
+              {slots.length > 0 ? <p className="mt-2 text-[18px] leading-[1.55] text-[#3f4654] dt:mb-2 dt:text-[20px]">{t("class.home.slotsLead")}</p> : null}
+            </div>
             {slots.length === 0 ? (
               <div className="mt-6 max-w-2xl space-y-4 text-[19px] leading-relaxed">
                 <p>{t("class.home.noSlots")}</p>
                 <ContactLines contact={contact} t={t} />
               </div>
             ) : (
-              <>
-                <p className="mt-2 text-[18px] leading-[1.55] text-[#3f4654]">{t("class.home.slotsLead")}</p>
-                <SlotCards slots={slots} lang={lang} t={t} />
-              </>
+              <SlotCards slots={slots} lang={lang} t={t} />
             )}
           </section>
         </>
@@ -163,10 +163,7 @@ export async function LiveHome() {
         <Head index={next()} title={t("home.sec.who")} />
         <h2 id="who-title" className="jost mt-5 text-[40px] leading-[1.25]! tb:text-[64px]">{t("home.who.title")}</h2>
         <p className="mt-2 max-w-2xl text-[18px] leading-[1.55] text-white/80">{t("class.home.whoLead")}</p>
-        <Jobs
-          jobs={JOBS[lang]}
-          text={{ pick: t("class.jobs.pick"), desk: t("class.jobs.desk"), say: t("class.jobs.say"), go: t("class.jobs.go"), next: t("class.jobs.next"), tap: t("class.jobs.tap"), yours: t("class.jobs.yours"), note: t("class.jobs.note") }}
-        />
+        <Jobs jobs={JOBS[lang]} lang={lang} text={{ pick: t("class.jobs.pick"), say: t("class.jobs.say"), next: t("class.jobs.next"), yours: t("class.jobs.yours"), note: t("class.jobs.note") }} />
       </section>
 
       {course?.instructorName ? (
@@ -179,22 +176,24 @@ export async function LiveHome() {
       {course ? (
         <section id="fee" aria-labelledby="fee-title" className="bg-paper px-page py-24 text-slate-950 tb:py-28">
           <Head index={next()} title={t("class.home.feeHead")} tone="light" />
-          <div className="mt-12 grid gap-10 dt:grid-cols-[5fr_7fr] dt:gap-16">
-            <div className="flex flex-col gap-6 self-start bg-brand-600 p-7 text-white tb:p-9">
-              <h2 id="fee-title" className="text-[22px] font-medium leading-snug">{t("class.home.feeTitle")}</h2>
+          <div className="mt-12 grid gap-6 bg-brand-600 p-7 text-white tb:p-9 dt:grid-cols-[1fr_auto] dt:items-center dt:gap-16">
+            <div className="flex flex-col gap-x-10 gap-y-4 dt:flex-row dt:items-center">
               <p className="jost text-[64px] leading-none! tb:text-[84px]">{fee}</p>
-              {course.priceBdt > 0 ? <p className="text-[18px] leading-relaxed text-white/90">{t("class.fee.once")}</p> : null}
-              <Link href="/admission" className="flex min-h-[56px] items-center justify-between gap-4 bg-white px-5 text-[18px] font-medium text-brand-600 transition-colors hover:bg-slate-50">
-                {t("class.cta.admit")}
-                <Icon name="arrowRight" className="h-5 w-5" />
-              </Link>
+              <div>
+                <h2 id="fee-title" className="text-[22px] font-medium leading-snug dt:text-[26px]">{t("class.home.feeTitle")}</h2>
+                {course.priceBdt > 0 ? <p className="mt-1 text-[18px] leading-relaxed text-white/90">{t("class.fee.once")}</p> : null}
+              </div>
             </div>
-            <div>
-              <h3 className="jost text-[32px] leading-[1.3]! tb:text-[44px]">{t("class.home.stepsTitle")}</h3>
-              <AdmitSteps free={course.priceBdt <= 0} n={n} t={t} />
-              {course.priceBdt > 0 ? <Link href="/refund" className="mt-4 inline-flex min-h-11 items-center text-[17px] font-medium text-brand-700 underline underline-offset-4">{t("nav.refund")}</Link> : null}
-            </div>
+            <Link href="/admission" className="flex min-h-[56px] items-center justify-between gap-4 bg-white px-5 text-[18px] font-medium text-brand-600 transition-colors hover:bg-slate-50 dt:min-w-[260px]">
+              {t("class.cta.admit")}
+              <Icon name="arrowRight" className="h-5 w-5" />
+            </Link>
           </div>
+          <div className="mt-14 flex flex-wrap items-baseline justify-between gap-x-8">
+            <h3 className="jost text-[32px] leading-[1.3]! tb:text-[44px]">{t("class.home.stepsTitle")}</h3>
+            {course.priceBdt > 0 ? <Link href="/refund" className="inline-flex min-h-11 items-center text-[17px] font-medium text-brand-700 underline underline-offset-4">{t("nav.refund")}</Link> : null}
+          </div>
+          <AdmitSteps free={course.priceBdt <= 0} n={n} t={t} />
         </section>
       ) : null}
 

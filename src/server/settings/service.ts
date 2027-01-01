@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 
 /** Keys of the owner-editable settings. */
-export const SETTING_KEYS = ["hero.video", "hero.image", "home.featuredCourse", "contact.phone", "contact.email", "payment.note", "payment.bkash", "payment.nagad", "site.mode"] as const;
+export const SETTING_KEYS = ["hero.video", "hero.image", "home.featuredCourse", "contact.phone", "contact.email", "payment.note", "payment.bkash", "payment.nagad", "payment.rocket", "payment.bank", "site.mode"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export async function getSetting(key: SettingKey): Promise<string> {

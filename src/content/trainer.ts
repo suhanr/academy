@@ -1,4 +1,4 @@
-import type { Lang } from "@/lib/i18n";
+import type { Lang, MessageKey } from "@/lib/i18n";
 import photo from "./trainer.jpg";
 
 /**
@@ -11,4 +11,11 @@ export const TRAINER = {
   website: "https://suhanurrahman.com",
   facebook: "https://www.facebook.com/suhan.alt/",
   photo: photo.src,
+  /** What they have built and run themselves. */
+  built: [
+    { name: "PostPilot AI", href: "https://social.suhanurrahman.com/", about: "class.trainer.postpilot" },
+    { name: "LinkPilot AI", href: "https://linkedin.suhanurrahman.com/", about: "class.trainer.linkpilot" },
+    { name: "FileDeck", href: "https://filedeck.live", about: "class.trainer.filedeck" },
+    { name: "Nexus ERP", href: "https://nexus.suhanurrahman.com", about: "class.trainer.nexus" },
+  ] satisfies { name: string; href: string; about: MessageKey }[],
 };

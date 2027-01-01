@@ -120,6 +120,25 @@ describe("paying", () => {
     }
   });
 
+  it("takes Rocket and a bank transfer, each by its own rules", async () => {
+    const { slotId } = await liveSetup();
+    const u = await makeUser();
+    await placeOrder(u.id, slotId, undefined, NOW);
+    for (const bad of [
+      { method: "bkash" as const, from: "017123456789", trx: "GGG111222" },
+      { method: "rocket" as const, from: "4321", trx: "GGG111222" },
+      { method: "rocket" as const, from: "01712345678", trx: "GG/11-1222" },
+      { method: "bank" as const, from: "123", trx: "GGG111222" },
+    ]) {
+      await expect(submitPayment(u.id, bad, NOW), JSON.stringify(bad)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
+    await submitPayment(u.id, { method: "rocket", from: "০১৭১২৩৪৫৬৭৮৯", trx: "GGG111222" }, NOW);
+    expect((await listAdmissions("check")).rows[0]).toMatchObject({ method: "rocket", from: "017123456789", trx: "GGG111222" });
+    await submitPayment(u.id, { method: "bank", from: "৪৩২১", trx: "ft/27-0012" }, NOW);
+    expect((await listAdmissions("check")).rows[0]).toMatchObject({ method: "bank", from: "4321", trx: "FT/27-0012" });
+    expect((await listAdmissions("check", { q: "ft/27" })).total).toBe(1);
+  });
+
   it("a payment that was not found goes back to the student with a fresh day", async () => {
     const { slotId, admin } = await liveSetup();
     const u = await makeUser();

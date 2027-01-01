@@ -6,6 +6,7 @@ import { SitePanel } from "@/components/classes/SitePanel";
 import { FORM } from "@/components/portal/list-style";
 import { PageHead, Panel } from "@/components/portal/Shell";
 import { getLang, getT } from "@/lib/i18n";
+import { BANK_MAX } from "@/lib/pay";
 import { saveContactAction, saveHeroVideoAction, saveHomeSettingsAction } from "@/server/admin/actions";
 import { adminErrors } from "@/server/admin/form-messages";
 import { mediaLabels } from "@/server/admin/media-labels";
@@ -38,6 +39,8 @@ export default async function AdminSettingsPage() {
           <AdminForm action={savePayToAction} {...form}>
             <AdminField id="bkash" name="bkash" label={t("class.pay.bkash")} defaultValue={payTo.bkash} maxLength={20} />
             <AdminField id="nagad" name="nagad" label={t("class.pay.nagad")} defaultValue={payTo.nagad} maxLength={20} />
+            <AdminField id="rocket" name="rocket" label={t("class.pay.rocket")} hint={t("class.adm.rocketHint")} defaultValue={payTo.rocket} maxLength={20} />
+            <AdminField id="bank" name="bank" kind="textarea" rows={8} label={t("class.pay.bank")} hint={t("class.adm.bankHint")} defaultValue={payTo.bank} maxLength={BANK_MAX} />
           </AdminForm>
         </Panel>
       ) : null}

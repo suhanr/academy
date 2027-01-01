@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import type { ModuleKey } from "@/content/live-course";
 import { HandOver, Ladder, NextWord } from "./basics";
-import { CutByWords, PictureWords, Storyboard } from "./media";
+import { CutByWords, Storyboard } from "./media";
+import { PictureWords } from "./picture";
 import { AgentRun, GrowTool, MyProject } from "./system";
 import { AskData, BreakDown, MeetingTo, SpotErrors, Voices } from "./work";
 

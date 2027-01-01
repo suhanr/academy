@@ -6,7 +6,7 @@ import { setCancelled } from "@/server/classes/slots";
 import { markOrderPaid } from "@/server/payments/orders";
 import { countPendingSubmissions, createAssignment, listAssignmentsForAdmin, listSubmissions, submitAssignment } from "@/server/portal/assignments";
 import { createNotice, listNoticesForAdmin } from "@/server/portal/notices";
-import { savePayTo } from "@/server/settings/pay-to";
+import { getPayTo, savePayTo } from "@/server/settings/pay-to";
 import { makeUser, resetDb } from "../helpers/db";
 import { liveSetup, meetingsOf, NOW } from "./helpers";
 
@@ -24,8 +24,14 @@ it("ticks the steps of the first set-up as they are done", async () => {
   const { admin, slotId } = await liveSetup({ meetingUrl: "" });
   expect(await getSetup()).toEqual({ course: true, slot: true, link: false, pay: false, publish: true, switch: false });
   await db.batch.update({ where: { id: slotId }, data: { meetingUrl: "https://meet.google.com/abc-defg-hij" } });
-  await savePayTo({ bkash: "01711111111", nagad: "" }, admin.id);
-  expect(await getSetup()).toMatchObject({ link: true, pay: true });
+  const none = { bkash: "", nagad: "", rocket: "", bank: "" };
+  for (const one of [{ bkash: "01711111111" }, { rocket: "017111111112" }, { bank: "Bank: Example\nA/C: 1112223334" }]) {
+    await savePayTo({ ...none, ...one }, admin.id);
+    expect(await getPayTo()).toEqual({ ...none, ...one });
+    expect(await getSetup()).toMatchObject({ link: true, pay: true });
+  }
+  await savePayTo(none, admin.id);
+  expect((await getSetup()).pay).toBe(false);
 });
 
 it("lists what comes next, keeps the class that is on and leaves out a cancelled one", async () => {

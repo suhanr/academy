@@ -170,7 +170,7 @@ export const securityBn: Record<keyof typeof securityEn, string> = {
   "security.audit.order.reject": "“{what}” এর পেমেন্ট পাননি বলে জানিয়েছেন।",
   "security.audit.learner.move": "“{what}” কে অন্য স্লটে নিয়েছেন।",
   "security.audit.learner.remove": "“{what}” এর ভর্তি বাতিল করেছেন।",
-  "security.audit.settings.payment": "বিকাশ বা নগদ নম্বর বদলেছেন।",
+  "security.audit.settings.payment": "বিকাশ, নগদ, রকেট বা ব্যাংকের তথ্য বদলেছেন।",
   "security.field.title": "নাম",
   "security.field.summary": "ছোট পরিচয়",
   "security.field.description": "বিবরণ",

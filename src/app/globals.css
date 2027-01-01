@@ -1184,13 +1184,15 @@ html:lang(bn) .t-count {
 @keyframes job-rise {
   from { opacity: 0; transform: translateY(14px); }
 }
-@keyframes job-fill {
+@keyframes job-run {
   from { transform: scaleX(0); }
 }
+@keyframes job-push {
+  to { transform: scale(1.1); }
+}
 .job-rise { animation: job-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.job-fill { transform-origin: left; animation: job-fill 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-/* Only the chosen drawing moves. */
-.job-still * { animation-play-state: paused !important; }
+.job-run { transform-origin: left; animation: job-run linear both; }
+.job-push { animation: job-push 3s linear both; }
 @keyframes admit-caret {
   50% { opacity: 0; }
 }
