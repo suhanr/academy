@@ -24,8 +24,9 @@ export const viewport: Viewport = { themeColor: "#010916" };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   const t = getT(lang);
+  const site = await getSite();
   return (
-    <html data-scroll-behavior="smooth" data-site={await getSite()} lang={lang}>
+    <html data-scroll-behavior="smooth" data-site={site} lang={lang}>
       <body className="flex min-h-dvh flex-col bg-slate-50 font-sans text-slate-900 antialiased">
         <a
           href="#main"
@@ -38,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
         </div>
         <FooterSwitch full={<SiteFooter />} slim={<SlimFooter />} />
-        <ScrollToTop label={t("nav.top")} />
+        {site === "live" ? null : <ScrollToTop label={t("nav.top")} />}
       </body>
     </html>
   );

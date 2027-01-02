@@ -118,7 +118,7 @@ export async function getSetup(): Promise<Record<SetupStep, boolean>> {
     course: course !== null,
     slot: slots.length > 0,
     link: slots.length > 0 && slots.every((s) => s.meetingUrl !== ""),
-    pay: course?.priceBdt === 0 || Boolean(payTo.bkash || payTo.nagad),
+    pay: course?.priceBdt === 0 || Object.values(payTo).some(Boolean),
     publish: course?.status === "PUBLISHED",
     switch: site === "live",
   };

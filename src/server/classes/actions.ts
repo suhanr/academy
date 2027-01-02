@@ -6,7 +6,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseDhakaLocal } from "@/lib/dhaka-input";
-import { normalizePhone, toAsciiDigits } from "@/lib/phone";
+import { BANK_MAX, PAY_METHODS } from "@/lib/pay";
+import { normalizePhone, normalizeRocket, toAsciiDigits } from "@/lib/phone";
 import { DAY_MIN } from "@/lib/schedule";
 import { requireAdmin } from "@/server/auth/guards";
 import type { AdminCreateResult, AdminResult } from "@/server/admin/result";
@@ -227,12 +228,18 @@ export async function removeLearnerAction(userId: string, courseId: string): Pro
   return run("removeLearnerAction", () => removeLearner(userId, courseId, admin.id));
 }
 
-const phoneOrNothing = z.string().max(40).transform((v, ctx) => (v.trim() === "" ? "" : (normalizePhone(v) ?? (ctx.addIssue("phone"), z.NEVER))));
+const orNothing = (read: (v: string) => string | null) => z.string().max(40).transform((v, ctx) => (v.trim() === "" ? "" : (read(v) ?? (ctx.addIssue("number"), z.NEVER))));
+const payToSchema = z.object({
+  bkash: orNothing(normalizePhone),
+  nagad: orNothing(normalizePhone),
+  rocket: orNothing(normalizeRocket),
+  bank: z.string().transform((v) => v.replace(/\r\n/g, "\n").trim()).pipe(z.string().max(BANK_MAX)),
+});
 
 /** Where the fee goes. Students read it while paying. */
 export async function savePayToAction(form: FormData): Promise<AdminResult> {
   const admin = await requireAdmin();
-  const parsed = z.object({ bkash: phoneOrNothing, nagad: phoneOrNothing }).safeParse({ bkash: textOf(form, "bkash"), nagad: textOf(form, "nagad") });
+  const parsed = payToSchema.safeParse(Object.fromEntries(PAY_METHODS.map((m) => [m, textOf(form, m)])));
   if (!parsed.success) return INVALID;
   return run("savePayToAction", () => savePayTo(parsed.data, admin.id));
 }

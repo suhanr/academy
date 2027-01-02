@@ -7,6 +7,7 @@ import { Empty, PageHead } from "@/components/portal/Shell";
 import { fill } from "@/lib/fill";
 import { formatBdt, formatDateTime, formatNumber } from "@/lib/format";
 import { getLang, getT, type MessageKey } from "@/lib/i18n";
+import { payMethodKey } from "@/lib/pay";
 import { adminErrors } from "@/server/admin/form-messages";
 import { requireAdminPage } from "@/server/admin/page-guard";
 import { confirmPaymentAction, rejectPaymentAction } from "@/server/classes/actions";
@@ -56,7 +57,7 @@ export default async function AdmissionsPage({ searchParams }: { searchParams: P
               {a.discountBdt > 0 ? <p className="text-slate-700">{fill(t("class.pay.discount"), { code: a.couponCode ?? "" })}: {formatBdt(a.discountBdt, lang)}</p> : null}
               {a.trx ? (
                 <p className="mt-1">
-                  {t(a.method === "nagad" ? "class.pay.nagad" : "class.pay.bkash")}, {a.from}
+                  {t(payMethodKey(a.method))}, {a.from}
                   <span translate="no" className="block select-all break-all text-[18px] font-medium">{a.trx}</span>
                 </p>
               ) : null}

@@ -1,7 +1,8 @@
 import type { Order, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { normalizePhone, normalizeTrx, toAsciiDigits } from "@/lib/phone";
+import { PAY_METHODS } from "@/lib/pay";
+import { normalizeAccount, normalizePhone, normalizeReference, normalizeRocket, normalizeTrx, toAsciiDigits } from "@/lib/phone";
 import { recordAudit } from "@/server/audit";
 import { lockUser } from "@/server/enrollment/service";
 import { resolveCoupon } from "@/server/payments/coupons";
@@ -13,8 +14,6 @@ import { lockSlot, seatsTaken } from "./slots";
 
 /** A seat without a TrxID is kept this long. */
 export const HOLD_MS = 24 * 60 * 60 * 1000;
-export const PAY_METHODS = ["bkash", "nagad"] as const;
-export type PayMethod = (typeof PAY_METHODS)[number];
 
 const pendingOf = (tx: Prisma.TransactionClient, userId: string, courseId?: string) =>
   tx.order.findFirst({ where: { userId, status: "PENDING", batchId: { not: null }, ...(courseId ? { courseId } : {}) }, orderBy: { createdAt: "desc" } });
@@ -54,11 +53,14 @@ export async function placeOrder(userId: string, batchId: string, couponCode?: s
   });
 }
 
-const paymentSchema = z.object({
-  method: z.enum(PAY_METHODS),
-  from: z.string().max(40).transform((v, ctx) => normalizePhone(v) ?? (ctx.addIssue("phone"), z.NEVER)),
-  trx: z.string().max(60).transform((v, ctx) => normalizeTrx(v) ?? (ctx.addIssue("trx"), z.NEVER)),
-});
+const SENDER = { bkash: normalizePhone, nagad: normalizePhone, rocket: normalizeRocket, bank: normalizeAccount };
+const paymentSchema = z
+  .object({ method: z.enum(PAY_METHODS), from: z.string().max(40), trx: z.string().max(60) })
+  .transform(({ method, ...v }, ctx) => {
+    const from = SENDER[method](v.from);
+    const trx = (method === "bank" ? normalizeReference : normalizeTrx)(v.trx);
+    return from && trx ? { method, from, trx } : (ctx.addIssue("payment"), z.NEVER);
+  });
 
 /** What the student writes after sending the money. From here on the seat waits for the owner's answer. */
 export async function submitPayment(userId: string, input: z.input<typeof paymentSchema>, now: Date = new Date()): Promise<void> {

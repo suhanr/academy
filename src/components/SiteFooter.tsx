@@ -30,7 +30,8 @@ export async function SiteFooter() {
       <div className="grid gap-12 tb:grid-cols-2 dt:grid-cols-4">
         <div>
           <h2 className={head}>{brand}</h2>
-          <p className="max-w-xs text-[15px] leading-relaxed text-white/80">{t(live ? "class.site.footer" : "footer.tagline")}</p>
+          {live ? <p className="mb-2 max-w-xs text-[20px] font-medium leading-snug">{t("class.site.footer")}</p> : null}
+          <p className="max-w-xs text-[15px] leading-relaxed text-white/80">{t(live ? "class.site.footerMore" : "footer.tagline")}</p>
         </div>
         <nav aria-label={t("footer.explore")}>
           <h2 className={head}>{t("footer.explore")}</h2>
@@ -56,18 +57,14 @@ export async function SiteFooter() {
           </ul>
         </nav>
       </div>
-      <div className="rise-up pb-7 pt-[120px]">
-        <FitText text={brand} className={`jost tracking-[-0.02em] text-white ${live && lang === "bn" ? "pt-2 leading-[1.25]" : "leading-[0.8]"}`} />
-      </div>
-      <div className="label flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/16 pt-4 text-white/70">
-        <p>
-          © {new Date().getFullYear()} {brand}. {t("footer.rights")}
-        </p>
-        <p className="normal-case">{t("footer.fontCredit")}</p>
-        <a href="#main" className="f-link">
-          {t("footer.top")}
-        </a>
-      </div>
+      {live ? null : (
+        <div className="rise-up pb-7 pt-[120px]">
+          <FitText text={brand} className="jost leading-[0.8] tracking-[-0.02em] text-white" />
+        </div>
+      )}
+      <p className={`label border-t border-white/16 pt-4 text-white/70 ${live ? "mt-14" : ""}`}>
+        © {new Date().getFullYear()} {brand}. {t("footer.rights")}
+      </p>
     </footer>
   );
 }

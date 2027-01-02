@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import type { PayMethod } from "@/lib/pay";
 import { normalizePhone } from "@/lib/phone";
 import type { ActionResult } from "@/server/auth/action-result";
 import { getClientIp } from "@/server/auth/client-ip";
@@ -103,7 +104,7 @@ export async function submitPaymentAction(form: FormData): Promise<ActionResult>
   const user = await requireUser();
   const method = text(form, "method");
   try {
-    await submitPayment(user.id, { method: method as "bkash", from: text(form, "from"), trx: text(form, "trx") });
+    await submitPayment(user.id, { method: method as PayMethod, from: text(form, "from"), trx: text(form, "trx") });
     await mailPaymentToCheck(user.id);
     revalidatePath("/portal", "layout");
     return { ok: true };

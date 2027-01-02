@@ -9,8 +9,8 @@ import { Icon } from "@/components/ui/Icon";
 import { fill } from "@/lib/fill";
 import { formatBdt, formatDateTime, formatDay } from "@/lib/format";
 import { getLang, getT, type MessageKey } from "@/lib/i18n";
+import { bankRows, PAY_METHODS, payMethodKey } from "@/lib/pay";
 import { describeWeekly } from "@/lib/schedule";
-import { PAY_METHODS } from "@/server/classes/admission";
 import { classFormErrors } from "@/server/classes/form-messages";
 import { changeOrderAction, submitPaymentAction } from "@/server/classes/public-actions";
 import type { PublicSlot } from "@/server/classes/slots";
@@ -58,7 +58,7 @@ export async function PayBox({ order, slots }: { order: PortalOrder; slots: Publ
           <Panel title={t("class.pay.sentTitle")}>
             <dl className="grid gap-4 text-[17px] tb:grid-cols-2">
               {[
-                [t("class.pay.method"), t(order.method === "nagad" ? "class.pay.nagad" : "class.pay.bkash")],
+                [t("class.pay.method"), t(payMethodKey(order.method))],
                 [t("class.pay.from"), order.from ?? ""],
                 [t("class.pay.trx"), order.trx ?? ""],
                 [t("class.pay.sentAt"), order.submittedAt ? formatDateTime(order.submittedAt, lang) : ""],
@@ -82,12 +82,26 @@ export async function PayBox({ order, slots }: { order: PortalOrder; slots: Publ
               <li>
                 <p className="font-medium">{fill(t("class.pay.how1"), { amount: formatBdt(order.amountBdt, lang) })}</p>
                 <ul className="mt-3 space-y-3">
-                  {methods.map((m) => (
-                    <li key={m} className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-paper px-4 py-3">
-                      <span className="w-16 font-medium">{t(`class.pay.${m}`)}</span>
-                      <CopyText value={payTo[m]} copy={t("class.pay.copy")} copied={t("class.pay.copied")} />
-                    </li>
-                  ))}
+                  {methods.map((m) =>
+                    m === "bank" ? (
+                      <li key={m} className="bg-paper px-4 py-3">
+                        <p className="font-medium">{t("class.pay.bank")}</p>
+                        <ul className="mt-2 divide-y divide-slate-200 border-t border-slate-200">
+                          {bankRows(payTo.bank).map((row, i) => (
+                            <li key={i} className="py-2.5">
+                              {row.label ? <span className="block text-[16px] text-slate-700">{row.label}</span> : null}
+                              {row.copy ? <CopyText value={row.value} name={row.label} copy={t("class.pay.copy")} copied={t("class.pay.copied")} /> : <span translate="no" className="break-words font-medium">{row.value}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ) : (
+                      <li key={m} className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-paper px-4 py-3">
+                        <span className="w-16 font-medium">{t(payMethodKey(m))}</span>
+                        <CopyText value={payTo[m]} name={t(payMethodKey(m))} copy={t("class.pay.copy")} copied={t("class.pay.copied")} />
+                      </li>
+                    ),
+                  )}
                 </ul>
                 {contact.payment ? <p className="mt-3 whitespace-pre-line text-[16px] text-slate-700">{contact.payment}</p> : null}
               </li>
@@ -97,16 +111,16 @@ export async function PayBox({ order, slots }: { order: PortalOrder; slots: Publ
                   <AdminForm action={submitPaymentAction} submitLabel={t("class.pay.submit")} pendingLabel={t("auth.pleaseWait")} errors={errors} className={FORM}>
                     <fieldset>
                       <legend className="mb-1.5 text-[16px] font-medium">{t("class.pay.method")}</legend>
-                      <div className="flex gap-3">
+                      <div className="grid grid-cols-2 gap-3 tb:auto-cols-fr tb:grid-flow-col tb:grid-cols-none">
                         {methods.map((m, i) => (
                           <label key={m} className={choice}>
                             <input type="radio" name="method" value={m} required defaultChecked={i === 0} className="sr-only min-h-0!" />
-                            {t(`class.pay.${m}`)}
+                            {t(payMethodKey(m))}
                           </label>
                         ))}
                       </div>
                     </fieldset>
-                    <AdminField id="pay-from" name="from" label={t("class.pay.fromLabel")} kind="number" required maxLength={20} />
+                    <AdminField id="pay-from" name="from" label={t("class.pay.fromLabel")} hint={methods.includes("bank") ? t("class.pay.fromHint") : undefined} kind="tel" required maxLength={30} />
                     <AdminField id="pay-trx" name="trx" label={t("class.pay.trx")} hint={t("class.pay.trxHint")} required maxLength={40} />
                   </AdminForm>
                 </div>

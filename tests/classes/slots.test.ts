@@ -19,7 +19,7 @@ describe("the routine of a slot", () => {
     expect(m.slice(0, 3).map((x) => day(x.startsAt))).toEqual(["2027-01-02T15:00", "2027-01-05T15:00", "2027-01-09T15:00"]);
     expect(day(m[13].startsAt)).toBe("2027-02-16T15:00");
     expect(m[0].lesson?.title).toBe("এআই কীভাবে ভাবে");
-    expect(m[13].lesson?.title).toBe("নিজের প্রজেক্ট, শুরু থেকে শেষ");
+    expect(m[13].lesson?.title).toBe("নিজের একটা কাজ, শুরু থেকে শেষ");
   });
 
   it("changes only what is still to come when the weekly times change", async () => {
